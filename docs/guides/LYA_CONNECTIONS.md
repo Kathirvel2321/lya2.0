@@ -12,4 +12,4 @@ Windows Credential Manager stores the enrolled keys outside the project for this
 
 The desktop setup covers NVIDIA hearing, Groq, and OpenAI. Another supported feature can use its existing provider adapter and credential lookup. A new provider needs its own adapter and an explicit setup action. Separate phone, cloud server, and Telegram processes keep their existing credential setup. Check which settings those processes still need before retiring the old `.env`.
 
-The [legacy Bitwarden session launcher](LYA_BITWARDEN_SECRETS.md) is still available.
+The [optional Bitwarden session](LYA_BITWARDEN_SECRETS.md) supports saving the NVIDIA key to the vault after fresh phone approval.

@@ -108,6 +108,9 @@ Manager. If a key is needed, LYA opens Connections before starting the desktop
 and listener. Once LYA is running, open Connections from its Windows tray menu.
 See the [Connections setup guide](../docs/guides/LYA_CONNECTIONS.md).
 
+Use `launch-lya.cmd --bitwarden` to unlock the vault and enable
+[phone approved NVIDIA key saving](../docs/guides/LYA_BITWARDEN_SECRETS.md).
+
 Current conversation and design status (2026-10-05): the normal launcher now uses
 NVIDIA Parakeet questions with a bounded NVIDIA-hosted Whisper backup and hidden
 session-only key entry. The owner reports a successful integrated conversation;
@@ -460,6 +463,19 @@ Type `open vision`, `look around`, or `scan room` to open the camera-off lens wi
 Type `open camera`, `look around`, or `scan room` to start a bounded live view. `open vision` opens the same window with camera off. Use Stop live view or close the window to end capture. The worker also ends after 90 seconds. Preview targets up to six frames/s and local object/face analysis at most two/s; actual startup depends on the webcam. Ask about a person or one of the detector's supported objects. LYA gives approximate on-screen position, never identity or permission. Small items such as pens are not in this model and will be reported as unsupported. No camera frame is saved or sent online. See `archive/history/reviews/2026-09-23-vision/README.md` for measured checks and remaining limits.
 
 Visual questions typed in LYA's main command line, such as `can you see my pen?`, route to the Vision window and wait for a current analyzed frame. The lightweight model currently cannot detect pens and will say so. Microphone transcription is still pending.
+
+## Optional Rust microphone telemetry
+
+The desktop can use a small Rust library to calculate peak and RMS for the microphone meter and self-test. The regular launcher loads a matching release build from this checkout. Python uses the existing NumPy calculation when the library is missing or incompatible.
+
+Build and check the release library from the project root with Rust and the Windows C++ build tools available.
+
+```powershell
+cargo build --release --locked --offline --manifest-path audio/native_pcm/Cargo.toml
+python -m unittest test_pcm_metrics
+```
+
+Restart LYA after building so it loads the library. Use the same architecture for Rust and Python. The build uses the Rust standard library and the existing Python `ctypes` interface.
 
 ## Optional NVIDIA hearing (2026-10-05)
 

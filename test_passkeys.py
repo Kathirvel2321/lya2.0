@@ -9,7 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 sys.path.insert(0, str(Path(__file__).parent / 'desktop'))
@@ -69,17 +69,217 @@ class SyntheticPasskeys:
         return c.result
 
     def request(self, c, path='/options', data=None, **headers):
-        connection = http.client.HTTPConnection('127.0.0.1', c.http.server_port, timeout=3)
+        # The details endpoint runs the real scrypt verifier even in this fixture.
+        connection = http.client.HTTPConnection('127.0.0.1', c.http.server_port,
+                                                timeout=15 if path == '/details' else 3)
         base = {'Host': c.origin[7:], 'Origin': c.origin, 'X-LYA-Ceremony': c.token,
                 'Content-Type': 'application/json'}
         base.update(headers)
-        connection.request('POST', path, json.dumps({} if data is None else data), base)
+        # A rejected Transfer-Encoding header needs no body. Unread bytes can reset
+        # the Windows test connection before it receives the rejection.
+        body = None if 'Transfer-Encoding' in base else json.dumps({} if data is None else data)
+        connection.request('POST', path, body, base)
         response = connection.getresponse()
         code, body = response.status, response.read()
         connection.close()
         return code, body
 
 class PasskeyChecks(SyntheticPasskeys, unittest.TestCase):
+    direct_origin = 'https://laptop.private-test.ts.net'
+    fake_phrase = 'test-only-phrase-for-lya'
+
+    def direct_ceremony(self, **kwargs):
+        return self.ceremony(phone_origin=self.direct_origin, phone_port=0, **kwargs)
+
+    def test_notification_setup_returning_owner_and_sensitive_action(self):
+        from security import owner_push
+        from security.policy import PROCESS_SESSION_END
+        from brain.workflow import Brain
+        c = self.direct_ceremony()
+        self.confirm_phone_setup(c)
+        c.finish_registration({'skip':True})
+        setup = self.direct_ceremony(notification_setup=True)
+        receiver = ec.generate_private_key(ec.SECP256R1())
+        subscription = {'endpoint':'https://web.push.apple.com/opaque-test',
+                        'keys':{'p256dh':owner_push.public_key(receiver), 'auth':websafe_encode(bytes(16))}}
+        with self.assertRaises(PermissionError):
+            setup.subscribe(subscription)
+        code = setup.setup_code
+        self.assertEqual(self.phone_request(setup, '/push/claim', {'code':code}, **{'X-LYA-Ceremony':''})[0], 200)
+        self.assertEqual(self.phone_request(setup, '/push/claim', {'code':code}, **{'X-LYA-Ceremony':''})[0], 400)
+        setup.submit_details({'phrase':self.fake_phrase})
+        result = setup.complete(self.response(setup,rp=setup.host))
+        self.assertTrue(result['notifications'])
+        self.assertIsNone(setup.result)
+        self.assertEqual(self.phone_request(setup, '/push/subscribe', subscription)[0], 200)
+        self.assertNotIn(subscription['endpoint'].encode(),self.db.read_bytes())
+
+        opening = self.direct_ceremony(prefer_push=True)
+        self.assertEqual(opening.phase,'authenticate')
+        self.assertIsNotNone(opening.push_record)
+        self.assertEqual(opening.complete(self.response(opening,rp=opening.host)),{'verified':True})
+        self.assertEqual(opening.result.verified_until,PROCESS_SESSION_END)
+        self.assertTrue(opening.result.owner_binding)
+        brain = Brain(db_path=self.db, client=lambda _: 'Public answer')
+        brain.request_phone_owner = True
+        self.assertEqual(brain.respond('hello').text,'Public answer')
+        self.assertEqual(brain.respond('what is my name').route,'owner-sign-in')
+        brain.bind_session(opening.result)
+        self.assertNotEqual(brain.respond('what is my name').route,'blocked')
+        self.assertEqual(brain.respond('forget name').route,'blocked')
+
+        sensitive = Challenge('synthetic-delete',opening.result,'memory_forget','forget name',time.monotonic()+60)
+        approval = self.direct_ceremony(approval=sensitive,prefer_push=True)
+        self.assertEqual(approval.phase,'unlock')
+        with self.assertRaises(PermissionError):
+            approval.complete({})
+        approval.submit_details({'phrase':self.fake_phrase})
+        self.assertEqual(approval.complete(self.response(approval,rp=approval.host)),{'verified':True})
+        self.assertEqual(approval.result,sensitive)
+
+        response = Mock(status_code=201, text='', headers={})
+        with patch('requests.Session.post', return_value=response) as post:
+            owner_push.send(opening.push_record,opening.origin,opening.token)
+        args, kwargs = post.call_args
+        self.assertEqual(args,(subscription['endpoint'],))
+        self.assertFalse(kwargs['allow_redirects'])
+        self.assertEqual(kwargs['headers']['Urgency'],'high')
+        self.assertNotIn(opening.token.encode(),kwargs['data'])
+        with self.assertRaises(ValueError):
+            owner_push.checked_subscription(dict(subscription,endpoint='https://web.push.apple.com.invalid/'))
+
+    def test_private_phone_proxy_requires_own_hostname_https_and_no_funnel(self):
+        from security.passkeys import check_phone_proxy
+        host = self.direct_origin.removeprefix('https://')
+        node = {'BackendState':'Running', 'Self':{'DNSName':host+'.'}}
+        mapping = {'TCP':{'443':{'HTTPS':True}},
+                   'Web':{host+':443':{'Handlers':{'/':{'Proxy':'http://127.0.0.1:8767'}}}}}
+        def reply(*args, **kwargs):
+            return Mock(stdout=json.dumps(mapping if 'serve' in args[0] else node).encode())
+        with patch('security.passkeys.subprocess.run', side_effect=reply):
+            check_phone_proxy(self.direct_origin)
+            with self.assertRaises(PermissionError):
+                check_phone_proxy('https://other.private-test.ts.net')
+            mapping['AllowFunnel'] = {host+':443':True}
+            with self.assertRaises(PermissionError):
+                check_phone_proxy(self.direct_origin)
+
+    def phone_request(self, c, path='/options', data=None, **headers):
+        return self.request(c, path, data, **({'Host': c.host} | headers))
+
+    def confirm_phone_setup(self, c):
+        rp = c.host
+        self.assertEqual(c.complete(self.response(c, create=True, rp=rp)), {'details': True})
+        self.assertIsNone(c.options_json()['publicKey'])
+        with self.assertRaises(PermissionError):
+            c.complete({})
+        self.assertIsNone(store.get_owner_passkey(self.db))
+        code = c.pairing_code
+        invitation = c.token
+        self.assertEqual(self.phone_request(c, '/details',
+            dict(name='Synthetic direct owner', code=code, phrase=self.fake_phrase))[0], 200)
+        self.assertNotEqual(c.token, invitation)
+        self.assertEqual(self.phone_request(c, **{'X-LYA-Ceremony':invitation})[0], 403)
+        self.assertEqual(c.pairing_code, '')
+        self.assertIsNone(store.get_owner_passkey(self.db))
+        self.assertEqual(c.complete(self.response(c, rp=rp)), {'profiles': True})
+        self.assertIsNone(store.get_owner_passkey(self.db))
+
+    def test_private_phone_enrollment_and_signin_require_distinct_proofs(self):
+        c = self.direct_ceremony()
+        conn = http.client.HTTPConnection('127.0.0.1', c.http.server_port, timeout=3)
+        try:
+            conn.request('GET', '/', headers={'Host': c.host})
+            page = conn.getresponse()
+            self.assertEqual(page.status, 200)
+            self.assertEqual(page.getheader('Cache-Control'), 'no-store')
+            self.assertIn(b'What should LYA call you?', page.read())
+        finally:
+            conn.close()
+        self.confirm_phone_setup(c)
+        self.assertEqual(self.phone_request(c, '/finish', {'skip':False})[0], 400)
+        self.assertIsNone(store.get_owner_passkey(self.db))
+        self.assertEqual(self.phone_request(c, '/finish', {'skip':True})[0], 200)
+        self.assertEqual(c.result.person, 'Synthetic direct owner')
+        owner = store.get_owner_passkey(self.db)
+        self.assertEqual(owner['origin'], self.direct_origin)
+        self.assertNotIn(self.fake_phrase, owner['phrase_verifier'])
+        self.assertNotIn(self.fake_phrase.encode(), self.db.read_bytes())
+        with self.assertRaises(PermissionError):
+            self.ceremony()
+        with self.assertRaises(PermissionError):
+            self.ceremony(phone_origin='https://other.private-test.ts.net', phone_port=0)
+
+        bad = self.direct_ceremony()
+        self.assertEqual(bad.options_json()['phase'], 'unlock')
+        self.assertEqual(self.phone_request(bad, '/details', {'phrase':'synthetic wrong phrase'})[0], 400)
+        self.assertIsNone(bad.result)
+        self.assertEqual(self.phone_request(bad, '/details', {'phrase':self.fake_phrase})[0], 400)
+
+        signin = self.direct_ceremony()
+        self.assertEqual(self.phone_request(signin, '/details', {'phrase':self.fake_phrase})[0], 200)
+        self.assertIsNone(signin.result)
+        self.assertEqual(signin.complete(self.response(signin, rp=signin.host)), {'verified': True})
+        self.assertEqual(signin.result.person_id, c.result.person_id)
+        challenge = Challenge('synthetic-nonce', signin.result, 'memory_read', 'Read one note', time.monotonic()+60)
+        approval = self.ceremony(phone_origin=self.direct_origin, phone_port=0, approval=challenge)
+        self.assertIn('Read one note', approval.options_json()['context'])
+        self.assertEqual(approval.complete(self.response(approval, rp=approval.host)), {'verified': True})
+        self.assertIs(approval.result, challenge)
+
+    def test_private_phone_pairing_code_wrong_origin_and_unsigned_finish(self):
+        c = self.direct_ceremony()
+        self.assertEqual(self.phone_request(c, Origin='http://localhost')[0], 403)
+        self.assertEqual(self.phone_request(c, Host='other.private-test.ts.net')[0], 403)
+        self.assertEqual(self.phone_request(c, **{'X-LYA-Ceremony':'wrong'})[0], 403)
+        c.complete(self.response(c, create=True, rp=c.host))
+        bad_code = '00000000' if c.pairing_code != '00000000' else '99999999'
+        self.assertEqual(self.phone_request(c, '/details',
+            dict(name='Synthetic name', code=bad_code, phrase=self.fake_phrase))[0], 400)
+        with self.assertRaises(PermissionError):
+            c.complete({})
+        self.assertIsNone(store.get_owner_passkey(self.db))
+
+        c = self.direct_ceremony()
+        c.complete(self.response(c, create=True, rp=c.host))
+        self.assertEqual(self.phone_request(c, '/details',
+            dict(name='Synthetic name', code=c.pairing_code, phrase=self.fake_phrase))[0], 200)
+        with self.assertRaises(ValueError):
+            c.complete(self.response(c, rp=c.host, origin='https://other.private-test.ts.net'))
+        self.assertIsNone(store.get_owner_passkey(self.db))
+
+    def test_private_phone_media_requires_proof_and_review_then_commits_vectors_only(self):
+        from security import phone_profiles
+        vectors = {'face': [[1.] + [0.]*127 for _ in range(3)],
+                   'voice': [[1.] + [0.]*255 for _ in range(3)]}
+        c = self.direct_ceremony()
+        def upload(body):
+            conn = http.client.HTTPConnection('127.0.0.1', c.http.server_port, timeout=3)
+            headers = {'Host':c.host, 'Origin':c.origin, 'X-LYA-Ceremony':c.token,
+                       'Content-Type':'application/octet-stream', 'Content-Length':str(phone_profiles.UPLOAD_BYTES)}
+            try:
+                conn.request('POST', '/profiles', body, headers)
+                response = conn.getresponse()
+                return response.status, response.read()
+            finally:
+                conn.close()
+        self.assertEqual(upload(b'')[0], 403)
+        self.assertEqual(self.phone_request(c, '/finish', {'skip':True})[0], 400)
+        self.confirm_phone_setup(c)
+        raw = b'only synthetic media'.ljust(phone_profiles.UPLOAD_BYTES, b'\0')
+        with (patch.object(phone_profiles, 'available', return_value=True),
+              patch.object(phone_profiles, 'process', return_value=vectors) as mocked):
+            self.assertEqual(upload(raw)[0], 200)
+            deadline = time.monotonic() + 3
+            while c.phase == 'processing_profiles' and time.monotonic() < deadline:
+                time.sleep(.01)
+            mocked.assert_called_once()
+            self.assertEqual(c.phase, 'review_profiles')
+            self.assertIsNone(store.get_owner_passkey(self.db))
+            self.assertEqual(self.phone_request(c, '/finish', {'skip':False})[0], 200)
+        self.assertEqual(store.owner_profiles(c.result, self.db), vectors)
+        self.assertNotIn(b'only synthetic media', self.db.read_bytes())
+
     def test_enroll_confirm_signin_encrypted_public_storage(self):
         session = self.enroll()
         record = store.get_owner_passkey(self.db)
@@ -306,6 +506,118 @@ class OwnerUIChecks(SyntheticPasskeys, unittest.TestCase):
         self.app.processEvents()
         return dialog
 
+    def wait_for_worker(self, predicate):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            self.app.processEvents()
+            if predicate():
+                return
+            time.sleep(0.01)
+        self.assertTrue(predicate(), 'Timed out waiting for the Qt worker')
+
+    def notification_desktop(self):
+        from experience import OrbDesktop
+        from security import owner_push
+        origin = PasskeyChecks.direct_origin
+        phrase = PasskeyChecks.fake_phrase
+        c = self.ceremony(phone_origin=origin,phone_port=0)
+        c.complete(self.response(c,create=True,rp=c.host))
+        c.submit_details({'name':'Synthetic owner','code':c.pairing_code,'phrase':phrase})
+        c.complete(self.response(c,rp=c.host))
+        c.finish_registration({'skip':True})
+        owner = store.get_owner_passkey(self.db)
+        receiver = ec.generate_private_key(ec.SECP256R1())
+        owner_push.save(owner,c.result,owner_push.private_key(),{
+            'endpoint':'https://web.push.apple.com/opaque-test',
+            'keys':{'p256dh':owner_push.public_key(receiver),'auth':websafe_encode(bytes(16))}}, self.db)
+        c.close()
+        with patch.dict(os.environ,{'LYA_DATA_DIR':self.tmp.name},clear=False):
+            desktop=OrbDesktop(self.app,reduced_motion=True)
+        self.addCleanup(desktop.quit)
+        desktop.brain.db_path=self.db
+        desktop.brain.request_phone_owner=True
+        desktop.spoken=False
+        return desktop
+
+    def test_notification_signin_resumes_request_and_panel_close_ends_session(self):
+        from brain.workflow import Answer
+        from PySide6.QtTest import QTest
+        desktop = self.notification_desktop()
+        desktop.pending_question='what is my name'
+        with (patch('security.passkeys.check_phone_proxy'),
+              patch('security.passkeys.PasskeyCeremony',side_effect=lambda **opts:PasskeyCeremony(phone_port=0,**opts)),
+              patch('security.owner_push.send') as send,
+              patch.object(desktop.speech,'say'),
+              patch.object(desktop,'ask_brain') as resumed):
+            desktop.on_brain(desktop.generation,Answer('Approve on phone.','owner-sign-in'))
+            dialog=desktop.owner_dialog
+            self.assertEqual(dialog.stage,'waiting')
+            self.assertFalse(dialog.phone_qr.isVisible())
+            self.assertFalse(desktop.brain.session.owner_binding)
+            for _ in range(30):
+                if send.called:
+                    break
+                QTest.qWait(10)
+            send.assert_called_once()
+            proof=dialog.ceremony
+            proof.complete(self.response(proof,rp=proof.host))
+            dialog.check_result()
+            self.app.processEvents()
+            resumed.assert_called_once_with('what is my name')
+            self.assertTrue(desktop.brain.session.owner_binding)
+            desktop.close_panel()
+            self.assertFalse(desktop.brain.session.owner_binding)
+
+    def test_nvidia_key_requires_fresh_phone_proof_and_bypasses_chat(self):
+        from PySide6.QtWidgets import QLineEdit
+        from security import bitwarden_secrets
+        desktop = self.notification_desktop()
+
+        with (patch('security.passkeys.check_phone_proxy'),
+              patch('security.passkeys.PasskeyCeremony', side_effect=lambda **opts: PasskeyCeremony(phone_port=0, **opts)),
+              patch('security.owner_push.send') as send,
+              patch.object(bitwarden_secrets, 'has_session', return_value=True),
+              patch.object(bitwarden_secrets, 'save_nvidia_key', return_value='Fixture saved') as save,
+              patch.object(desktop, 'ask_brain') as model):
+            desktop.brain.private_mode = True
+            desktop.command('Add NVIDIA key')
+            self.assertIn('Turn off private mode', desktop.panel.answer.toPlainText())
+            send.assert_not_called()
+            desktop.brain.private_mode = False
+            desktop.command('I want to safely store this')
+            self.assertIsNone(desktop.credential_dialog)
+            sign_in = desktop.owner_dialog
+            sign_in.ceremony.complete(self.response(sign_in.ceremony, rp=sign_in.ceremony.host))
+            sign_in.check_result()
+            self.wait_for_worker(lambda: desktop.credential_dialog is not None)
+            form = desktop.credential_dialog
+            self.assertEqual(form.textEchoMode(), QLineEdit.EchoMode.Password)
+            form.setTextValue('fake-nvidia-key')
+            form.accept()
+            self.wait_for_worker(lambda: desktop.passkey_approval.dialog is not None and desktop.passkey_approval.dialog.stage == 'waiting')
+            approval = desktop.passkey_approval.dialog
+            proof = approval.ceremony
+            self.assertEqual(proof.approval.action, 'save_nvidia_api_key')
+            self.assertNotIn('fake-nvidia-key', proof.approval.parameters)
+            self.assertIsNotNone(proof.push_record)
+            save.assert_not_called()
+            proof.complete(self.response(proof, rp=proof.host))
+            approval.check_result()
+            self.wait_for_worker(lambda: desktop.credential_cancel is None)
+            save.assert_called_once()
+            self.assertEqual(save.call_args.args[0], 'fake-nvidia-key')
+            self.assertNotIn('fake-nvidia-key', str(send.call_args_list) + str(desktop.transcript))
+            save.reset_mock()
+
+            desktop.command('Add NVIDIA key')
+            desktop.credential_dialog.setTextValue('fake-cancelled-key')
+            desktop.credential_dialog.accept()
+            self.wait_for_worker(lambda: desktop.passkey_approval.dialog is not approval and desktop.passkey_approval.dialog.stage == 'waiting')
+            desktop.close_panel()
+            self.wait_for_worker(lambda: desktop.credential_cancel is None)
+            save.assert_not_called()
+            model.assert_not_called()
+
     def test_voice_setup_name_confirmation_cancel_no_forms(self):
         from PySide6.QtWidgets import QLineEdit
         d = self.dialog(open_browser=lambda _: self.fail('Unexpected browser'))
@@ -324,6 +636,45 @@ class OwnerUIChecks(SyntheticPasskeys, unittest.TestCase):
         self.assertTrue(d.closed)
         self.assertFalse(d.isVisible())
         self.assertIsNone(store.get_primary_admin(self.db))
+
+    def test_native_private_qr_to_verified_owner_without_laptop_sensors(self):
+        origin = PasskeyChecks.direct_origin
+        listener = Mock()
+        listener.quitting = False
+        listener.voice_thread.is_alive.return_value = True
+        with (patch.dict(os.environ, {'LYA_OWNER_PHONE_ORIGIN':origin}),
+              patch('security.passkeys.check_phone_proxy'),
+              patch('security.passkeys.PasskeyCeremony', side_effect=lambda **kwargs:
+                    PasskeyCeremony(phone_port=0, **kwargs))):
+            d = self.dialog(profile_setup=True, listener=listener,
+                            open_browser=lambda _: self.fail('Desktop browser opened'))
+            self.assertEqual(d.title.text(), 'Register admin through phone')
+            d.advance()
+            self.assertEqual(d.stage, 'phone_pausing')
+            self.assertFalse(d.phone_qr.isVisible())
+            listener.stop_voice.assert_called_once()
+            listener.voice_thread.is_alive.return_value = False
+            d.wait_listener()
+            self.assertEqual(d.stage, 'waiting')
+            self.assertTrue(d.phone_qr.isVisible())
+            self.assertGreater(d.phone_qr.pixmap().width(), 150)
+            c = d.ceremony
+            self.assertIn(c.pairing_code, d.phone_caption.text())
+            results = []
+            d.authenticated.connect(results.append)
+            c.complete(self.response(c, create=True, rp=c.host))
+            c.submit_details(dict(name='Synthetic direct owner', code=c.pairing_code,
+                                  phrase=PasskeyChecks.fake_phrase))
+            d.check_result()
+            self.assertFalse(d.phone_qr.isVisible())
+            c.complete(self.response(c, rp=c.host))
+            d.check_result()
+            self.assertEqual(results, [])
+            c.finish_registration({'skip':True})
+            d.check_result()
+            self.assertEqual(results, [c.result])
+            self.assertIsNone(d.capture_worker)
+            listener.start_voice.assert_called_once_with(listener.cloud_voice)
 
     def test_ui_real_crypto_result_and_closed_sensorless_ceremony(self):
         opened = []
@@ -493,8 +844,8 @@ class OwnerUIChecks(SyntheticPasskeys, unittest.TestCase):
 
     def test_native_worker_exact_approval_memory_and_camera_gate(self):
         from experience import OrbDesktop
-        from PySide6.QtTest import QTest
-        desktop = OrbDesktop(self.app, reduced_motion=True)
+        with patch.dict(os.environ, {'LYA_DATA_DIR': self.tmp.name}):
+            desktop = OrbDesktop(self.app, reduced_motion=True)
         desktop.brain.db_path = self.db
         self.addCleanup(desktop.quit)
         session = self.enroll()
@@ -508,11 +859,7 @@ class OwnerUIChecks(SyntheticPasskeys, unittest.TestCase):
         with patch('desktop.owner_setup.webbrowser.open', return_value=True):
             # Default browser callable is bound at definition; replace start only for test.
             worker.start()
-            for _ in range(80):
-                self.app.processEvents()
-                if desktop.passkey_approval.dialog is not None:
-                    break
-                QTest.qWait(10)
+            self.wait_for_worker(lambda: desktop.passkey_approval.dialog is not None)
             dialog = desktop.passkey_approval.dialog
             self.assertIsNotNone(dialog)
             self.assertIn('remember short Synthetic topic = Synthetic value', dialog.body.text())
@@ -532,11 +879,7 @@ class OwnerUIChecks(SyntheticPasskeys, unittest.TestCase):
         answer.clear()
         worker = threading.Thread(target=lambda: answer.append(desktop.brain.respond('recall Synthetic topic')))
         worker.start()
-        for _ in range(80):
-            self.app.processEvents()
-            if desktop.passkey_approval.dialog is not None:
-                break
-            QTest.qWait(10)
+        self.wait_for_worker(lambda: desktop.passkey_approval.dialog is not None)
         desktop.brain.approve.invalidate()
         desktop.passkey_approval.dialog.check_approval()
         worker.join(timeout=3)

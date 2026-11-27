@@ -47,8 +47,10 @@ def transcribe(data, *, remote_allowed=False, api_key=None, cancelled=None,
     if not allowed():
         raise PermissionError('NVIDIA speech requires explicit permission to send audio.')
     if api_key is None:
-        from security import provider_credentials
-        api_key = provider_credentials.read('NVIDIA_API_KEY') or os.environ.get('NVIDIA_API_KEY', '')
+        from security import bitwarden_secrets, provider_credentials
+        api_key = (bitwarden_secrets.get_password('NVIDIA_API_KEY')
+                   or provider_credentials.read('NVIDIA_API_KEY')
+                   or os.environ.get('NVIDIA_API_KEY', ''))
     key = api_key.strip()
     if not key:
         raise SpeechUnavailable('NVIDIA speech key is not configured. Nothing sent.', key_issue=True)

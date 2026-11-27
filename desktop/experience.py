@@ -1,10 +1,12 @@
 """Compact native presentation. No sensors, persistence or inference changes."""
+import os
 import re
+import threading
 import time
 import wave
 from PySide6.QtCore import Qt, QEvent, QRect, QPoint, QTimer, QElapsedTimer, QPropertyAnimation, QVariantAnimation, QEasingCurve, Signal, QProcess
 from PySide6.QtGui import QTextCursor, QPixmap
-from PySide6.QtWidgets import QLabel, QApplication, QDialog, QVBoxLayout, QTextBrowser, QSystemTrayIcon
+from PySide6.QtWidgets import QLabel, QApplication, QDialog, QInputDialog, QLineEdit, QVBoxLayout, QTextBrowser, QSystemTrayIcon
 from app import Desktop, GlassPanel, WINDOW_FLAGS, HERE, DOCUMENTS, read_project_document
 from layout import Box, place_panel
 
@@ -14,7 +16,8 @@ def is_owner_access_request(text):
     return re.fullmatch(
         r'(?:lya[, ]+)?(?:please )?(?:open |start )?'
         r'(?:register (?:admin|administrator|admijn)|(?:admin|administrator) (?:setup|registration)|'
-        r'setup admin|set up admin|sign in|unlock lya)(?: please)?', command) is not None
+        r'setup admin|set up admin|sign in|unlock lya|'
+        r"(?:it['’]?s me|it is me)(?:[, ]+lya)?)(?: please)?", command) is not None
 
 
 class CompactPanel(GlassPanel):
@@ -195,6 +198,7 @@ class CompactPanel(GlassPanel):
 
 class OrbDesktop(Desktop):
     panel_type = CompactPanel
+    nvidia_saved = Signal(object, str)
 
     def prepare_system_dictation(self):
         super().prepare_system_dictation()
@@ -204,6 +208,16 @@ class OrbDesktop(Desktop):
 
     def __init__(self, application, reduced_motion=False):
         super().__init__(application, reduced_motion)
+        try:
+            from storage.store import get_owner_passkey
+            owner = get_owner_passkey(self.brain.db_path)
+        except Exception:
+            owner = None
+        self.brain.request_phone_owner = bool(os.environ.get('LYA_OWNER_PHONE_ORIGIN') or (owner and owner.get('origin')))
+        self.owner_resume = None
+        self.credential_dialog = None
+        self.credential_cancel = None
+        self.nvidia_saved.connect(self.finish_nvidia_save)
         from desktop.setup_speech import SetupSpeech
         self.speech = SetupSpeech(self)
         self.wake_timer = QTimer(self)
@@ -571,6 +585,10 @@ class OrbDesktop(Desktop):
 
     def on_voice(self, text, quiet=False):
         low = ' '.join(text.casefold().split())
+        if getattr(self, 'credential_dialog', None) is not None:
+            if low in ('stop', 'cancel', 'close'):
+                self.credential_dialog.reject()
+            return
         phone_approval = getattr(self, 'passkey_approval', None)
         owner_dialog = (phone_approval.dialog if phone_approval and phone_approval.dialog
                         and phone_approval.dialog.isVisible() else getattr(self, 'owner_dialog', None))
@@ -623,7 +641,7 @@ class OrbDesktop(Desktop):
         self.orb.hide()
         self.open_owner_access()
 
-    def open_owner_access(self):
+    def open_owner_access(self, notification_setup=False):
         self.stop_observation()
         from desktop.owner_setup import OwnerSetupDialog
         approval = getattr(self, 'passkey_approval', None)
@@ -633,7 +651,7 @@ class OrbDesktop(Desktop):
         if not hasattr(self, 'owner_dialog') or not self.owner_dialog.isVisible():
             self.owner_dialog = OwnerSetupDialog(
                 reduced_motion=self.orb.reduced_motion, db_path=self.brain.db_path,
-                profile_setup=True, listener=self)
+                profile_setup=True, listener=self, notification_setup=notification_setup)
             self.owner_dialog.speech.speaking.connect(self._speaking_changed)
             self.owner_dialog.authenticated.connect(self.on_passkey_authenticated)
             self.owner_dialog.rejected.connect(self.on_setup_dismissed)
@@ -648,6 +666,9 @@ class OrbDesktop(Desktop):
         self.owner_dialog.show()
         self.owner_dialog.raise_()
         self.owner_dialog.activateWindow()
+        if (self.owner_dialog.stage == 'phone' and self.owner_dialog.direct_phone
+                and not self.owner_dialog.notification_setup and self.brain.request_phone_owner):
+            self.owner_dialog.advance()
 
     def start_voice(self, allow_cloud=False):
         dialog = getattr(self, 'owner_dialog', None)
@@ -665,6 +686,7 @@ class OrbDesktop(Desktop):
 
     def on_setup_dismissed(self):
         """Closing setup leaves a usable guest orb, never a locked window."""
+        self.owner_resume = None
         if not getattr(self, 'first_run_setup', False):
             return
         self.first_run_setup = False
@@ -674,6 +696,7 @@ class OrbDesktop(Desktop):
 
     def on_admin_authenticated(self, session):
         self.brain.bind_session(session)
+        pending, self.owner_resume = getattr(self, 'owner_resume', None), None
         self.orb.set_state(person='admin', task='idle')
         self.greeting.setText(f'LYA online · {session.person}')
         def welcome():
@@ -683,11 +706,19 @@ class OrbDesktop(Desktop):
                     self.orb.show()
                     self.start_intro()
                 self.panel.set_mode('answer')
-                message = (f'Welcome back, {session.person}. Your phone passkey verified owner access for five minutes. '
-                           'Private actions still require separate phone approval of the exact request.')
+                duration = 'for this session' if session.owner_binding else 'for five minutes'
+                message = f'Welcome back, {session.person}. Your phone passkey verified owner access {duration}.'
                 self.panel.show_answer('Owner verified', message)
                 self.open_panel()
-                self.speak_reply(f'Welcome back, {session.person}. I am ready. What shall we work on?')
+                if pending and pending[0] == self.generation and self.brain.session == session:
+                    if pending[1] == 'add nvidia key':
+                        self.open_nvidia_credential(allow_sign_in=False)
+                        return
+                    self.speak_reply(f'Welcome back, {session.person}. I’ll pick up where we left off.')
+                    self.pending_question = pending[1]
+                    self.ask_brain(pending[1])
+                else:
+                    self.speak_reply(f'Welcome back, {session.person}. I’m ready. What shall we work on?')
                 return
             if hasattr(self, 'activation_dialog') and self.activation_dialog.isVisible():
                 return  # The activation's ONLINE act already greets the owner.
@@ -794,6 +825,7 @@ class OrbDesktop(Desktop):
             self._speaking_changed(False)
 
     def close_panel(self):
+        self.end_phone_owner_session()
         self.cancel_vision()
         self.stop_wake_greeting()
         if hasattr(self, 'speech'):
@@ -812,8 +844,113 @@ class OrbDesktop(Desktop):
         if hasattr(self, 'intro_timer'):
             self.dock(False)
 
+    def end_phone_owner_session(self):
+        self.owner_resume = None
+        credential_dialog = getattr(self, 'credential_dialog', None)
+        if credential_dialog is not None:
+            credential_dialog.reject()
+        credential_cancel = getattr(self, 'credential_cancel', None)
+        if credential_cancel is not None:
+            credential_cancel.set()
+        dialog = getattr(self, 'owner_dialog', None)
+        if dialog is not None and dialog.isVisible():
+            dialog.reject()
+        if self.brain.session.owner_binding:
+            from security.policy import Session
+            self.brain.bind_session(Session(id='guest'))
+            self.passkey_session_id = None
+            self.orb.set_state(person='guest', task='idle')
+            approval = getattr(self, 'passkey_approval', None)
+            if approval is not None:
+                approval.close()
+
+    def open_nvidia_credential(self, *, allow_sign_in=True):
+        from security.bitwarden_secrets import has_session
+        if self.brain_busy or self.credential_dialog is not None or self.credential_cancel is not None:
+            return
+        self.speech.stop(keep_warm=True)
+        self.quiet_reply = False
+        self.open_panel()
+        if self.brain.private_mode:
+            self.panel.show_answer('Private mode is on', 'Turn off private mode to save to Bitwarden.')
+            return
+        if not self.brain.session.owner_binding:
+            if allow_sign_in and self.brain.request_phone_owner:
+                self.owner_resume = (self.generation, 'add nvidia key')
+                self.open_owner_access()
+            else:
+                self.panel.show_answer('Phone approval needed', 'Enable phone approvals in LYA before saving a credential.')
+            return
+        if not has_session():
+            self.panel.show_answer('Bitwarden is locked', 'Run launch-lya.cmd --bitwarden and unlock Bitwarden for this session.')
+            return
+        dialog = QInputDialog(self.panel)
+        self.credential_dialog = dialog
+        dialog.setWindowTitle('Save a credential')
+        dialog.setLabelText('NVIDIA API key\n\nEnter the key to save or replace the NVIDIA item in Bitwarden.')
+        dialog.setTextEchoMode(QLineEdit.EchoMode.Password)
+        dialog.setOkButtonText('Save')
+        dialog.setCancelButtonText('Cancel')
+        dialog.setMinimumWidth(360)
+        dialog.finished.connect(self.submit_nvidia_credential)
+        dialog.open()
+
+    def submit_nvidia_credential(self, result):
+        dialog, self.credential_dialog = self.credential_dialog, None
+        value = dialog.textValue().strip() if result == QDialog.DialogCode.Accepted else ''
+        dialog.setTextValue('')
+        dialog.deleteLater()
+        if not value:
+            return
+        cancelled = self.credential_cancel = threading.Event()
+        session = self.brain.session
+        self.panel.show_answer('Approve on your phone', 'Approve this save to continue.')
+
+        def save():
+            from security.bitwarden_secrets import save_nvidia_key
+            from security.owner_push import binding
+            from storage.store import get_owner_passkey
+
+            def authorized():
+                if (cancelled.is_set() or self.brain.private_mode or self.brain.session != session
+                        or self.brain.clock() >= session.verified_until):
+                    return False
+                owner = get_owner_passkey(self.brain.db_path)
+                return bool(owner and owner['person_id'] == session.person_id and binding(owner) == session.owner_binding)
+
+            message = 'The credential save was not confirmed.'
+            try:
+                if authorized():
+                    self.brain._authorize('save_nvidia_api_key', 'Save or replace the NVIDIA API key in Bitwarden.')
+                    message = save_nvidia_key(value, authorized=authorized)
+            except PermissionError:
+                message = 'Phone approval was not completed. Open the credential form to try again.'
+            except Exception:
+                pass  # Never display an exception that may include credential data.
+            self.nvidia_saved.emit(cancelled, message)
+
+        threading.Thread(target=save, daemon=True, name='LYA-NVIDIA-Credential').start()
+
+    def finish_nvidia_save(self, cancelled, message):
+        if self.credential_cancel is cancelled:
+            self.credential_cancel = None
+            if not cancelled.is_set():
+                self.panel.show_answer('Bitwarden', message)
+
     def command(self, text):
         low = ' '.join(text.casefold().split())
+        credential_request = re.fullmatch(
+            r'(?:lya[, ]+)?(?:please |i want to )?(?:add|save|store|safely store) '
+            r'(?:a (?:secret(?: key)?|key)|the secret key(?: for you)?|this|(?:(?:the|my) )?nvidia (?:api )?key)[.!?]*', low)
+        if credential_request:
+            self.open_nvidia_credential()
+            return
+        if getattr(self, 'credential_cancel', None) is not None and low not in (
+                'stop', 'cancel', 'close', 'close panel', 'close chat', 'close chat box', 'sleep', 'guest mode', 'quit', 'exit'):
+            return
+        if low in ('enable phone approvals', 'set up phone notifications'):
+            self.open_owner_access(notification_setup=True)
+            return
         if low in ('visitor review','review visitors',"i'm back",'i am back'):
             self.review_visitors()
             return
@@ -821,6 +958,7 @@ class OrbDesktop(Desktop):
             self.stop_observation()
             self.brain.visitors.end_presence()
             if low=='guest mode':
+                self.end_phone_owner_session()
                 from security.policy import Session
                 self.brain.bind_session(Session(id='guest'))
                 self.transcript.clear()
@@ -892,6 +1030,9 @@ class OrbDesktop(Desktop):
                 self.vision_dialog.toggle_live()
             return
         if is_owner_access_request(text):
+            if self.brain.session.owner_binding:
+                self.open_panel()
+                return
             self.close_panel()
             self.open_owner_access()
             return
@@ -1113,6 +1254,11 @@ class OrbDesktop(Desktop):
 
     def on_brain(self, generation, answer):
         valid = generation == self.generation and not self.brain_cancel.is_set()
+        if valid and answer.route == 'owner-sign-in':
+            super().on_brain(generation, answer)
+            self.owner_resume = (generation, self.pending_question)
+            self.open_owner_access()
+            return
         if valid and answer.route=='mobile-pairing':
             from PySide6.QtCore import QUrl
             from PySide6.QtGui import QDesktopServices
@@ -1151,6 +1297,7 @@ class OrbDesktop(Desktop):
 
     def quit(self):
         self.quitting = True
+        self.end_phone_owner_session()
         self.stop_observation()
         self.visitor_expiry.stop()
         self.brain.visitors.discard()
