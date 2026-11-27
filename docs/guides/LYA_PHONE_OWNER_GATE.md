@@ -7,13 +7,13 @@ The Windows app starts the invitation. Safari on the iPhone opens the private re
 1. On the laptop and iPhone, connect to your private Tailscale network. Restrict access to the laptop’s HTTPS service to your trusted devices. Enable HTTPS for Tailscale Serve.
 2. On the laptop, make sure the HTTPS root is available for this gate. From PowerShell, run `tailscale serve --bg --https=443 http://127.0.0.1:8767`. Use the exact HTTPS URL shown for **this laptop**. LYA checks the mapping and refuses to show a QR if it is public through Funnel.
 3. Install the desktop requirements in the environment that runs LYA. Phone recognition uses the existing isolated `.venv-owner` worker environment, verified YuNet and SFace model files, and pinned Resemblyzer weights. Without those assets the phone offers an explicit passkey-and-passphrase enrollment without recognition.
-4. In the PowerShell session used to start LYA, set `$env:LYA_OWNER_PHONE_ORIGIN = 'https://laptop.your-tailnet.ts.net'` using the laptop’s actual URL without a trailing slash. Open LYA from that same session.
+4. Quit any running LYA instance from its tray menu. In PowerShell in the project folder, set `$env:LYA_OWNER_PHONE_ORIGIN = 'https://laptop.your-tailnet.ts.net'` using the laptop’s actual URL without a trailing slash. Run `./launch-lya.cmd --register-admin` in that same session. This opens first owner setup without checking a provider key or starting the laptop microphone listener.
 
 An existing LYA owner keeps their enrolled passkey path. Switching an existing owner would require a separately authorized migration. This setup does not reset the owner store. [Tailscale Serve documentation](https://tailscale.com/docs/reference/tailscale-cli/serve).
 
 ## Walk through registration
 
-1. On the laptop, open owner access and select **Show registration QR**. The invitation expires in five minutes.
+1. In the laptop’s owner setup window, select **Show registration QR**. The invitation expires in five minutes. If you already enrolled an owner, use **Sign in / register admin** in the tray menu to open the existing sign-in.
 2. Scan the QR with the iPhone camera and open the page. Select **Create passkey**, then follow the phone’s verification prompt. The authenticator can use Face ID or another supported local verification method. [WebAuthn user verification](https://www.w3.org/TR/webauthn-3/).
 3. Enter the eight-digit code displayed on the laptop, the name LYA should use, and a unique owner passphrase of at least 16 characters. Keep the passphrase in your password manager. Enter it silently on the phone. Submit the details, then confirm the new passkey.
 4. Review the recognition explanation. To enroll it, explicitly grant camera access and take three guided face views. Then grant microphone access and record three short phrases. LYA pauses desktop hearing during setup and processes the samples with the laptop’s local models. Review the result and choose **Save profiles and finish**, or explicitly finish without profiles.

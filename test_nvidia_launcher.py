@@ -37,12 +37,15 @@ class NvidiaLauncherTests(unittest.TestCase):
         self.desktop = desktop_patch.start()
         self.addCleanup(desktop_patch.stop)
 
-    def run_launcher(self, gui=True, bitwarden=False):
+    def run_launcher(self, gui=True, bitwarden=False, register_admin=False):
         argv = ['start_nvidia_lya.py', '--allow-nvidia-questions', '--show-panel']
         if gui:
             argv.append('--gui')
         if bitwarden:
             argv.append('--bitwarden')
+        if register_admin:
+            argv.remove('--allow-nvidia-questions')
+            argv.append('--register-admin')
         with patch.object(sys, 'argv', argv):
             return launcher.main()
 
@@ -136,6 +139,27 @@ class NvidiaLauncherTests(unittest.TestCase):
         launcher.unlock_bitwarden.assert_not_called()
         self.desktop.assert_called_once()
 
+    def test_register_admin_opens_owner_setup_without_hearing_credentials(self):
+        def desktop(*args, **kwargs):
+            self.assertEqual(sys.argv, ['app.py', '--no-voice', '--show-panel'])
+
+        self.desktop.side_effect = desktop
+        with patch.dict(os.environ, {'LYA_OWNER_PHONE_ORIGIN': 'https://fixture.example.ts.net'}), \
+             patch.dict(sys.modules, {'riva.client': None}), \
+             patch('security.provider_credentials.read') as read_key:
+            self.assertEqual(self.run_launcher(register_admin=True, bitwarden=True), 0)
+            read_key.assert_not_called()
+        launcher.unlock_bitwarden.assert_not_called()
+        launcher.configured_key.assert_not_called()
+        self.desktop.assert_called_once()
+
+    def test_register_admin_without_private_origin_explains_setup(self):
+        with patch.dict(os.environ, {'LYA_OWNER_PHONE_ORIGIN': ''}), \
+             patch.object(launcher, 'launch_error') as error:
+            self.assertEqual(self.run_launcher(register_admin=True), 1)
+        self.assertIn('LYA_OWNER_PHONE_ORIGIN', error.call_args.args[0])
+        self.desktop.assert_not_called()
+
     def test_desktop_error_removes_key_and_does_not_display_exception_payload(self):
         self.desktop.side_effect = RuntimeError('fake-key must not be displayed')
         with patch.object(launcher, 'gui_key', return_value='fake-key'), \
@@ -179,6 +203,25 @@ class NvidiaLauncherTests(unittest.TestCase):
             qt.assert_not_called()
             desktop.return_value.start_voice.assert_not_called()
             desktop.assert_called_once_with(application, False)
+
+    def test_registration_startup_opens_first_owner_dialog_before_panel(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent / 'desktop'))
+        import app
+
+        application = Mock()
+        application.exec.return_value = 0
+        lock = Mock()
+        lock.tryLock.return_value = True
+        with patch.object(sys, 'argv', ['app.py', '--no-voice', '--show-panel']), \
+             patch.object(app, 'QApplication') as qt, \
+             patch.object(app, 'QLockFile', return_value=lock), \
+             patch('experience.OrbDesktop') as desktop:
+            qt.instance.return_value = application
+            desktop.return_value.needs_owner_setup.return_value = True
+            self.assertEqual(app.main(), 0)
+        desktop.return_value.begin_owner_setup.assert_called_once()
+        desktop.return_value.start_voice.assert_not_called()
+        desktop.return_value.open_panel.assert_not_called()
 
 
 if __name__ == '__main__':

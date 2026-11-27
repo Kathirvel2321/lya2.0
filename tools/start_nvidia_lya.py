@@ -120,8 +120,10 @@ def main():
     parser.add_argument('--gui', action='store_true', help='Use a native password dialog; suitable for pythonw.')
     parser.add_argument('--bitwarden', action='store_true',
                         help='Unlock Bitwarden for this session and prefer its NVIDIA key.')
+    parser.add_argument('--register-admin', action='store_true',
+                        help='Open first owner setup without starting hearing.')
     args = parser.parse_args()
-    if not args.allow_nvidia_questions:
+    if not (args.allow_nvidia_questions or args.register_admin):
         parser.error('Cloud voice is disabled without explicit session permission.')
     # Use separate hosted-speech dependencies; do not install them into the desktop.
     if Path(sys.prefix).resolve() != (ROOT / '.venv-asr').resolve():
@@ -133,6 +135,16 @@ def main():
     sys.path.insert(0, str(ROOT / 'desktop'))
     sys.path.insert(0, str(ROOT))
     application = gui_application() if args.gui else None  # Keep Qt alive through desktop startup.
+    if args.register_admin:
+        if not os.environ.get('LYA_OWNER_PHONE_ORIGIN', '').strip():
+            launch_error('Set LYA_OWNER_PHONE_ORIGIN to this laptop’s private HTTPS address. '
+                         'See the LYA Phone Owner Gate guide.', args.gui)
+            return 1
+        sys.argv = ['app.py', '--no-voice', '--show-panel']
+        if args.reduced_motion:
+            sys.argv.append('--reduced-motion')
+        runpy.run_path(str(ROOT / 'desktop/app.py'), run_name='__main__')
+        return 0
     from security import bitwarden_secrets, provider_credentials
     from_vault = False
     saved = ""
