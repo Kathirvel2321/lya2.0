@@ -56,6 +56,31 @@ def check(db_path=None):
         return dict(legacy_owner_present=bool(owners), readable=True, phone_registration_present=False)
 
 
+def backup_identity_store(target):
+    """Copy and verify the encrypted store while the caller holds its write lock."""
+    archive_root = target.parent/'registration-archive'
+    if archive_root.is_symlink() or archive_root.is_junction():
+        raise PermissionError('Archive directory cannot be a link.')
+    archive_root.mkdir(exist_ok=True)
+    folder = archive_root/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+secrets.token_hex(6))
+    folder.mkdir()
+    protect_directory(folder)
+    if os.name == 'nt':
+        import win32security
+        descriptor = win32security.GetFileSecurity(str(folder), win32security.DACL_SECURITY_INFORMATION)
+        if not descriptor.GetSecurityDescriptorControl()[0] & win32security.SE_DACL_PROTECTED:
+            raise PermissionError('Backup directory permissions could not be verified.')
+    backup = folder/'identity-before.enc'
+    original = target.read_bytes()
+    with backup.open('xb') as output:
+        output.write(original)
+        output.flush()
+        os.fsync(output.fileno())
+    if hashlib.sha256(backup.read_bytes()).digest() != hashlib.sha256(original).digest():
+        raise OSError('Encrypted backup verification failed; owner registration was not changed.')
+    return backup
+
+
 def retire(db_path=None):
     target = target_path(db_path)
     if not check(target)['legacy_owner_present']:
@@ -64,21 +89,7 @@ def retire(db_path=None):
         owners = legacy_owners(db)
         if not owners:
             raise PermissionError('Owner registration changed during maintenance; no reset performed.')
-        archive_root = target.parent/'registration-archive'
-        if archive_root.is_symlink() or archive_root.is_junction():
-            raise PermissionError('Archive directory cannot be a link.')
-        archive_root.mkdir(exist_ok=True)
-        folder = archive_root/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+secrets.token_hex(6))
-        folder.mkdir()
-        protect_directory(folder)
-        backup = folder/'identity-before.enc'
-        original = target.read_bytes()
-        with backup.open('xb') as output:
-            output.write(original)
-            output.flush()
-            os.fsync(output.fileno())
-        if hashlib.sha256(backup.read_bytes()).digest() != hashlib.sha256(original).digest():
-            raise OSError('Encrypted backup verification failed; owner registration was not changed.')
+        backup = backup_identity_store(target)
         for person_id in owners:
             for table in ('face_templates', 'voice_templates', 'admin_recovery'):
                 db.execute(f'DELETE FROM {table} WHERE person_id=?', (person_id,))

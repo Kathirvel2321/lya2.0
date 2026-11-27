@@ -9,11 +9,13 @@ from security.policy import Session
 from storage import store
 from test_passkeys import SyntheticPasskeys
 from tools import retire_legacy_owner as maintenance
+from tools import reset_duplicate_owner
 
 
 class LegacyRetirementChecks(SyntheticPasskeys, unittest.TestCase):
-    def seed(self):
-        owner = store.register_device_admin('Old synthetic owner', self.db)
+    def seed(self, owner=None):
+        if owner is None:
+            owner = store.register_device_admin('Old synthetic owner', self.db)
         duplicate = store.create_person('Old synthetic duplicate', 'admin', self.db)
         friend = store.create_person('Synthetic friend', 'friend', self.db)
         store.remember(owner, 'old project', 'synthetic old notes', db_path=self.db)
@@ -93,6 +95,51 @@ class LegacyRetirementChecks(SyntheticPasskeys, unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             maintenance.retire(self.db)
         self.assertFalse(self.db.exists())
+
+
+class DuplicateOwnerResetChecks(SyntheticPasskeys, unittest.TestCase):
+    def test_reset_removes_registrations_and_preserves_old_data(self):
+        from security.owner_push import binding
+
+        session = self.enroll()
+        owner = store.get_owner_passkey(self.db)
+        origin = 'https://fixture.private-test.ts.net'
+        owner['origin'] = origin
+        with store.store_connection(self.db) as db:
+            db.execute('INSERT INTO owner_phone_gate VALUES (?,?,?)', (session.person_id, origin, 'fixture'))
+            db.execute('INSERT INTO owner_push VALUES (?,?)', (binding(owner), 'fixture-encrypted-push'))
+            for table in ('recognition_preferences', 'visitor_photo_preferences'):
+                db.execute(f'INSERT INTO {table} VALUES (?,?,1)', (session.person_id, 'fixture-digest'))
+        _, duplicate, friend = LegacyRetirementChecks.seed(self, session.person_id)
+        original = self.db.read_bytes()
+        with patch.object(reset_duplicate_owner, 'backup_identity_store', side_effect=OSError('fixture failure')):
+            with self.assertRaises(OSError):
+                reset_duplicate_owner.reset(self.db)
+        self.assertEqual(self.db.read_bytes(), original)
+
+        backup = reset_duplicate_owner.reset(self.db)
+        self.assertEqual(backup.read_bytes(), original)
+        self.assertIsNone(store.get_owner_passkey(self.db))
+        for person_id in (session.person_id, duplicate):
+            self.assertFalse(store.get_person(person_id, self.db)['active'])
+        self.assertTrue(store.get_person(friend, self.db)['active'])
+        with store.store_connection(self.db, read_only=True) as db:
+            for table in ('owner_passkeys', 'owner_phone_gate', 'owner_push',
+                          'recognition_preferences', 'visitor_photo_preferences'):
+                self.assertEqual(db.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0], 0)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM memories').fetchone()[0], 2)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM vault_items').fetchone()[0], 1)
+            for table in ('face_templates', 'voice_templates', 'admin_recovery'):
+                self.assertEqual(db.execute(f'SELECT person_id FROM {table}').fetchall(), [(friend,)])
+        self.assertNotEqual(self.enroll().person_id, session.person_id)
+
+    def test_single_passkey_owner_is_left_unchanged(self):
+        self.enroll()
+        original = self.db.read_bytes()
+        with self.assertRaises(PermissionError):
+            reset_duplicate_owner.reset(self.db)
+        self.assertEqual(self.db.read_bytes(), original)
+        self.assertFalse((self.db.parent/'registration-archive').exists())
 
 
 if __name__ == '__main__':
