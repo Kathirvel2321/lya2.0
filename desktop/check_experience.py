@@ -76,6 +76,20 @@ class ExperienceChecks(unittest.TestCase):
         self.assertEqual(self.d.brain.session, before)
         self.d.owner_dialog.reject()
 
+    def test_owner_verification_clears_stale_setup_footer(self):
+        d = self.d
+        before = d.panel.footnote.text()
+        d.first_run_setup = True
+        with patch.object(d, 'needs_owner_setup', return_value=True):
+            d.on_setup_dismissed()
+        self.assertIn('SETUP NOT FINISHED', d.panel.footnote.text())
+
+        session = Mock(id='synthetic-verified-passkey')
+        with patch.object(d, 'on_admin_authenticated') as verified:
+            d.on_passkey_authenticated(session)
+        verified.assert_called_once_with(session)
+        self.assertEqual(d.panel.footnote.text(), before)
+
     def test_spoken_and_typed_owner_requests_open_setup_without_inference(self):
         from app import Desktop
         before = self.d.brain.session

@@ -1027,3 +1027,9 @@ Owner authorized a fresh admin registration and removal of the previous registra
 The [six Windows maintenance checks](test_legacy_retirement.py) passed with fake keys and temporary stores. They covered backup verification and backup failure, refusal with a single passkey owner, preserving unrelated records, and fresh synthetic enrollment after reset. Backup permissions are verified before writing the encrypted copy.
 
 After the owner quit LYA, the authorized local reset completed with a verified encrypted copy in the protected runtime registration archive. The existing owner lookup returned no active owner after the reset. Started the registration launcher with hearing off after confirming the existing private Serve route. The launcher process acquired the desktop lock. Next: owner completes signed iPhone registration. Live enrollment remains pending.
+
+## Work ledger — 2026-11-27 owner setup footer and Oracle timeout
+
+Owner reported successful iPhone registration and a stale setup warning. A read-only local metadata check confirmed saved phone registration. [Desktop owner UI](desktop/experience.py) now shows the incomplete footer only when first owner setup is still needed, and restores the previous status after signed passkey verification if the old warning is still visible. Existing owner authorization and proof are unchanged.
+
+Ten isolated Windows cases passed using temporary stores and fake credentials. Coverage included the [footer regression](desktop/check_experience.py), synthetic signed phone registration, and Oracle diagnostic routing. The existing pinned Oracle SSH path timed out on port 22 during a read-only check. The remote Python entry point, provider and VM state could not be verified. No cloud settings were changed. Reopen LYA to load the footer fix. The Oracle VM and network path need separate investigation.

@@ -11,6 +11,9 @@ from app import Desktop, GlassPanel, WINDOW_FLAGS, HERE, DOCUMENTS, read_project
 from layout import Box, place_panel
 
 
+OWNER_SETUP_INCOMPLETE = 'SETUP NOT FINISHED · SAY "REGISTER ADMIN" TO CONTINUE'
+
+
 def is_owner_access_request(text):
     command = ' '.join(text.casefold().split()).strip(' .,!?:;')
     return re.fullmatch(
@@ -682,6 +685,8 @@ class OrbDesktop(Desktop):
             self.passkey_approval = PasskeyApproval(self)
         self.brain.approve.verifier = self.passkey_approval.verify
         self.passkey_session_id = session.id
+        if self.panel.footnote.text() == OWNER_SETUP_INCOMPLETE:
+            self.panel.footnote.setText(self.owner_setup_previous_status)
         self.on_admin_authenticated(session)
 
     def on_setup_dismissed(self):
@@ -692,7 +697,9 @@ class OrbDesktop(Desktop):
         self.first_run_setup = False
         self.orb.show()
         self.dock(False)
-        self.panel.footnote.setText('SETUP NOT FINISHED · SAY "REGISTER ADMIN" TO CONTINUE')
+        if self.needs_owner_setup():
+            self.owner_setup_previous_status = self.panel.footnote.text()
+            self.panel.footnote.setText(OWNER_SETUP_INCOMPLETE)
 
     def on_admin_authenticated(self, session):
         self.brain.bind_session(session)
