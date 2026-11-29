@@ -1,0 +1,11 @@
+{
+  "visible": true,
+  "swapped": true,
+  "width": 1280,
+  "height": 720,
+  "typedField": true,
+  "browser": "desktop Chrome headless",
+  "synthetic_frames": 2,
+  "preload_api_never_resolves": true,
+  "real_iphone": false
+}

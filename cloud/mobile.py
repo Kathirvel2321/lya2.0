@@ -3,6 +3,7 @@
 Run behind Tailscale Serve on loopback. The optional linked-device mode retains
 recent conversation encrypted on the server.
 """
+from concurrent.futures import Future
 from contextlib import contextmanager, nullcontext
 import hashlib
 import base64
@@ -32,7 +33,7 @@ COOKIE='__Host-lya'
 
 
 def checked_origin(origin):
-    if type(origin) is not str or not re.fullmatch(r'https://[a-z0-9-]+\.[a-z0-9-]+\.ts\.net',origin):
+    if type(origin) is not str or not re.fullmatch(r'https://[a-z0-9-]+\.[a-z0-9-]+\.ts\.net(?::8443)?',origin):
         raise ValueError('Configure the exact private Tailscale HTTPS origin.')
     return origin
 
@@ -126,6 +127,10 @@ class AuthStore:
 
 
 class Connection:
+    laptop_hosted = False
+    lock_workstation = None
+    screen_share = None
+
     def __init__(self,origin,store,infer,clock=time.time,transcribe=None,speak=None,researcher=None,shared_memory=None,
                  device_links=None):
         self.origin=checked_origin(origin)
@@ -165,27 +170,48 @@ class Connection:
             self.starts.append(now)
             handle=secrets.token_bytes(32)
             record=self.store.credential()
-            if mode=='owner':self.session(session_token)
+            if mode == 'lock-laptop' and self.lock_workstation is None:
+                raise PermissionError('Laptop lock is not available on this connection.')
+            if mode == 'share-screen' and self.screen_share is None:
+                raise PermissionError('Laptop screen sharing is not available on this connection.')
+            session_bound = mode in ('owner', 'lock-laptop', 'share-screen')
+            if session_bound:self.session(session_token)
             if mode=='pair' and self.store.invited(token,now):
                 options,state=self.server.register_begin(dict(id=handle,name='LYA owner',displayName='LYA owner'),
                     resident_key_requirement='required',user_verification='required')
-            elif mode in ('login','owner','link') and record:
+            elif mode in ('login','owner','link','lock-laptop','share-screen') and record:
                 if mode=='link':
                     self.link_request(token,record)
                 handle=websafe_decode(record['handle'])
                 challenge=hashlib.sha256(('LYA link\0'+token).encode()+secrets.token_bytes(32)).digest() if mode=='link' else None
+                if mode in ('lock-laptop', 'share-screen'):
+                    purpose = 'LYA lock laptop' if mode == 'lock-laptop' else 'LYA share screen'
+                    challenge = hashlib.sha256(purpose.encode() + b'\0' + session_token.encode()
+                                               + secrets.token_bytes(32)).digest()
                 options,state=self.server.authenticate_begin([AttestedCredentialData(websafe_decode(record['data']))],
                                                               user_verification='required',challenge=challenge)
             else:raise PermissionError('Pair on the laptop first or sign in with the paired passkey.')
             ticket=secrets.token_urlsafe(32)
             self.ceremonies[ticket]=dict(mode=mode,token=token,handle=handle,record=record,state=state,until=now+120,
-                                        session_token=session_token if mode=='owner' else None)
+                                        session_token=session_token if session_bound else None)
             return dict(ticket=ticket,phase='create' if mode=='pair' else 'get',**dict(options))
 
-    def complete(self,ticket,response):
+    def complete(self,ticket,response,*,lock_session=None,screen_session=None):
         with self.lock:
             c=self.ceremonies.pop(ticket,None)
             if not c or self.clock()>=c['until']:raise PermissionError('Passkey attempt expired; retry.')
+            if c['mode'] == 'lock-laptop':
+                if self.lock_workstation is None or lock_session != c['session_token']:
+                    raise PermissionError('Approve lock from the same phone session.')
+                self.session(lock_session)
+            elif lock_session is not None:
+                raise PermissionError('This passkey proof does not authorize a laptop lock.')
+            if c['mode'] == 'share-screen':
+                if self.screen_share is None or screen_session != c['session_token']:
+                    raise PermissionError('Request sharing from the same phone session.')
+                self.session(screen_session)
+            elif screen_session is not None:
+                raise PermissionError('This passkey proof does not authorize screen sharing.')
             if c['mode']=='owner':self.session(c['session_token'])
             create=c['mode']=='pair'
             parsed=(RegistrationResponse if create else AuthenticationResponse).from_dict(response)
@@ -219,6 +245,14 @@ class Connection:
                 c['record']['counter']=auth.counter
                 c['record']['stamp']=self.store.commit(c['token'],c['record'],self.clock())
             else:self.store.accept(c['record'],auth.counter,eligible)
+            if c['mode'] == 'lock-laptop':
+                self.session(lock_session)
+                if self.screen_share is not None:
+                    self.screen_share.stop()
+                return {'lock_requested': self.lock_workstation()}, None
+            if c['mode'] == 'share-screen':
+                s = self.session(screen_session)
+                return {'share': self.screen_share.request(screen_session, s['until'] - self.clock())}, None
             if c['mode']=='link':
                 self.links.approve(c['token'],c['record']['stamp'])
                 return {'linked':True},None
@@ -260,7 +294,27 @@ class Connection:
                         scope='public_chat',voice_available=self.transcriber is not None)
             if self.shared_memory is not None:result['shared_memory_demo']=True
             if self.links is not None:result['linked_history']=True
+            if self.lock_workstation is not None:result['laptop_lock_available']=True
+            if self.screen_share is not None:result['laptop_screen_available']=True
             return result
+
+    def screen_request(self, path, token, data):
+        if self.screen_share is None:
+            raise PermissionError('Screen sharing is unavailable.')
+        with self.lock:
+            try:
+                self.session(token)
+            except PermissionError:
+                if token is not None:self.screen_share.stop(token)
+                raise
+            result = self.screen_share.phone(path, token, data)
+        if isinstance(result, Future):
+            try:
+                return result.result(timeout=1.25)
+            except TimeoutError:
+                result.cancel()
+                return {'phase': 'active', 'applied': False, 'timed_out': True}
+        return result
 
     def link_request(self,link,record=None):
         record=record or self.store.credential()
@@ -341,11 +395,13 @@ class Connection:
             with self.lock:
                 self.session(token)
                 if cancel.is_set():raise InterruptedError('Cancelled.')
-                self.store.reserve_speech(self.clock())
+                if not self.laptop_hosted:
+                    self.store.reserve_speech(self.clock())
             with self.measure('asr'):
                 with self.audio_job():text=self.transcriber(audio,cancel)
             with self.lock:
                 if self.session(token) is not s or cancel.is_set():raise InterruptedError('Cancelled.')
+                if self.laptop_hosted and text == '':return {'text':'','id':request_id}
                 if type(text) is not str or not 1<=len(text.strip())<=4000:raise ValueError('No clear transcript.')
                 return {'text':text.strip(),'id':request_id}
 
@@ -361,6 +417,7 @@ class Connection:
             s=self.session(token)
             if s['active']:s['active'][1].set()
             self.sessions.pop(digest(token))
+            if self.screen_share is not None:self.screen_share.stop(token)
 
     def chat(self,token,request_id,text,spoken=False):
         if (type(text) is not str or not 1<=len(text.strip())<=4000 or type(request_id) is not str
@@ -377,6 +434,8 @@ class Connection:
                 system=('You are LYA. Give a direct, helpful answer. This is public conversation only. '
                 'No tools, private memories, files, cameras or web search are connected to this phone route. '
                 'Never claim you executed an action or saved a fact. Say clearly when a requested action is unavailable.')
+                if self.laptop_hosted and spoken:
+                    system += ' For ordinary spoken questions, reply conversationally in one to three short sentences. Give more detail when asked.'
                 if self.researcher is not None:
                     system=system.replace('No tools, private memories, files, cameras or web search are connected to this phone route. ',
                         'Public web research is available for routed research requests. No new search was performed on this ordinary chat turn. '
@@ -465,9 +524,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self,*_):pass
 
-    def send(self,code,body,mime='application/json',cookie=None):
+    def send(self,code,body,mime='application/json',cookie=None,frame_revision=None):
         nonce=secrets.token_urlsafe(20)
-        if type(body) is str:
+        if isinstance(body, bytes):
+            pass
+        elif type(body) is str:
             body=body.replace('__NONCE__',nonce).encode()
         else:body=json.dumps(body).encode()
         self.send_response(code)
@@ -477,13 +538,16 @@ class Handler(BaseHTTPRequestHandler):
             # Only fixed stage names and numbers leave the worker; no content or IDs.
             self.send_header('Server-Timing',', '.join(f'{stage};dur={values[stage]:.3f}'
                 for stage in ('asr','research','inference','tts','request') if stage in values))
+        images = "'self' blob:" if self.server.app.screen_share is not None and mime.startswith('text/html') else "'self'"
         for name,value in {'Content-Type':mime,'Content-Length':str(len(body)),
             'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
             'X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(self)',
-            'Content-Security-Policy':f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}.items():
+            'Content-Security-Policy':f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; img-src {images}; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}.items():
             self.send_header(name,value)
         if cookie is not None:
             self.send_header('Set-Cookie',f'{COOKIE}={cookie}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age={900 if cookie else 0}')
+        if frame_revision is not None:
+            self.send_header('X-LYA-Frame',str(frame_revision))
         self.end_headers();self.wfile.write(body)
 
     def boundary(self,post=False):
@@ -503,9 +567,22 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             self.boundary()
-            if self.path=='/':return self.send(200,Path(__file__).with_name('mobile.html').read_text(encoding='utf-8'),'text/html; charset=utf-8')
+            laptop = self.server.app.laptop_hosted
+            if self.path=='/':
+                page = Path(__file__).with_name('mobile.html').read_text(encoding='utf-8')
+                if laptop:
+                    page = page.replace('data-laptop="false"', 'data-laptop="true"')
+                    page = page.replace('<!-- home screen icon -->', '<link rel="apple-touch-icon" href="/lya-icon.png">')
+                return self.send(200,page,'text/html; charset=utf-8')
             if self.path=='/manifest.webmanifest':
-                return self.send(200,dict(name='LYA',short_name='LYA',start_url='/',display='standalone',background_color='#091016',theme_color='#091016'),'application/manifest+json')
+                manifest = dict(name='LYA',short_name='LYA',start_url='/',display='standalone',background_color='#091016',theme_color='#091016')
+                if laptop:
+                    manifest['icons'] = [dict(src='/lya-icon.png', sizes='180x180', type='image/png')]
+                return self.send(200,manifest,'application/manifest+json')
+            if laptop and self.path in ('/lya-icon.png', '/lya-crystal.png'):
+                assets = Path(__file__).resolve().parents[1] / 'desktop/assets'
+                name = 'lya-phone-icon.png' if self.path == '/lya-icon.png' else 'lya-phone-crystal.png'
+                return self.send(200,(assets / name).read_bytes(),'image/png')
             self.send(404,{'error':'Not available.'})
         except (ValueError,PermissionError):self.send(403,{'error':'Private connection required.'})
 
@@ -537,7 +614,16 @@ class Handler(BaseHTTPRequestHandler):
             if type(data) is not dict:raise ValueError('Invalid request.')
             app=self.server.app
             if self.path=='/auth/begin' and set(data)<= {'mode','token'} and 'mode' in data:
-                return self.send(200,app.begin(data['mode'],data.get('token'),self.token() if data['mode']=='owner' else None))
+                session = self.token() if data['mode'] in ('owner', 'lock-laptop', 'share-screen') else None
+                return self.send(200,app.begin(data['mode'],data.get('token'),session))
+            if (self.path == '/auth/lock-laptop' and set(data) == {'ticket','response'}
+                    and type(data['ticket']) is str):
+                body, _ = app.complete(data['ticket'], data['response'], lock_session=self.token())
+                return self.send(200,body)
+            if (self.path == '/auth/share-screen' and set(data) == {'ticket','response'}
+                    and type(data['ticket']) is str):
+                body, _ = app.complete(data['ticket'], data['response'], screen_session=self.token())
+                return self.send(200,body)
             if self.path=='/auth/complete' and set(data)=={'ticket','response'} and type(data['ticket']) is str:
                 body,cookie=app.complete(data['ticket'],data['response']);return self.send(200,body,cookie=cookie)
             if self.path.startswith('/device/'):
@@ -548,6 +634,12 @@ class Handler(BaseHTTPRequestHandler):
                 phone=self.token() if self.path=='/device/manage' or self.path=='/device/history' and not auth else None
                 return self.send(200,app.device_request(self.path,data,bearer,phone))
             token=self.token()
+            if self.path in ('/screen/frame', '/screen/input', '/screen/stop'):
+                body = app.screen_request(self.path, token, data)
+                if self.path == '/screen/frame' and isinstance(body, tuple):
+                    frame, revision = body
+                    return self.send(200, frame, 'image/jpeg', frame_revision=revision)
+                return self.send(200, body)
             if self.path=='/session' and not data:return self.send(200,app.status(token))
             if self.path=='/chat' and {'id','text'}<=set(data)<= {'id','text','spoken'}:
                 return self.send(200,app.chat(token,data['id'],data['text'],data.get('spoken',False)))

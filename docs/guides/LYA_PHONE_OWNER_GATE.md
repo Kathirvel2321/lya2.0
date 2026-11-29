@@ -37,3 +37,9 @@ Keep access to the phone’s passkey manager and your stored passphrase. The cur
 After notification sign-in, LYA resumes the waiting request and keeps the owner session in memory until you close the LYA panel, enter guest mode, put LYA to sleep, or exit. Routine local note reads, new saves, and task-list commands use that session. Sensitive requests including deletion and supported data export ask for a fresh phone approval and the owner passphrase. The passphrase is entered on the phone.
 
 Both devices need access to the laptop’s private Tailscale address during approval. The laptop must be awake and running LYA. This route uses the laptop’s existing private HTTPS endpoint with encrypted Apple Web Push for delivery. It works independently of the Oracle conversation service. Notification receipt and Face ID behavior need a live iPhone test. If a request expires or push delivery fails, retry from the laptop.
+
+## Receive a Windows sign-in alert
+
+When the optional **LYA Laptop Sign-in Notification** task is installed, Windows starts it about 20 seconds after you sign in. **LYA Owner** displays **Laptop is on** using your existing subscription. Open LYA Owner during a normal approval once after updating to load the new notification handler. To stop the alerts, disable the named task in Windows Task Scheduler.
+
+The separate **LYA Laptop Unlock Notification** task sends **Laptop unlocked** when the configured Windows session is unlocked. The alert reports a session event and does not identify who unlocked it. To lock the laptop remotely, sign in to the private LYA phone chat and tap **Connection → Lock laptop**. Confirm the action with a fresh phone passkey assertion. Keep the laptop awake with the phone service running and both devices connected to Tailscale for remote lock.

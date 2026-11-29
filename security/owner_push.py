@@ -70,6 +70,18 @@ def save(owner, session, key, subscription, db_path):
 
 
 def send(record, origin, token):
+    _send(record, origin, {'ticket': token}, urgency='high')
+
+
+def send_laptop_sign_in(record, origin):
+    _send(record, origin, {'event': 'laptop-sign-in'}, urgency='normal')
+
+
+def send_laptop_unlock(record, origin):
+    _send(record, origin, {'event': 'laptop-unlock'}, urgency='high')
+
+
+def _send(record, origin, payload, *, urgency):
     import requests
     from pywebpush import webpush
 
@@ -83,9 +95,9 @@ def send(record, origin, token):
     endpoint = urlsplit(subscription['endpoint'])
     with AppleSession() as http:
         http.trust_env = False
-        response = webpush(subscription, data=json.dumps({'ticket': token}),
+        response = webpush(subscription, data=json.dumps(payload),
                            vapid_private_key=record['key'],
                            vapid_claims={'aud': f'https://{endpoint.netloc}', 'sub': origin},
-                           ttl=90, timeout=5, headers={'Urgency':'high'}, requests_session=http)
+                           ttl=90, timeout=5, headers={'Urgency':urgency}, requests_session=http)
     if not 200 <= response.status_code < 300:
         raise RuntimeError('iPhone push was refused.')

@@ -145,6 +145,16 @@ class PasskeyChecks(SyntheticPasskeys, unittest.TestCase):
         self.assertFalse(kwargs['allow_redirects'])
         self.assertEqual(kwargs['headers']['Urgency'],'high')
         self.assertNotIn(opening.token.encode(),kwargs['data'])
+        from security import laptop_sign_in
+        with (patch.object(laptop_sign_in, 'get_owner_passkey', return_value=opening.owner),
+              patch.object(owner_push, 'load', return_value=opening.push_record),
+              patch('pywebpush.webpush', return_value=response) as push):
+            self.assertEqual(laptop_sign_in.main(), 0)
+            self.assertEqual(json.loads(push.call_args.kwargs['data']), {'event': 'laptop-sign-in'})
+            self.assertEqual(push.call_args.kwargs['headers']['Urgency'], 'normal')
+            self.assertEqual(laptop_sign_in.main(unlock=True), 0)
+            self.assertEqual(json.loads(push.call_args.kwargs['data']), {'event': 'laptop-unlock'})
+            self.assertEqual(push.call_args.kwargs['headers']['Urgency'], 'high')
         with self.assertRaises(ValueError):
             owner_push.checked_subscription(dict(subscription,endpoint='https://web.push.apple.com.invalid/'))
 

@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#091016"><meta name="referrer" content="no-referrer">
 <link rel="manifest" href="/manifest.webmanifest"><title>LYA</title>
+<!-- home screen icon -->
 <style nonce="__NONCE__">
 /* The crystal remains the voice presence; conversation controls are contextual. */
 :root{color-scheme:dark;font:16px "Segoe UI",system-ui,sans-serif;background:#091016;color:#d8e2e8;--accent:#9cdfe8}
@@ -26,17 +27,39 @@ button,input{font:inherit;color:inherit;border:1px solid #bed9e32e;background:#9
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:380px){.panel{padding:20px}.heading{font-size:25px}main{gap:18px}}@media(max-height:650px){body{align-items:flex-start;padding-top:max(12px,env(safe-area-inset-top))}main{gap:12px}.panel{padding:18px}header{margin-bottom:16px}.heading{margin-bottom:16px;font-size:23px}.sphere{width:64px;height:64px}#chat{max-height:27dvh}#status{min-height:24px}}
 @media(max-height:450px){#chat{max-height:20dvh}}
-</style></head><body data-state="locked"><main>
-<div class="panel">
-<header><h1>LYA</h1><details id="session" hidden><summary aria-label="Connection settings">Connection</summary><div class="session-content"><p id="identity" class="muted">Public conversation.</p><button id="owner" type="button">Verify owner</button><button id="refresh-chat" type="button" hidden>Refresh synced chat</button><button id="devices" type="button" hidden>Linked devices</button><div id="device-list"></div><button id="lock" type="button">Lock</button></div></details></header>
+.phone-crystal,.phone-voice-label{display:none}
+body[data-laptop=true] .sphere,body[data-laptop=true] .pair-hint{display:none}
+body[data-laptop=true] .phone-crystal{display:block;width:128px;height:144px;background:url('/lya-crystal.png') center/contain no-repeat;filter:drop-shadow(0 0 16px #63aadd55)}
+body[data-laptop=true] .phone-voice-label{display:block;margin-top:8px;color:#c4e5ef;font-size:.85rem}
+body[data-laptop=true] .presence-control{border-radius:16px;padding:6px 12px 10px}
+body[data-laptop=true][data-state=listening] .phone-crystal{filter:drop-shadow(0 0 22px #68e5f299)}
+body[data-laptop=true][data-state=thinking] .phone-crystal{filter:drop-shadow(0 0 22px #b69bff99)}
+body[data-laptop=true][data-state=speaking] .phone-crystal{filter:drop-shadow(0 0 22px #78e1bf99)}
+@media(max-height:650px){body[data-laptop=true] .phone-crystal{height:92px}}
+body[data-sharing=true]{padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+body[data-sharing=true] main{width:min(100%,1100px)}
+#screen-view{display:grid;gap:11px;padding:8px}
+#screen-view header{margin:0}
+#screen-view header h2{font-size:1.1rem;margin:0}
+#screen-viewport{max-height:68dvh;overflow:auto;background:#050b10;border:1px solid #526571;overscroll-behavior:contain}
+#screen-image{display:block;width:100%;height:auto;touch-action:manipulation}
+#screen-viewport[data-reconnecting=true] #screen-image{opacity:.65}
+#screen-viewport[data-zoomed=true] #screen-image{width:200%;max-width:none}
+#screen-tools{display:flex;gap:8px}
+#screen-form{display:flex;gap:8px}
+#screen-text{flex:1;min-width:0}
+#screen-stop{white-space:nowrap;color:#ffcbc8;border-color:#ae6867}
+</style></head><body data-state="locked" data-laptop="false"><main>
+<div class="panel" id="chat-panel">
+<header><h1>LYA</h1><details id="session" hidden><summary aria-label="Connection settings">Connection</summary><div class="session-content"><p id="identity" class="muted">Public conversation.</p><button id="owner" type="button">Verify owner</button><button id="share-screen" type="button" hidden>Laptop screen</button><button id="lock-laptop" type="button" hidden>Lock laptop</button><button id="refresh-chat" type="button" hidden>Refresh synced chat</button><button id="devices" type="button" hidden>Linked devices</button><div id="device-list"></div><button id="lock" type="button">Lock</button></div></details></header>
 <h2 class="heading">Right here with you.</h2>
-<section id="auth"><p>One LYA. Your devices.</p><button id="sign">Sign in with passkey</button><p class="muted">First visit? Say “connect my phone” in the laptop LYA and approve pairing there.</p></section>
+<section id="auth"><p>One LYA. Your devices.</p><button id="sign">Sign in with passkey</button><p class="muted pair-hint">First visit? Say “connect my phone” in the laptop LYA and approve pairing there.</p></section>
 <section id="chat" hidden tabindex="0" aria-label="Current conversation">
 <div id="recent" role="region" aria-label="Earlier conversation"></div>
 <button id="question" type="button" title="Edit last question and resend"></button><div id="answer" role="log" aria-live="polite"></div>
 </section>
 </div>
-<div class="presence">
+<div class="presence" id="phone-presence">
 <button id="presence" class="presence-control" type="button" aria-label="Resume LYA voice conversation" aria-pressed="false" disabled><svg class="sphere" viewBox="0 0 160 160" aria-hidden="true">
 <circle class="rim" cx="80" cy="80" r="69"/>
 <path class="cuts" d="M80 14v5M80 141v5M14 80h5M141 80h5"/>
@@ -44,16 +67,27 @@ button,input{font:inherit;color:inherit;border:1px solid #bed9e32e;background:#9
 <path class="core" d="m80 74 6 6-6 6-6-6Z"/>
 <g class="dots thought"><path d="M41 80C41 40 119 120 119 80S41 120 41 80"/><path d="M44 75C44 39 116 111 116 75S44 111 44 75"/><path d="M44 85C44 49 116 121 116 85S44 121 44 85"/></g>
 <g class="dots wave"><path d="M38 70C52 70 53 52 66 61S88 88 101 70 115 70 122 70"/><path d="M38 80C52 80 53 62 66 71S88 98 101 80 115 80 122 80"/><path d="M38 90C52 90 53 72 66 81S88 108 101 90 115 90 122 90"/></g>
-</svg></button>
+</svg><span class="phone-crystal" aria-hidden="true"></span><span id="phone-voice-label" class="phone-voice-label" aria-hidden="true"></span></button>
 <p id="status" role="status" aria-live="polite">Your private connection.</p>
 </div>
 <form id="composer" hidden autocomplete="off"><label class="sr-only" for="text">Message LYA. Press return to send.</label><input id="text" name="message" type="text" maxlength="4000" placeholder="Or type to LYA…" enterkeyhint="send" autocomplete="off" spellcheck="true"></form>
+<section class="panel" id="screen-view" hidden aria-labelledby="screen-title">
+<header><h2 id="screen-title">Laptop screen</h2><button id="screen-stop" type="button">Stop sharing</button></header>
+<p id="screen-status" class="muted" role="status"></p>
+<div id="screen-viewport" hidden><img id="screen-image" alt="Live view of the laptop’s primary screen" hidden draggable="false"></div>
+<div id="screen-tools" hidden><button id="screen-zoom" type="button" aria-pressed="false">Zoom in</button></div>
+<form id="screen-form" hidden autocomplete="off">
+<label class="sr-only" for="screen-text">Text to type on the laptop</label>
+<input id="screen-text" type="text" maxlength="120" placeholder="Type on the laptop…" enterkeyhint="send" autocomplete="off" spellcheck="false">
+<button type="submit" id="screen-type">Type</button>
+</form><p id="screen-input-note" class="muted" role="status" hidden></p></section>
 </main><script nonce="__NONCE__">
 'use strict';
 let invite=location.hash.slice(1);history.replaceState(null,'',location.pathname);
 const link=invite.startsWith('link=')?invite.slice(5):'';
 if(link)invite='';
 const $=id=>document.getElementById(id),status=$('status');
+const laptop=document.body.dataset.laptop==='true';
 function clearConversation(){$('recent').replaceChildren();$('question').textContent='';$('answer').textContent='';$('text').value='';$('chat').scrollTop=0}
 function archiveExchange(){if(!$('question').textContent||!$('answer').textContent)return;
  const exchange=document.createElement('article');for(const [name,text] of [['question',$('question').textContent],['answer',$('answer').textContent]]){const line=document.createElement('p');line.className='earlier-'+name;line.textContent=text;exchange.append(line)}
@@ -66,15 +100,132 @@ const dec=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.ch
 const enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 function state(value,message){document.body.dataset.state=value;if(message)status.textContent=message;controls()}
 async function api(path,data,signal){const r=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal});const body=await r.json();if(!r.ok){const e=Error(body.error||'Connection unavailable.');e.status=r.status;throw e}return body}
+let screenShare=null;
+const screenImage=$('screen-image'),screenStatus=$('screen-status');
+const screenViewport=$('screen-viewport'),screenZoom=$('screen-zoom');
+const screenType=$('screen-type'),screenInputNote=$('screen-input-note');
+const screenEndMessage=new Map([
+ ['declined','Screen sharing was declined on the laptop.'],
+ ['approval-timeout','Approval timed out. Start a new request and approve it on the laptop.'],
+ ['timeout','The five-minute screen session ended.'],
+ ['connection-lost','The iPhone lost its private connection to the laptop. Check Tailscale and try again.'],
+ ['desktop-unavailable','Windows is locked or the desktop is unavailable. Unlock the laptop and try again.'],
+ ['notice-unavailable','The laptop’s Stop sharing window is no longer visible. Start a new request.'],
+ ['display-changed','The laptop display changed. Start a new request.'],
+ ['capture-unavailable','Windows could not capture the laptop screen. Start a new request to try again.'],
+]);
+function inputNote(message){screenInputNote.textContent=message;screenInputNote.hidden=!message}
+function stopScreen(share=screenShare,message='Screen sharing ended.'){
+ if(!share)return;
+ fetch('/screen/stop',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({share:share.id})}).catch(()=>{});
+ if(share!==screenShare)return;
+ screenShare=null;share.controller?.abort();share.inputController?.abort();clearTimeout(share.timer);
+ screenImage.removeAttribute('src');if(share.url)URL.revokeObjectURL(share.url);
+ screenImage.hidden=true;screenViewport.hidden=true;$('screen-tools').hidden=true;
+ $('screen-form').hidden=true;$('screen-text').value='';$('screen-view').hidden=true;inputNote('');
+ $('chat-panel').hidden=false;$('phone-presence').hidden=false;$('composer').hidden=!$('auth').hidden;
+ delete document.body.dataset.sharing;state('paused',message);
+}
+async function pollScreen(share){
+ if(share!==screenShare||document.hidden)return;
+ const controller=new AbortController();share.controller=controller;
+ const timeout=setTimeout(()=>controller.abort(),3500);
+ try{
+  const r=await fetch('/screen/frame',{method:'POST',credentials:'same-origin',cache:'no-store',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({share:share.id,after:share.revision}),signal:controller.signal});
+  if(share!==screenShare)return;
+  if(r.status===401||r.status===403){locked();status.textContent='Sign in again to request the laptop screen.';return}
+  if(!r.ok)throw Error('Screen connection ended.');
+  const mime=r.headers.get('Content-Type')?.split(';',1)[0].trim().toLowerCase();
+  let live=false, fresh=false;
+  if(mime==='image/jpeg'){
+   const revision=Number(r.headers.get('X-LYA-Frame'));
+   if(!Number.isSafeInteger(revision)||revision<=share.revision)throw Error('Invalid screen revision.');
+   const photo=await r.blob();if(share!==screenShare||document.hidden)return;
+   if(controller.signal.aborted)throw Error('Frame timed out.');
+   const url=URL.createObjectURL(photo);
+   screenImage.src=url;
+   if(share.url)URL.revokeObjectURL(share.url);share.url=url;
+   share.revision=revision;live=true;fresh=true;
+  }else if(mime==='application/json'){
+   const info=await r.json();if(share!==screenShare)return;
+   if(info.phase==='ended'){stopScreen(share,screenEndMessage.get(info.reason));return}
+   live=info.phase==='live'&&!!share.url;
+   if(!live)screenStatus.textContent=info.phase==='pending'?'Approve on the laptop to start sharing.':'Loading the laptop screen…';
+  }else throw Error('Invalid screen response.');
+  if(live&&(screenImage.hidden||share.failures)){
+   screenImage.hidden=false;screenViewport.hidden=false;$('screen-tools').hidden=false;$('screen-form').hidden=false;
+   screenStatus.textContent='Tap to click. Zoom in for small controls.';
+  }
+  share.failures=0;
+  screenViewport.dataset.reconnecting='false';screenType.disabled=share.sending||screenImage.hidden;
+  share.timer=setTimeout(()=>pollScreen(share),fresh?240:350);
+ }catch(_){
+  if(screenShare!==share||document.hidden)return;
+  if(++share.failures>=3){stopScreen(share,'The iPhone stopped receiving screen updates. Check Tailscale and start a new request.');return}
+  screenViewport.dataset.reconnecting='true';screenType.disabled=true;
+  screenStatus.textContent='Reconnecting to the laptop…';
+  share.timer=setTimeout(()=>pollScreen(share),400);
+ }
+ finally{clearTimeout(timeout)}
+}
+function showScreen(id){
+ const share={id,revision:0,failures:0};screenShare=share;$('session').open=false;$('screen-view').hidden=false;
+ screenViewport.dataset.zoomed='false';screenViewport.dataset.reconnecting='false';screenZoom.textContent='Zoom in';screenZoom.setAttribute('aria-pressed','false');
+ $('chat-panel').hidden=true;$('phone-presence').hidden=true;$('composer').hidden=true;
+ document.body.dataset.sharing='true';screenStatus.textContent='Approve on the laptop to start sharing.';
+ $('screen-stop').focus();pollScreen(share);
+}
+async function screenInput(fields){
+ const share=screenShare;if(!share||screenImage.hidden||share.failures||share.sending)return false;
+ const controller=new AbortController();share.inputController=controller;
+ const timeout=setTimeout(()=>controller.abort(),4000);
+ share.sending=true;screenType.disabled=true;inputNote('');
+ try{
+  const result=await api('/screen/input',{share:share.id,...fields},controller.signal);
+  if(screenShare!==share)return false;
+  if(result.phase==='ended'){stopScreen(share,screenEndMessage.get(result.reason));return false}
+  if(result.applied===true)return true;
+  inputNote(result.timed_out?'Check the laptop screen before sending the input again.':
+   'Windows didn’t accept the input. Tap the target app, then try again.');
+  return false;
+ }catch(e){
+  if(screenShare!==share)return false;
+  if(e.status===401||e.status===403){locked();status.textContent='Sign in again to request the laptop screen.'}
+  else inputNote(e.status===409?'The previous input is still pending.':'Check the laptop screen before sending the input again.');
+  return false;
+ }finally{
+  clearTimeout(timeout);share.sending=false;share.inputController=null;
+  if(screenShare===share)screenType.disabled=share.failures>0;
+ }
+}
+$('screen-stop').onclick=()=>stopScreen();
+screenZoom.onclick=()=>{
+ const zoomed=screenViewport.dataset.zoomed!=='true';screenViewport.dataset.zoomed=String(zoomed);
+ screenZoom.textContent=zoomed?'Fit screen':'Zoom in';screenZoom.setAttribute('aria-pressed',String(zoomed));
+ if(!zoomed){screenViewport.scrollLeft=0;screenViewport.scrollTop=0}
+};
+screenImage.onclick=e=>{
+ const box=screenImage.getBoundingClientRect();
+ const x=Math.floor(10000*(e.clientX-box.left)/box.width);
+ const y=Math.floor(10000*(e.clientY-box.top)/box.height);
+ if(x>=0&&x<10000&&y>=0&&y<10000)screenInput({x,y});
+};
+$('screen-form').onsubmit=async e=>{
+ e.preventDefault();const field=$('screen-text'),text=field.value;if(e.isComposing||!text)return;
+ if(await screenInput({text})&&field.value===text)field.value='';
+};
 function silence(){if(playerSource){playerSource.onended=null;try{playerSource.stop()}catch(_){}playerSource.disconnect();playerSource=null}}
 function stopCapture(){clearTimeout(rearmTimer);clearInterval(vadTimer);vadTimer=null;clearTimeout(recordTimer);stream?.getTracks().forEach(t=>t.stop());stream=null;if(recorder?.state==='recording')recorder.stop();recorder=null;if(audioContext&&audioContext!==playerContext)audioContext.close().catch(()=>{});audioContext=null;opening=false}
 function controls(){const live=!$('auth').hidden; $('presence').disabled=live||!available||authenticating;
  $('presence').setAttribute('aria-label',conversation||request||playerSource?'Pause LYA conversation':'Resume LYA voice conversation');
- $('presence').setAttribute('aria-pressed',String(conversation));$('owner').disabled=authenticating;$('question').disabled=live||authenticating}
+ if(laptop)$('phone-voice-label').textContent=live||!available?'':conversation?'Tap to pause':'Tap to talk';
+ $('presence').setAttribute('aria-pressed',String(conversation));$('owner').disabled=authenticating;$('lock-laptop').disabled=authenticating;$('share-screen').disabled=authenticating;$('question').disabled=live||authenticating}
 // Invalidate callbacks before releasing media; a cancelled permission prompt may finish late.
 function cancelTurn(){const id=requestId;generation++;request?.abort();request=null;requestId=null;stopCapture();silence();lastAudio=null;
  if(id)api('/stop',{id}).catch(()=>{});return generation}
-function locked(){conversation=false;typing=false;resumeAfterTyping=false;backgroundResume=false;authenticating=false;cancelTurn();playerContext?.close().catch(()=>{});playerContext=null;clearTimeout(sessionTimer);clearTimeout(ownerTimer);pending=null;sharedRetry=null;available=false;
+function locked(){if(screenShare)stopScreen();conversation=false;typing=false;resumeAfterTyping=false;backgroundResume=false;authenticating=false;cancelTurn();playerContext?.close().catch(()=>{});playerContext=null;clearTimeout(sessionTimer);clearTimeout(ownerTimer);pending=null;sharedRetry=null;available=false;
  $('device-list').replaceChildren();
  $('auth').hidden=false;$('chat').hidden=true;$('session').hidden=true;$('composer').hidden=true;clearConversation();$('sign').disabled=false;$('sign').textContent=invite?'Pair with phone passkey':'Sign in with passkey';state('locked')}
 function connected(s,auto=true){$('auth').hidden=true;$('chat').hidden=false;$('session').hidden=false;$('composer').hidden=false;
@@ -82,9 +233,11 @@ function connected(s,auto=true){$('auth').hidden=true;$('chat').hidden=false;$('
  $('identity').textContent=s.owner_verified?'Owner verified. Private actions still need separate approval.':'Public conversation. Private memory and device actions are not connected.';
  if(s.shared_memory_demo)$('identity').textContent=s.owner_verified?'Owner verified. Shared demo memory is available.':'Verify owner to use shared demo memory. Private memory remains disconnected.';
  $('refresh-chat').hidden=!s.linked_history;$('devices').hidden=!s.linked_history;
+ $('lock-laptop').hidden=!s.laptop_lock_available;
+ $('share-screen').hidden=!s.laptop_screen_available;
  clearTimeout(sessionTimer);sessionTimer=setTimeout(()=>{locked();status.textContent='Session expired. Sign in again.'},s.expires_in*1000);
  clearTimeout(ownerTimer);if(s.owner_verified)ownerTimer=setTimeout(()=>{$('identity').textContent='Owner verification expired. Public conversation.'},s.owner_expires_in*1000);
- state('ready',available?'I’m here.':'Type below to talk with me. Voice is unavailable.');
+ state('ready',available?(laptop?'Tap the crystal to talk in English, or type below.':'I’m here.'):'Type below to talk with me. Voice is unavailable.');
  if(s.linked_history)refreshChat();
  if(auto&&available&&!typing&&!document.hidden)beginConversation()}
 async function refreshChat(){
@@ -111,20 +264,26 @@ async function restore(auto=true){if(invite||link)return;const turn=generation;t
 async function ensurePlayer(){if(!playerContext||playerContext.state==='closed')playerContext=new AudioContext();const current=playerContext;let timer;try{await Promise.race([current.resume(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tap the crystal once to enable voice, or type below.')),1500)})]);if(current.state!=='running')throw Error('Tap the crystal once to enable voice, or type below.')}finally{clearTimeout(timer)}}
 async function authenticate(mode){if(authenticating)return;conversation=false;cancelTurn();const turn=generation;authenticating=true;$('sign').disabled=true;controls();
  // Start audio inside the sign-in gesture, before waiting for the passkey/network.
- const audio=window.AudioContext?ensurePlayer().catch(()=>{}):Promise.resolve();
+ const audio=!laptop&&window.AudioContext?ensurePlayer().catch(()=>{}):Promise.resolve();
  try{if(!window.isSecureContext||!navigator.credentials)throw Error('Use your configured private HTTPS address.');
- const x=pending||await api('/auth/begin',mode==='owner'?{mode:'owner'}:invite?{mode:'pair',token:invite}:{mode:'login'});pending=null;if(turn!==generation)return;
+ const lockLaptop=mode==='lock-laptop',shareScreen=mode==='share-screen',deviceAction=lockLaptop||shareScreen;
+ const x=deviceAction?await api('/auth/begin',{mode}):pending||await api('/auth/begin',mode==='owner'?{mode:'owner'}:invite?{mode:'pair',token:invite}:{mode:'login'});pending=null;if(turn!==generation)return;
  const o=x.publicKey;o.challenge=dec(o.challenge);if(o.user)o.user.id=dec(o.user.id);
  for(const k of ['allowCredentials','excludeCredentials'])if(o[k])o[k]=o[k].map(c=>({...c,id:dec(c.id)}));if(invite)o.hints=['hybrid'];status.textContent='Waiting for your passkey.';
  const c=x.phase==='create'?await navigator.credentials.create({publicKey:o}):await navigator.credentials.get({publicKey:o});if(turn!==generation||!c)return;
  const r=c.response,b={id:c.id,rawId:enc(c.rawId),type:c.type,response:{clientDataJSON:enc(r.clientDataJSON)},clientExtensionResults:c.getClientExtensionResults()};
  if(x.phase==='create')b.response.attestationObject=enc(r.attestationObject);else Object.assign(b.response,{authenticatorData:enc(r.authenticatorData),signature:enc(r.signature),userHandle:r.userHandle?enc(r.userHandle):null});
- const done=await api('/auth/complete',{ticket:x.ticket,response:b});if(turn!==generation)return;
+ const done=await api(deviceAction?'/auth/'+mode:'/auth/complete',{ticket:x.ticket,response:b});
+ if(turn!==generation||shareScreen&&document.hidden){if(shareScreen)stopScreen({id:done.share});return}
+ if(lockLaptop){$('session').open=false;state('paused',done.lock_requested?'Windows accepted the lock request.':'Windows could not start the lock. The laptop may already be locked.');return}
+ if(shareScreen){showScreen(done.share);return}
  if(done.confirm){pending=done;$('sign').textContent='Verify the new passkey';status.textContent='Verify once more to finish pairing.';return}
- invite='';await audio;if(turn!==generation)return;const s=await api('/session',{});if(turn===generation){authenticating=false;$('session').open=false;connected(s)}
+ invite='';await audio;if(turn!==generation)return;const s=await api('/session',{});if(turn===generation){authenticating=false;$('session').open=false;connected(s,!laptop)}
  }catch(e){if(turn===generation){pending=null;status.textContent=e.name==='NotAllowedError'?'Passkey cancelled. Try again.':e.message}}
  finally{if(turn===generation){authenticating=false;$('sign').disabled=false;controls()}}}
 $('sign').onclick=()=>authenticate('login');$('owner').onclick=()=>authenticate('owner');
+$('lock-laptop').onclick=()=>{if(confirm('Lock the Windows laptop now? Use your passkey to confirm.'))authenticate('lock-laptop')};
+$('share-screen').onclick=()=>authenticate('share-screen');
 function ownerPhrase(text){return /^(?:(?:hey\s+)?(?:lya|liya|laya)[,\s]+)?(?:owner mode|verify owner)[.!?]*$/i.test(text.trim())}
 function ownerRequest(){conversation=false;cancelTurn();$('session').open=true;state('paused','Tap Verify owner in Connection to confirm with your passkey.');$('owner').focus()}
 function stopPhrase(text){return /^(?:(?:hey\s+)?(?:lya|liya|laya)[,\s]+)?(?:stop|cancel|stop listening|pause)[.!?]*$/i.test(text.trim())}
@@ -135,6 +294,8 @@ async function playReply(audio,turn){await ensurePlayer();if(turn!==generation)r
 function queueListen(turn=generation){if(turn!==generation||!conversation||typing||document.hidden||$('auth').hidden===false||request||playerSource||opening||recorder)return;
  clearTimeout(rearmTimer);rearmTimer=setTimeout(()=>{if(turn===generation)startCapture()},250)}
 async function submitQuestion(text,spoken=conversation){text=text.trim();if(!text||text.length>4000||request||authenticating)return;
+ if(!$('share-screen').hidden&&/^(?:(?:hey\s+)?(?:lya|liya|laya)[,\s]+)?show (?:the |my )?laptop screen[.!?]*$/i.test(text)){
+  pause('Tap Laptop screen in Connection to confirm with your passkey.');$('session').open=true;$('share-screen').focus();return}
  if(ownerPhrase(text)){ownerRequest();return}if(stopPhrase(text)){pause();return}
  const shared=/^shared memory\b/i.test(text),write=shared&&!/^shared memory [a-z0-9_-]+:\s*recall\s/i.test(text);
  if(write&&sharedRetry&&sharedRetry.text!==text){pause('A shared write is unconfirmed. Resend its original command before another write.');return}
@@ -150,7 +311,8 @@ class TurnEnd {constructor(now){this.last=now;this.noise=.001;this.speech=0;this
  feed(level,now){const dt=Math.min(200,Math.max(0,now-this.previous));this.previous=now;const gate=Math.max(.003,this.noise*2.5);
  if(level>gate){if(this.active&&now-this.last<1600)this.gap=Math.max(this.gap,now-this.last);this.active=true;this.speech+=dt;this.last=now}
  else this.noise=Math.max(.0002,this.noise*.97+level*.03);
- const pause=Math.max(this.speech>8000?2800:1800,Math.min(3600,this.gap*1.6+400));return this.speech>=240&&now-this.last>=pause?'end':null}}
+ const minimum=this.speech>8000?2800:laptop?1300:1800;
+ const pause=Math.max(minimum,Math.min(3600,this.gap*1.6+400));return this.speech>=240&&now-this.last>=pause?'end':null}}
 async function beginConversation(){if(request||opening||recorder||conversation||!available||document.hidden||authenticating)return;
  typing=false;$('text').blur();resumeAfterTyping=false;const turn=generation;
  try{await ensurePlayer();if(turn!==generation||document.hidden)return;conversation=true;controls();if(lastAudio)await playReply(lastAudio,turn);else await startCapture()}
@@ -166,7 +328,7 @@ async function startCapture(){if(request||opening||recorder||playerSource||!conv
  rec.onerror=()=>{if(turn===generation)pause('Microphone interrupted. Tap the crystal to retry, or type below.')};
  rec.onstop=async()=>{input.disconnect();analyser.disconnect();mic.getTracks().forEach(t=>t.stop());if(turn!==generation){chunks=[];return}clearTimeout(recordTimer);clearInterval(vadTimer);vadTimer=null;recorder=null;stream=null;audioContext=null;
  if(!send){chunks=[];state('ready',limitReached?'That question was too long. Try a shorter one.':'Listening. Take your time.');queueListen(turn);return}
- state('thinking','I heard you…');let recognized=null;
+ state('thinking',laptop?'Transcribing…':'I heard you…');let recognized=null;
  try{const blob=new Blob(chunks,{type:rec.mimeType});chunks=[];const decoded=await context.decodeAudioData(await blob.arrayBuffer());if(turn!==generation)return;
  if(decoded.duration<.1||decoded.duration>120.5)throw Error('Question exceeds the recording limit.');const frames=Math.min(120*16000,Math.floor(decoded.duration*16000));const offline=new OfflineAudioContext(1,frames,16000),source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start();const pcm=await offline.startRendering();if(turn!==generation)return;
  const id=crypto.randomUUID().replaceAll('-','');requestId=id;request=new AbortController();const r=await fetch('/transcribe',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'audio/wav','X-LYA-Request':id},body:wav(pcm.getChannelData(0)),signal:request.signal});const body=await r.json();if(turn!==generation)return;
@@ -184,8 +346,8 @@ $('text').onblur=()=>{typing=false;if(resumeAfterTyping&&!$('text').value.trim()
 $('composer').onsubmit=e=>{e.preventDefault();const text=$('text').value.trim();if(!text||text.length>4000)return;$('text').value='';submitQuestion(text,false)};
 $('text').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('composer').onsubmit(e)}};
 $('lock').onclick=()=>{const done=api('/logout',{});locked();done.catch(()=>{});status.textContent='Locked.'};
-document.addEventListener('visibilitychange',()=>{if(link)return;if(document.hidden){backgroundResume=conversation||resumeAfterTyping;conversation=false;cancelTurn();authenticating=false;pending=null;$('sign').disabled=false;playerContext?.close().catch(()=>{});playerContext=null;typing=false;resumeAfterTyping=false;$('text').blur();clearConversation();state($('auth').hidden?'paused':'locked','Paused while you’re away.')}else if(!authenticating&&!pending){const auto=backgroundResume;backgroundResume=false;restore(auto)}});
-window.addEventListener('pagehide',()=>{backgroundResume=conversation||resumeAfterTyping;conversation=false;cancelTurn();authenticating=false;pending=null;$('sign').disabled=false;playerContext?.close().catch(()=>{});playerContext=null;clearConversation()});
+document.addEventListener('visibilitychange',()=>{if(link)return;if(document.hidden){stopScreen();backgroundResume=conversation||resumeAfterTyping;conversation=false;cancelTurn();authenticating=false;pending=null;$('sign').disabled=false;playerContext?.close().catch(()=>{});playerContext=null;typing=false;resumeAfterTyping=false;$('text').blur();clearConversation();state($('auth').hidden?'paused':'locked','Paused while you’re away.')}else if(!authenticating&&!pending){const auto=backgroundResume;backgroundResume=false;restore(auto)}});
+window.addEventListener('pagehide',()=>{stopScreen();backgroundResume=conversation||resumeAfterTyping;conversation=false;cancelTurn();authenticating=false;pending=null;$('sign').disabled=false;playerContext?.close().catch(()=>{});playerContext=null;clearConversation()});
 window.addEventListener('pageshow',e=>{if(e.persisted){const auto=backgroundResume;backgroundResume=false;restore(auto)}});
 async function showLink(){
  const button=$('sign');button.disabled=true;
@@ -210,5 +372,5 @@ async function showLink(){
   };
  }catch(_){status.textContent='This link is unavailable. Start again on the laptop.'}
 }
-locked();if(link)showLink();else restore();
+locked();if(link)showLink();else restore(!laptop);
 </script></body></html>

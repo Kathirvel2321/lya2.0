@@ -1,6 +1,7 @@
 """Public Amy voice, one CPU thread, RAM-only audio. No credentials or network."""
 import base64
 import ctypes
+from functools import lru_cache
 import io
 import json
 from pathlib import Path
@@ -12,25 +13,32 @@ MODEL=Path('/opt/lya-connect/models/en_US-amy-medium.onnx')
 MAX_WAV=180*22050*2+44
 
 
-def synthesize(text):
-    if type(text) is not str or not 1<=len(text.strip())<=4000:raise ValueError('Reply too long for voice.')
-    import numpy as np
+@lru_cache(maxsize=1)
+def load_voice(model):
     import onnxruntime as ort
     from piper import PiperVoice
-    from piper.config import PiperConfig,SynthesisConfig
+    from piper.config import PiperConfig
     options=ort.SessionOptions();options.intra_op_num_threads=1;options.inter_op_num_threads=1
     options.enable_cpu_mem_arena=False;options.enable_mem_pattern=False
     options.add_session_config_entry('session.intra_op.allow_spinning','0')
     options.add_session_config_entry('session.inter_op.allow_spinning','0')
-    session=ort.InferenceSession(str(MODEL),sess_options=options,providers=['CPUExecutionProvider'])
-    config=PiperConfig.from_dict(json.loads(MODEL.with_suffix('.onnx.json').read_text()))
-    voice=PiperVoice(session,config)
-    trim=ctypes.CDLL('libc.so.6').malloc_trim
+    session=ort.InferenceSession(str(model),sess_options=options,providers=['CPUExecutionProvider'])
+    config=PiperConfig.from_dict(json.loads(model.with_suffix('.onnx.json').read_text(encoding='utf-8')))
+    return PiperVoice(session,config)
+
+
+def synthesize(text, *, model=MODEL, cancelled=None):
+    if type(text) is not str or not 1<=len(text.strip())<=4000:raise ValueError('Reply too long for voice.')
+    import numpy as np
+    from piper.config import SynthesisConfig
+    voice=load_voice(model)
+    trim=ctypes.CDLL('libc.so.6').malloc_trim if sys.platform.startswith('linux') else None
     chunks=[];size=0
     # Bound a sentence without punctuation before it reaches the neural model.
     for span in textwrap.wrap(text,80):
         # Return freed neural buffers between spans on this Linux-only worker.
-        trim(0)
+        if cancelled is not None and cancelled.is_set():raise InterruptedError('Cancelled.')
+        if trim is not None:trim(0)
         if span[-1] not in '.!?;:':span+='.'
         for chunk in voice.synthesize(span,SynthesisConfig(length_scale=1.0,noise_scale=.55,noise_w_scale=.7)):
             samples=np.asarray(chunk.audio_float_array,dtype=np.float32)

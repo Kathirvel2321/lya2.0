@@ -456,7 +456,7 @@ class PasskeyCeremony:
                 pass  # No credential IDs, capability tokens, proofs or private parameters in logs.
 
             def send(self, code, body, mime='application/json'):
-                data = body.encode() if isinstance(body, str) else json.dumps(body).encode()
+                data = body if isinstance(body, bytes) else (body.encode() if isinstance(body, str) else json.dumps(body).encode())
                 self.send_response(code)
                 self.send_header('Content-Type', mime)
                 self.send_header('Content-Length', str(len(data)))
@@ -466,7 +466,7 @@ class PasskeyCeremony:
                 self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; "
                     f"script-src 'nonce-{ceremony.script_nonce}'; connect-src 'self'; "
                     + ("media-src 'self' blob:; " if ceremony.direct else "")
-                    + "worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+                    + "img-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
                 camera = '(self)' if ceremony.direct else '()'
                 self.send_header('Permissions-Policy', f'camera={camera}, microphone={camera}')
                 self.send_header('Connection', 'close')
@@ -487,7 +487,12 @@ class PasskeyCeremony:
                     return
                 if ceremony.direct and self.path == '/owner.webmanifest':
                     self.send(200,dict(id='/owner', name='LYA Owner', short_name='LYA Owner',
-                                       start_url='/', display='standalone'), 'application/manifest+json')
+                                       start_url='/', display='standalone', icons=[dict(
+                                           src='/lya-icon.png', sizes='180x180', type='image/png')]), 'application/manifest+json')
+                    return
+                if ceremony.direct and self.path == '/lya-icon.png':
+                    icon = Path(__file__).resolve().parents[1] / 'desktop/assets/lya-phone-icon.png'
+                    self.send(200, icon.read_bytes(), 'image/png')
                     return
                 if self.path != '/':
                     self.send(404, {})

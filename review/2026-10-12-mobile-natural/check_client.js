@@ -5,15 +5,28 @@ const flush=async()=>{for(let i=0;i<18;i++)await new Promise(setImmediate)};
 function env(o={}){
  const els={},events={},calls=[],timers=new Map(),intervals=new Map(),players=[],contexts=[],tracks=[];let id=0,now=0,level=0,rec=null,serial=0;
  const node=()=>({children:[],textContent:'',append(child){child.parent=this;this.children.push(child)},replaceChildren(){this.children=[]},get firstElementChild(){return this.children[0]},remove(){this.parent.children.splice(this.parent.children.indexOf(this),1)}});
- const el=n=>els[n]??=Object.assign(node(),{hidden:['chat','session','composer'].includes(n),disabled:false,value:'',open:false,attrs:{},setAttribute(k,v){this.attrs[k]=v},focus(){this.focused=true;this.onfocus?.()},blur(){if(this.focused){this.focused=false;this.onblur?.()}}});
+ const el=n=>els[n]??=Object.assign(node(),{hidden:['chat','session','composer','share-screen','screen-view','screen-viewport','screen-tools','screen-image','screen-form'].includes(n),disabled:false,value:'',open:false,attrs:{},dataset:{},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this[k]},focus(){this.focused=true;this.onfocus?.()},blur(){if(this.focused){this.focused=false;this.onblur?.()}}});
  class Context{constructor(){this.state='running';contexts.push(this)}async resume(){if(o.suspended){this.state='suspended';return}if(o.hangAudio)return new Promise(()=>{});if(this.state==='closed')throw Error('Closed');this.state='running'}async close(){this.state='closed'}async decodeAudioData(){return {duration:1}}createMediaStreamSource(){return {connect(){},disconnect(){}}}createAnalyser(){return {fftSize:2048,connect(){},disconnect(){},getFloatTimeDomainData(a){a.fill(level)}}}createBufferSource(){const p={connect(){},disconnect(){},start(){this.started=true},stop(){this.stopped=true}};players.push(p);return p}}
  class Recorder{static isTypeSupported(){return true}constructor(){this.mimeType='audio/mp4';this.state='inactive';rec=this}start(){this.state='recording'}stop(){if(this.state!=='recording')return;this.state='inactive';queueMicrotask(()=>{this.ondataavailable({data:new Blob(['FAKE'])});this.onstop()})}}
  const document={body:{dataset:{}},hidden:false,getElementById:el,createElement:node,addEventListener:(n,f)=>events[n]=f},window={isSecureContext:true,AudioContext:Context,MediaRecorder:Recorder,OfflineAudioContext:true,addEventListener:(n,f)=>events[n]=f};
  const navigator={credentials:{async get(){if(o.delayedAuth)await o.delayedAuth;return {id:'fake',rawId:new Uint8Array(1),response:{clientDataJSON:new Uint8Array(1),authenticatorData:new Uint8Array(1),signature:new Uint8Array(1)},getClientExtensionResults(){return {}}}}},mediaDevices:{async getUserMedia(){if(o.delayedMic)await o.delayedMic;if(o.micError)throw Object.assign(Error('Denied'),{name:'NotAllowedError'});const t={stopped:false,stop(){this.stopped=true}};tracks.push(t);return {getTracks:()=>[t]}}}};
- const context=vm.createContext({document,window,navigator,location:{hash:'',pathname:'/'},history:{replaceState(){}},AudioContext:Context,MediaRecorder:Recorder,OfflineAudioContext:class{createBufferSource(){return {connect(){},start(){}}}async startRendering(){return {getChannelData:()=>new Float32Array(16000)}}},crypto:{randomUUID:()=> (++serial).toString(16).padStart(32,'0')},Blob,Uint8Array,Float32Array,ArrayBuffer,DataView,AbortController,atob,btoa,queueMicrotask,performance:{now:()=>now},
+ const context=vm.createContext({document,window,navigator,location:{hash:'',pathname:'/'},history:{replaceState(){}},AudioContext:Context,MediaRecorder:Recorder,OfflineAudioContext:class{createBufferSource(){return {connect(){},start(){}}}async startRendering(){return {getChannelData:()=>new Float32Array(16000)}}},crypto:{randomUUID:()=> (++serial).toString(16).padStart(32,'0')},Blob,URL,Image:class{async decode(){if(o.decodePending)await o.decodePending}},Uint8Array,Float32Array,ArrayBuffer,DataView,AbortController,atob,btoa,queueMicrotask,performance:{now:()=>now},
  setTimeout:(f,t)=>{timers.set(++id,{f,t});return id},clearTimeout:i=>timers.delete(i),setInterval:f=>{intervals.set(++id,f);return id},clearInterval:i=>intervals.delete(i),
  fetch:async(path,config)=>{calls.push({path,config});if(path==='/chat'&&o.delayedChat)await o.delayedChat;if(path==='/transcribe'&&o.delayedTranscript)await o.delayedTranscript;
- const body=path==='/session'?{expires_in:850,owner_verified:false,voice_available:o.voice!==false}:path==='/chat'?{text:'Synthetic reply',...(o.noAudio?{voice_unavailable:true}:{audio:btoa('FAKE')})}:path==='/transcribe'?{text:o.transcript??'A synthetic question'}:path==='/auth/begin'?{ticket:'fake',phase:'get',publicKey:{challenge:'YQ',allowCredentials:[]}}:{};
+ if(path==='/screen/frame'&&o.frameFailures>0){o.frameFailures--;throw Error('Synthetic frame interruption')}
+ if(path==='/screen/frame'&&o.frameStatus)return {ok:false,status:o.frameStatus};
+ if(path==='/screen/frame'&&o.screenPhase==='active'){
+  const revision=o.frameRevision??1;
+  if(JSON.parse(config.body).after!==revision)
+   return {ok:true,headers:{get:name=>name==='X-LYA-Frame'?String(revision):'image/jpeg'},blob:async()=>new Blob(['FAKE'])};
+  return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({phase:'live'})};
+ }
+ if(path==='/screen/input'){
+  if(o.inputPending)await o.inputPending;
+  return {ok:true,json:async()=>({phase:'active',applied:o.inputApplied!==false})};
+ }
+ if(path.startsWith('/screen/'))return {headers:{get:()=> 'application/json'},ok:true,json:async()=>({phase:o.screenPhase,reason:o.screenEnd})};
+ const body=path==='/session'?{expires_in:850,owner_verified:false,voice_available:o.voice!==false,laptop_screen_available:o.screen}:path==='/chat'?{text:'Synthetic reply',...(o.noAudio?{voice_unavailable:true}:{audio:btoa('FAKE')})}:path==='/transcribe'?{text:o.transcript??'A synthetic question'}:path==='/auth/begin'?{ticket:'fake',phase:'get',publicKey:{challenge:'YQ',allowCredentials:[]}}:path==='/auth/share-screen'?{share:'fake-share'}:{};
  const code=path==='/transcribe'&&o.transcriptError?429:path==='/session'&&o.sessionExpired?401:200;return {ok:code===200,status:code,json:async()=>code===200?body:{error:'Synthetic limit'}}}});
  vm.runInContext(source,context);
  return {el,events,calls,timers,players,tracks,contexts,document,o,context,run:s=>vm.runInContext(s,context),rec:()=>rec,count:p=>calls.filter(c=>c.path===p).length,
@@ -62,6 +75,78 @@ async function main(){
  await test('background and pagehide clear all history',async()=>{for(const action of ['visibilitychange','pagehide']){const e=env({voice:false});await flush();await e.run(`submitQuestion('first',false)`);await e.run(`submitQuestion('second',false)`);e.document.hidden=true;e.events[action]();assert.equal(e.el('recent').children.length,0);assert.equal(e.el('answer').textContent,'')}});
  await test('question editing blocked during authentication and when locked',async()=>{const e=env({voice:false});await flush();await e.run(`submitQuestion('first',false)`);e.run('authenticating=true;controls()');assert.equal(e.el('question').disabled,true);e.el('question').onclick();assert.equal(e.el('text').value,'');e.run('locked()');e.el('question').onclick();assert.equal(e.el('text').value,'')});
  await test('reply follows latest turn without moving someone reading history',async()=>{for(const scrollTop of [10,900]){let release;const e=env({voice:false,delayedChat:new Promise(r=>release=r)});await flush();const pending=e.run(`submitQuestion('pending',false)`);await flush();Object.assign(e.el('chat'),{scrollTop,scrollHeight:1000,clientHeight:100});release();await pending;assert.equal(e.el('chat').scrollTop,scrollTop===10?10:1000)}});
+ await test('laptop screen command requires a separate passkey and local approval',async()=>{
+  const e=env({voice:false,screen:true,screenPhase:'pending'});await flush();
+  await e.run("submitQuestion('LYA, show the laptop screen',false)");
+  assert.equal(e.el('session').open,true);assert.equal(e.count('/chat'),0);assert.equal(e.count('/auth/begin'),0);
+  await e.el('share-screen').onclick();await flush();
+  assert.equal(JSON.parse(e.calls.find(c=>c.path==='/auth/begin').config.body).mode,'share-screen');
+  assert.equal(e.count('/auth/share-screen'),1);assert.equal(e.el('screen-image').hidden,true);
+  assert.equal(e.el('composer').hidden,true);assert.match(e.el('screen-status').textContent,/Approve on the laptop/);
+ });
+ await test('screen typing stays separate from chat and backgrounding stops the share',async()=>{
+  const e=env({voice:false,screen:true,screenPhase:'active'});await flush();await e.el('share-screen').onclick();await flush();
+  assert.equal(e.el('screen-image').hidden,false);assert.match(e.el('screen-image').src,/^blob:/);
+  e.el('screen-text').value='Synthetic local input';
+  await e.el('screen-form').onsubmit({preventDefault(){}});
+  assert.deepEqual(JSON.parse(e.calls.find(c=>c.path==='/screen/input').config.body),{share:'fake-share',text:'Synthetic local input'});
+  assert.equal(e.count('/chat'),0);
+  e.document.hidden=true;e.events.visibilitychange();
+  assert.equal(e.count('/screen/stop'),1);assert.equal(e.el('screen-image').src,undefined);
+  assert.equal(e.el('screen-view').hidden,true);assert.equal(e.el('screen-text').value,'');
+ });
+ await test('two failed screen responses retry within the same approval',async()=>{
+  const e=env({voice:false,screen:true,screenPhase:'active',frameFailures:2});await flush();
+  await e.el('share-screen').onclick();await flush();
+  assert.equal(e.count('/screen/stop'),0);assert.equal(e.el('screen-image').hidden,true);
+  assert.match(e.el('screen-status').textContent,/Reconnecting/);
+  await e.timer(400);await e.timer(400);assert.equal(e.el('screen-image').hidden,false);assert.equal(e.count('/auth/share-screen'),1);
+  e.o.screenPhase='ended';e.o.screenEnd='desktop-unavailable';await e.timer(240);
+  assert.equal(e.el('screen-view').hidden,true);assert.match(e.el('status').textContent,/Windows is locked/);
+ });
+ await test('unchanged frames are reused and a zoomed tap hits its displayed position',async()=>{
+  const e=env({voice:false,screen:true,screenPhase:'active'});await flush();
+  await e.el('share-screen').onclick();await flush();
+  const frame=e.el('screen-image'),url=frame.src;
+  await e.timer(240);assert.equal(frame.src,url);assert.equal(e.el('screen-viewport').hidden,false);
+  assert.equal(JSON.parse(e.calls.filter(c=>c.path==='/screen/frame').at(-1).config.body).after,1);
+  e.o.frameRevision=2;await e.timer(350);assert.notEqual(frame.src,url);
+  e.el('screen-zoom').onclick();assert.equal(e.el('screen-viewport').dataset.zoomed,'true');
+  frame.getBoundingClientRect=()=>({left:-100,top:20,width:800,height:400});
+  frame.onclick({clientX:100,clientY:120});await flush();
+  assert.deepEqual(JSON.parse(e.calls.find(c=>c.path==='/screen/input').config.body),{share:'fake-share',x:2500,y:2500});
+  e.el('screen-zoom').onclick();assert.equal(e.el('screen-viewport').scrollLeft,0);
+ });
+ await test('typing waits for Windows and keeps its draft and focus through a missed frame',async()=>{
+  let resolve;
+  const e=env({voice:false,screen:true,screenPhase:'active',inputPending:new Promise(r=>resolve=r),inputApplied:false});
+  await flush();await e.el('share-screen').onclick();await flush();
+  const input=e.el('screen-text');input.focus();input.value='Do not lose this';
+  const sending=e.el('screen-form').onsubmit({preventDefault(){}});await flush();
+  assert.equal(input.value,'Do not lose this');
+  e.o.frameFailures=1;await e.timer(240);
+  assert.equal(e.el('screen-form').hidden,false);assert.equal(input.focused,true);
+  assert.equal(e.el('screen-image').hidden,false);
+  assert.equal(e.el('screen-type').disabled,true);
+  await e.timer(400);resolve();await sending;
+  assert.equal(input.value,'Do not lose this');assert.match(e.el('screen-input-note').textContent,/Windows didn’t accept/);
+  e.o.inputPending=null;e.o.inputApplied=true;
+  await e.el('screen-form').onsubmit({preventDefault(){}});assert.equal(input.value,'');assert.equal(e.count('/screen/stop'),0);
+ });
+ await test('display and polling continue even if the image preload API never completes',async()=>{
+  const e=env({voice:false,screen:true,screenPhase:'active',decodePending:new Promise(()=>{})});
+  await flush();await e.el('share-screen').onclick();await flush();
+  const old=e.el('screen-image').src;
+  assert.match(old,/^blob:/);assert.equal(e.el('screen-image').hidden,false);
+  e.o.frameRevision=2;await e.timer(240);
+  assert.notEqual(e.el('screen-image').src,old);assert.equal(e.count('/screen/frame'),2);
+ });
+ await test('expired authentication stops screen polling and returns to sign-in',async()=>{
+  const e=env({voice:false,screen:true,frameStatus:403});await flush();
+  await e.el('share-screen').onclick();await flush();
+  assert.equal(e.count('/screen/frame'),1);assert.equal(e.el('auth').hidden,false);
+  assert.match(e.el('status').textContent,/Sign in again/);
+ });
  const result={success:true,synthetic_client_checks:passed,real_browser:false,real_audio:false,provider_call:false};fs.writeFileSync(process.argv[2]||'review/2026-10-12-mobile-natural/client-validation.json',JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result));
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
