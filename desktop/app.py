@@ -243,7 +243,7 @@ class Crystal(QWidget):
 
     def paint_docked_crystal(self, painter, side):
         phase = self.voice_phase
-        if self.task in ('approval', 'error'):
+        if self.task in ('approval', 'verified', 'error'):
             cue = self.task
         elif phase in ('listening', 'hearing', 'thinking', 'speaking', 'uncertain'):
             cue = phase
@@ -850,6 +850,8 @@ class Desktop(QObject):
             persons.addAction(person.title(), lambda checked=False, p=person: self.set_state(person=p))
         tasks = menu.addMenu("Preview task color")
         for task in TASK_COLORS:
+            if task == 'verified':
+                continue
             tasks.addAction(task.title(), lambda checked=False, t=task: self.set_state(task=t))
         menu.addSeparator()
         self.voice_action = QAction("Voice wake", menu, checkable=True)
@@ -1233,6 +1235,7 @@ class Desktop(QObject):
         self.panel.color = self.orb.target_color
         self.panel.state_label.setText({'idle': 'CONVERSATION', 'files': 'DOCUMENTS',
                                        'success': 'REPLY', 'approval': 'YOUR APPROVAL',
+                                       'verified': 'OWNER VERIFIED',
                                        'error': 'NEEDS ATTENTION'}.get(self.orb.task, self.orb.task.upper()))
         self.panel.update()
 
@@ -1313,7 +1316,7 @@ class Desktop(QObject):
         elif low.startswith("person ") and low[7:] in PERSON_COLORS:
             self.set_state(person=low[7:], task="idle")
             self.panel.show_answer("A different light.", f"Previewing the {low[7:]} color. This changes appearance only; it does not identify anyone or grant access.")
-        elif low.startswith("task ") and low[5:] in TASK_COLORS:
+        elif low.startswith("task ") and low[5:] in TASK_COLORS and low[5:] != 'verified':
             self.set_state(task=low[5:])
             self.panel.show_answer("Task color preview.", f"Previewing {low[5:]}. This is a presentation state, not an action running in the background.")
         elif low == "colors":

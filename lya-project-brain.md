@@ -1,5 +1,63 @@
 # LYA project brain
 
+## Work ledger — 2026-12-01 live iPhone notification diagnosis
+
+Owner reported a missing approval alert. The active private approval route served the updated Owner worker, and Tailscale reported the iPhone online. Sent one diagnostic alert through the existing Windows sign-in notification path. Apple returned HTTP 201, and the owner reported the alert was absent from Notification Center. This confirms provider acceptance and leaves phone display or subscription state unresolved.
+
+Owner then reported that the LYA Owner app showed the notification setup code form. That is the app's direct-open view. The existing **Enable phone approvals** workflow displays the eight-digit code on the laptop and uses the current owner passkey for setup. No application settings or source were changed during this check.
+
+## Work ledger — 2026-12-01 LYA Owner waiting screen
+
+Owner reported a white screen in the iPhone LYA Owner app. The private Owner route was configured, but the laptop's temporary approval server was idle. Both the Owner page and its worker returned HTTP 502 at the time of the check.
+
+[The Owner worker](security/owner_push.js) now provides a static LYA waiting screen for the Owner homepage when its server is unavailable. The first choice stays the live page. The fallback handles homepage navigation only and keeps approval requests on the existing phone passkey flow. Simulated worker tests covered HTTP 502, a network failure, a successful live page, and the exclusion of approval routes. Installed the verified worker with [the prior copy saved](review/2026-12-01-owner-waiting-page). The iPhone needs one successful open of LYA Owner during an active request to receive the new worker. Live iPhone activation and delivery remain unverified.
+
+## Work ledger — 2026-12-01 missing iPhone approval alert
+
+Owner reported an amber crystal with no iPhone alert. The private approval page responded while the request was active, and the existing subscription was readable. Those checks did not establish whether the iPhone displayed the original alert.
+
+[The iPhone notification worker](security/owner_push.js) now closes older approval alerts and asks the phone to alert for the fresh request. The desktop crystal tooltip reports submission after the push sender succeeds and continues to report failures. Two signed fixture tests passed, and a simulated worker check verified replacement, lookup failure, status alerts, and notification clicks. Installed the three changed files with [prior copies saved](review/2026-12-01-owner-notification-delivery). Open LYA Owner during a pending request so it can refresh its worker. A desktop restart loads the tooltip change. Actual alert delivery awaits an iPhone retest.
+
+## Work ledger — 2026-12-01 phone notification and crystal feedback for owner sign-in
+
+Owner asked for “It’s me, LYA” to send approval to the iPhone and use the laptop crystal for feedback. [Desktop routing](desktop/experience.py) starts a returning-owner [notification request](desktop/owner_setup.py) without opening a laptop dialog when the owner has the private phone gate. Amber marks the pending request, green marks signed approval for four seconds, and pink marks failure. Saying “cancel” closes the pending request. If push is unavailable, the crystal displays the failure state and its tooltip explains the next step. First-time registration, notification setup, and separate approvals continue to use their existing interface.
+
+51 simulated phone, passkey, and launcher cases passed. They included hidden desktop sign-in, signed proof, repeated commands without duplicate requests, cancellation, and unavailable notifications. Installed the four verified desktop source files in the Downloads checkout, with [prior copies saved](review/2026-12-01-phone-notification-signin). The desktop needs a full restart to load them. Live iPhone delivery and the crystal's appearance on the laptop are unverified.
+
+## Work ledger — 2026-12-01 spoken vault commands with local hearing
+
+Owner asked to open the Bitwarden workflow by speaking naturally and keep the key away from public AI. [Desktop command routing](desktop/experience.py) matches phrases such as “I want to save a secret in Bitwarden” and opens the existing named secret dialog directly. The [masked form](desktop/secret_dialog.py) marks its fields as sensitive input, and the desktop suppresses uncertain speech previews during the vault flow. The existing phone approval and direct Bitwarden CLI paths handle the operation.
+
+The [Windows launcher](tools/start_nvidia_lya.py) accepts `--local-hearing` with `--bitwarden`. This explicitly starts on-device speech recognition, using installed English Whisper or the existing Vosk engine if the Whisper files are absent. The [vault guide](docs/guides/LYA_BITWARDEN_SECRETS.md) records the spoken entry and which path handles the audio and the typed secret.
+
+27 launcher, vault and phone tests passed with synthetic data. A desktop dispatch check sent the spoken phrase to the form while rejecting any chat model dispatch. A generated recording was recognized by the installed local Whisper and matched the Bitwarden command. Verified masked input and suppression of uncertain speech in the dialog. Installed the three source updates in the Downloads checkout with [previous copies saved](review/2026-12-01-local-vault-voice). A live microphone run with the unlocked vault and phone approval still needs owner verification.
+
+## Work ledger — 2026-12-01 named Bitwarden secrets and LYA dialogs
+
+Owner requested LYA-styled secret entry and phone-approved reveal. [The desktop](desktop/experience.py) recognizes “save a secret” and “show me this secret,” opens [a masked LYA dialog](desktop/secret_dialog.py) for a name and value, and requests a separate phone approval for the save or reveal. Reveal uses the existing vault approval policy, including its phone passphrase requirement where applicable. The secret appears in a read-only desktop dialog for at most 30 seconds and is cleared on close. Owner session, cancellation, private mode and owner binding are rechecked before display.
+
+[The vault adapter](security/bitwarden_secrets.py) reads and writes exact personal Bitwarden Login items. Groq, OpenAI and NVIDIA names map to the existing provider item titles. Other names use the `LYA secret: ` prefix. A matching item is replaced after approval, duplicate titles and nonpersonal items are refused. The secret value is sent via CLI stdin for writes and is excluded from conversation, phone approval text and ledger. Connections, the NVIDIA vault prompt, and the Bitwarden unlock prompt use the same dark styling.
+
+55 synthetic vault, launcher, phone and passkey cases passed, along with masked-entry, reveal-clearing and command-routing checks. An offscreen desktop-suite run hung and was interrupted. Installed six changed source files in the Downloads checkout after comparing prior files, with [previous sources saved](review/2026-12-01-lya-secret-dialog). No real vault item was read or modified. The active desktop needs a full restart using `--bitwarden`, and real phone approval, Bitwarden CLI behavior and Windows visual acceptance remain unverified. Other existing application dialogs were not restyled.
+
+## Work ledger — 2026-12-01 Bitwarden preparation for a second laptop
+
+Owner selected Bitwarden for provider keys and said the second laptop is not available yet. The existing Bitwarden CLI reports a locked signed-in state. [Public desktop chat](cloud/desktop_connections.py) now uses the existing in-process Bitwarden adapter when its Windows provider key is absent. Windows Credential Manager keeps priority. The Bitwarden session is opened explicitly by the existing launcher. [The guide](docs/guides/LYA_BITWARDEN_SECRETS.md) now records the per-device provider selection, vault unlock, and separate phone-service limitations.
+
+23 synthetic vault, launcher, and laptop-phone cases passed. Installed the changed Connections module in the Downloads checkout after comparing the existing source, with the [prior copy](review/2026-12-01-vault-chat). The locked vault was not opened, and no credentials were read, copied, or created. Provider items and actual Bitwarden desktop chat are unverified. The laptop-hosted phone service has no shared-history device-link integration and uses its own Windows credential. Next, the owner prepares the named provider items in Bitwarden, then signs in and unlocks the vault on the second laptop when available. Existing LYA phone passkey and Bitwarden authentication are independent.
+
+## Work ledger — 2026-12-01 phone service at Windows sign-in
+
+Owner requested automatic phone access after laptop restart. Registered the Windows task **LYA Phone Chat** for the current interactive account. It starts the existing Downloads installation's `cloud.mobile_local` 30 seconds after sign-in, allows battery operation, and retries three times at one-minute intervals if startup fails. It uses the selected provider and current Groq model configuration. No passkey enrollment or network mapping was changed.
+
+Verified the task registration and manually started the service through Task Scheduler after stopping the previous phone service. The loopback listener and private HTTPS phone page responded successfully. A real Windows restart and iPhone connection from the office remain untested. The laptop must be signed in, awake, connected to the internet, and connected to Tailscale for the laptop-hosted service.
+
+## Work ledger — 2026-12-01 Groq model default
+
+Owner reported Groq model configuration problems. [Connections](cloud/desktop_connections.py) and the direct Groq fallback in [mind](brain/mind.py) now default to `openai/gpt-oss-120b`, retaining the explicit `LYA_GROQ_MODEL` override. Groq documents retirement of the previous default for free and developer tiers. The 19 launcher and local phone checks passed with synthetic credentials. The two changed files were installed in the Downloads checkout after checking for separate edits, with prior copies in [the rollout backup](review/2026-12-01-groq-model). Running processes need a restart to load the changes. A live Groq response remains unverified.
+
+The phone chat listener was running at the time of the check. Its documented startup remains manual, while the sign-in and unlock notification tasks are registered separately. The prior office failure cannot be conclusively diagnosed from this status.
+
 ## Work ledger — 2026-11-29 lightweight first-frame recovery
 
 Owner reported that after Windows approval the phone reached “The iPhone stopped receiving screen updates” without showing an image. A synthetic reproduction found that the previous browser version waited indefinitely if detached image preloading failed to complete, even after the fetch timeout. This reproduced a failure in the old frame path. The exact failure of the owner's iPhone request was unavailable.

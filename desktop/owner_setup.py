@@ -188,6 +188,7 @@ class SetupControl(QPushButton):
 class OwnerSetupDialog(QDialog):
     authenticated = Signal(object)
     approved = Signal(object)
+    notification_sent = Signal()
 
     def __init__(self, *, db_path=None, reduced_motion=False, approval=None, parent=None,
                  ceremony_factory=None, open_browser=webbrowser.open, approval_valid=None,
@@ -197,6 +198,8 @@ class OwnerSetupDialog(QDialog):
         self.ceremony_factory, self.open_browser = ceremony_factory, open_browser
         self.approval_valid = approval_valid
         self.notification_setup = notification_setup
+        self.notification_only = False
+        self.notification_error = ''
         self.push_delivery = None
         self.ceremony, self.name, self.stage = None, 'Owner', 'intro'
         self.started, self.closed = False, False
@@ -564,7 +567,6 @@ class OwnerSetupDialog(QDialog):
                     self.pause_poll.start()
                     self.wait_listener()
                     return
-                import qrcode
                 from security.passkeys import check_phone_proxy
                 check_phone_proxy(self.phone_origin)
                 options['phone_origin'] = self.phone_origin
@@ -583,9 +585,10 @@ class OwnerSetupDialog(QDialog):
             self.stage = 'waiting'
             if self.direct_phone:
                 if self.ceremony.push_record:
-                    self.set_step('PHONE PROOF', 'Check your iPhone.',
-                        'Approve the notification from LYA.', 'I’m sending a request to your phone.', 'Waiting for phone')
-                    self.next.setEnabled(False)
+                    if not self.notification_only:
+                        self.set_step('PHONE PROOF', 'Check your iPhone.',
+                            'Approve the notification from LYA.', 'I’m sending a request to your phone.', 'Waiting for phone')
+                        self.next.setEnabled(False)
                     self.poll.start()
                     self.push_delivery = []
                     from security.owner_push import send
@@ -599,6 +602,10 @@ class OwnerSetupDialog(QDialog):
                             result.append(False)
                     threading.Thread(target=deliver, daemon=True, name='LYA-Owner-Push').start()
                     return
+                if self.notification_only:
+                    self.fail('Phone notifications are unavailable. Say “enable phone approvals” to set them up.')
+                    return
+                import qrcode
                 if self.notification_setup:
                     self.set_step('PHONE NOTIFICATIONS', 'Connect phone approvals.',
                         f'Open LYA Owner on your iPhone and enter {self.ceremony.setup_code}. '
@@ -641,9 +648,13 @@ class OwnerSetupDialog(QDialog):
             if self.open_browser(self.ceremony.url) is False:
                 raise RuntimeError('Browser unavailable.')
         except Exception:
-            self.fail('Could not start the private phone gate. Check the laptop HTTPS configuration and QR dependency.'
+            self.fail('Could not start the private phone gate. Check the laptop HTTPS configuration.'
                       if self.direct_phone else
                       'Could not start phone verification. Use a current Chrome or Edge browser. Existing owner profiles may require trusted migration.')
+
+    @property
+    def notification_pending(self):
+        return self.notification_only and self.stage == 'waiting' and not self.closed
 
     def check_result(self):
         if self.ceremony is None:
@@ -651,12 +662,15 @@ class OwnerSetupDialog(QDialog):
         if self.push_delivery == [False] and not self.ceremony.done.is_set():
             self.fail('The notification could not be sent. Check your iPhone connection and retry.')
             return
-        if not self.isVisible() or time.monotonic() >= self.ceremony.deadline:
+        if self.notification_only and self.push_delivery == [True]:
+            self.push_delivery = None
+            self.notification_sent.emit()
+        if (not self.isVisible() and not self.notification_pending) or time.monotonic() >= self.ceremony.deadline:
             self.fail('Phone verification expired or the setup screen was hidden. Nothing was unlocked.')
             return
         if not self.ceremony.done.is_set():
             phase = getattr(self.ceremony, 'phase', None)
-            if self.direct_phone and phase != self.phone_phase:
+            if self.direct_phone and not self.notification_only and phase != self.phone_phase:
                 self.phone_phase = phase
                 if phase in ('confirm', 'profiles', 'processing_profiles', 'profile_retry', 'profile_failed', 'review_profiles') or (
                         phase == 'authenticate' and not self.approval):
@@ -976,6 +990,10 @@ class OwnerSetupDialog(QDialog):
             self.fail('Profiles could not be saved. Verify with your phone and try again.')
 
     def fail(self, message):
+        if self.notification_only:
+            self.notification_error = message
+            self.reject()
+            return
         self.resume_samples,self.resume_owner,self.resume_until = None,None,0.
         self.awaiting_guidance = False
         self.pause_poll.stop()

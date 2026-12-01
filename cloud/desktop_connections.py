@@ -9,7 +9,7 @@ from security import provider_credentials
 
 
 CHAT = {
-    "GROQ_API_KEY": ("Groq", "https://api.groq.com/openai/v1", "LYA_GROQ_MODEL", "llama-3.3-70b-versatile"),
+    "GROQ_API_KEY": ("Groq", "https://api.groq.com/openai/v1", "LYA_GROQ_MODEL", "openai/gpt-oss-120b"),
     "OPENAI_API_KEY": ("OpenAI", "https://api.openai.com/v1", "LYA_MODEL", "gpt-4o-mini"),
 }
 HEARING = "NVIDIA_API_KEY"
@@ -78,6 +78,9 @@ class PublicModel:
             raise ModelUnavailable("This connection is available only for public chat.")
         label, base, _, _ = CHAT[self.name]
         key = provider_credentials.read(self.name)
+        if not key:
+            from security import bitwarden_secrets
+            key = bitwarden_secrets.get_password(self.name)
         if not key:
             raise ModelUnavailable(f"{label} has no saved key. Open Connections or choose the current default.")
         try:

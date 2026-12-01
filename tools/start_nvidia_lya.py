@@ -51,7 +51,9 @@ def gui_key():
 
 def gui_bitwarden_password():
     from PySide6.QtWidgets import QInputDialog, QLineEdit
+    from desktop.secret_dialog import VAULT_STYLE
     dialog = QInputDialog()
+    dialog.setStyleSheet(VAULT_STYLE)
     dialog.setWindowTitle('Unlock Bitwarden for LYA')
     dialog.setLabelText('Enter your Bitwarden master password to unlock the CLI for this LYA session.\n'
                         'It is not saved. Cancel to use another configured key source.')
@@ -120,10 +122,12 @@ def main():
     parser.add_argument('--gui', action='store_true', help='Use a native password dialog; suitable for pythonw.')
     parser.add_argument('--bitwarden', action='store_true',
                         help='Unlock Bitwarden for this session and prefer its NVIDIA key.')
+    parser.add_argument('--local-hearing', action='store_true',
+                        help='Recognize speech on this laptop using installed models.')
     parser.add_argument('--register-admin', action='store_true',
                         help='Open first owner setup without starting hearing.')
     args = parser.parse_args()
-    if not (args.allow_nvidia_questions or args.register_admin):
+    if not (args.allow_nvidia_questions or args.register_admin or args.local_hearing):
         parser.error('Cloud voice is disabled without explicit session permission.')
     # Use separate hosted-speech dependencies; do not install them into the desktop.
     if Path(sys.prefix).resolve() != (ROOT / '.venv-asr').resolve():
@@ -146,6 +150,28 @@ def main():
         runpy.run_path(str(ROOT / 'desktop/app.py'), run_name='__main__')
         return 0
     from security import bitwarden_secrets, provider_credentials
+    if args.local_hearing:
+        from audio import local_whisper
+        try:
+            if args.bitwarden:
+                unlock_bitwarden(args.gui)
+            else:
+                os.environ.pop('BW_SESSION', None)
+            sys.argv = ['app.py', '--skip-setup', '--command-asr',
+                        'whisper' if local_whisper.available() else 'vosk']
+            if args.show_panel:
+                sys.argv.append('--show-panel')
+            if args.reduced_motion:
+                sys.argv.append('--reduced-motion')
+            runpy.run_path(str(ROOT / 'desktop/app.py'), run_name='__main__')
+        except (KeyboardInterrupt, EOFError):
+            return 1
+        except Exception:
+            launch_error('LYA could not finish starting. Check the local desktop setup and try again.', args.gui)
+            return 1
+        finally:
+            clear_bitwarden_session()
+        return 0
     from_vault = False
     saved = ""
     session_key = ""

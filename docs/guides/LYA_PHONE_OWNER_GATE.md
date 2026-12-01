@@ -36,6 +36,8 @@ Keep access to the phone’s passkey manager and your stored passphrase. The cur
 
 After notification sign-in, LYA resumes the waiting request and keeps the owner session in memory until you close the LYA panel, enter guest mode, put LYA to sleep, or exit. Routine local note reads, new saves, and task-list commands use that session. Sensitive requests including deletion and supported data export ask for a fresh phone approval and the owner passphrase. The passphrase is entered on the phone.
 
+For a quiet sign-in, say or type **It’s me, LYA** after enabling phone approvals. The laptop crystal turns amber while LYA waits for your iPhone and briefly turns green after verification. The request details and verification appear on the iPhone. Say **cancel** to stop a pending request. A failed or expired request turns the crystal pink, with details in its tooltip.
+
 Both devices need access to the laptop’s private Tailscale address during approval. The laptop must be awake and running LYA. This route uses the laptop’s existing private HTTPS endpoint with encrypted Apple Web Push for delivery. It works independently of the Oracle conversation service. Notification receipt and Face ID behavior need a live iPhone test. If a request expires or push delivery fails, retry from the laptop.
 
 ## Receive a Windows sign-in alert

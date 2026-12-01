@@ -18,6 +18,14 @@ The normal Windows launcher uses [LYA Connections](LYA_CONNECTIONS.md). Launch w
 
 The CLI must be on `PATH`. Check with `bw --version`. The CLI's login, unlock, sync, retrieval and save commands are described in the [official Bitwarden CLI guide](https://bitwarden.com/help/cli/).
 
+## Save or show a named secret
+
+To recognize spoken commands on your laptop, launch with `--bitwarden --local-hearing` and unlock the vault. Wake LYA and say “I want to save a secret in Bitwarden” or “show me a secret.” LYA opens its form directly. Enter the name and type the value in the masked field. Approve the specific request on your phone. To reveal a secret, the phone may also request the owner passphrase. LYA shows a successful result in a temporary desktop dialog and clears it on close or after 30 seconds.
+
+The command is recognized by a local phrase matcher. The form passes the secret to the Bitwarden CLI after phone approval. With the normal online hearing launcher, the opening phrase may go to the configured speech provider. Use the masked field for the secret value. Local hearing uses the installed English Whisper model when present and the existing Vosk recognizer otherwise.
+
+Names Groq, OpenAI and NVIDIA use the provider items above. Other names use personal Login items named `LYA secret: <name>`. Names are matched exactly. An existing personal item with that name is updated after approval. Resolve duplicate names in Bitwarden before using LYA.
+
 ## Save the NVIDIA key from the glass panel
 
 1. Run `./launch-lya.cmd --bitwarden` in PowerShell and unlock Bitwarden for this session. Set up [iPhone notifications in LYA](LYA_PHONE_OWNER_GATE.md#turn-on-returning-owner-notifications) if they are not already connected. Turn off private mode for the save so LYA can contact Bitwarden.
@@ -29,7 +37,9 @@ The phone sees the action description. The typed value goes from the local form 
 
 ## Scope and limits
 
-- The normal desktop chat route uses Oracle or local inference unless you select a saved provider in Connections. Legacy Groq and OpenAI consumers can use the Bitwarden session values.
+- The normal desktop chat route uses Oracle or local inference unless you select a provider in Connections. The selected public chat route reads its Windows credential first and can use the corresponding Bitwarden item while the LYA vault session is unlocked.
+- A second laptop needs its own Bitwarden CLI sign-in and unlock. The LYA owner passkey does not unlock the Bitwarden vault. Provider selection is stored separately on each Windows laptop.
+- The independently started laptop phone service has its own process and reads Windows credentials. Unlocking Bitwarden in the desktop launcher does not unlock that service.
 - In Bitwarden mode, NVIDIA hearing uses the vault key when available, then falls back to the key already saved in Windows, an environment key, or the hidden session prompt. A vault key saved after phone approval takes effect on the next NVIDIA speech request in that session.
 - Credentials are cached only in the running LYA process and forgotten when it exits. No credential or Bitwarden session is written to a project file. LYA does not send vault data to its model provider; provider keys are sent only to their respective API when that route is used.
 - This first connection does not wire Supabase, phone tokens, TLS private keys, Telegram runner credentials, NTFY, or optional Gemini/Jina/You/Hugging Face integrations. Those belong to separate processes or are not part of the default desktop provider route.

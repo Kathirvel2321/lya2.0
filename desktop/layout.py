@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 PERSON_COLORS = {"guest": "#b8d5df", "admin": "#ffc26b", "family": "#bca7ff", "friend": "#78d7ad"}
 TASK_COLORS = {"idle": None, "listening": "#68e5f2", "thinking": "#b69bff", "files": "#6dceff",
-               "success": "#77e0b2", "approval": "#ffc26b", "error": "#ff879b"}
+               "success": "#77e0b2", "verified": "#77e0b2", "approval": "#ffc26b", "error": "#ff879b"}
 
 
 @dataclass(frozen=True)

@@ -578,6 +578,55 @@ class OwnerUIChecks(SyntheticPasskeys, unittest.TestCase):
             desktop.close_panel()
             self.assertFalse(desktop.brain.session.owner_binding)
 
+    def test_its_me_signin_uses_notification_and_crystal_without_a_dialog(self):
+        desktop = self.notification_desktop()
+        with (patch('security.passkeys.check_phone_proxy'),
+              patch('security.passkeys.PasskeyCeremony',
+                    side_effect=lambda **opts: PasskeyCeremony(phone_port=0, **opts)),
+              patch('security.owner_push.send') as send):
+            desktop.on_voice("It's me, LYA")
+            dialog = desktop.owner_dialog
+            self.wait_for_worker(lambda: send.called)
+            send.assert_called_once()
+            self.wait_for_worker(lambda: desktop.orb.toolTip().startswith('Approval request sent.'))
+            self.assertTrue(dialog.notification_pending)
+            self.assertFalse(dialog.isVisible())
+            self.assertFalse(dialog.phone_qr.isVisible())
+            self.assertFalse(desktop.panel.isVisible())
+            self.assertEqual(desktop.orb.task, 'approval')
+            self.assertFalse(desktop.brain.session.owner_binding)
+            desktop.command("It's me")
+            self.assertIs(desktop.owner_dialog, dialog)
+            proof = dialog.ceremony
+            proof.complete(self.response(proof, rp=proof.host))
+            dialog.check_result()
+            self.assertTrue(desktop.brain.session.owner_binding)
+            self.assertEqual(desktop.orb.task, 'verified')
+            self.assertFalse(desktop.panel.isVisible())
+
+            desktop.command('its me')
+            next_dialog = desktop.owner_dialog
+            self.assertTrue(next_dialog.notification_pending)
+            desktop.on_voice('cancel')
+            self.assertIsNone(next_dialog.ceremony)
+            self.assertFalse(desktop.brain.session.owner_binding)
+            self.assertEqual(desktop.orb.task, 'idle')
+
+    def test_its_me_without_notification_subscription_fails_without_qr(self):
+        desktop = self.notification_desktop()
+        with (patch('security.passkeys.check_phone_proxy'),
+              patch('security.passkeys.PasskeyCeremony',
+                    side_effect=lambda **opts: PasskeyCeremony(phone_port=0, **opts)),
+              patch('security.owner_push.load', return_value=None),
+              patch('security.owner_push.send') as send):
+            desktop.command("It's me")
+            self.assertFalse(desktop.owner_dialog.isVisible())
+            self.assertFalse(desktop.owner_dialog.phone_qr.isVisible())
+            self.assertIsNone(desktop.owner_dialog.ceremony)
+            self.assertEqual(desktop.orb.task, 'error')
+            self.assertFalse(desktop.brain.session.owner_binding)
+            send.assert_not_called()
+
     def test_nvidia_key_requires_fresh_phone_proof_and_bypasses_chat(self):
         from PySide6.QtWidgets import QLineEdit
         from security import bitwarden_secrets

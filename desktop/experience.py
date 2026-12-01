@@ -23,6 +23,20 @@ def is_owner_access_request(text):
         r"(?:it['’]?s me|it is me)(?:[, ]+lya)?)(?: please)?", command) is not None
 
 
+def named_secret_request(text):
+    command = ' '.join(text.casefold().split()).strip(' .,!?:;')
+    match = re.fullmatch(
+        r'(?:(?:hey )?(?:lya|liya|lia|leah|laya|leya|buddy)[, ]+)?'
+        r'(?:please )?(?:(?:i (?:want|need) to|can you|could you|let me) )?(?:please )?'
+        r'(?P<action>safely store|add|save|store|show|reveal|view) (?:me )?'
+        r'(?:a |my |the |this )?(?P<item>secret(?: key)?|api key|password|key)'
+        r'(?P<vault> (?:in|to|into|from) (?:my )?bit ?warden)?(?: please)?',
+        command)
+    if match and (match['item'] == 'secret' or match['vault']):
+        return 'show' if match['action'] in ('show', 'reveal', 'view') else 'save'
+    return None
+
+
 class CompactPanel(GlassPanel):
     resized_mode = Signal()
     drag_started = Signal()
@@ -202,6 +216,7 @@ class CompactPanel(GlassPanel):
 class OrbDesktop(Desktop):
     panel_type = CompactPanel
     nvidia_saved = Signal(object, str)
+    secret_finished = Signal(object, object)
 
     def prepare_system_dictation(self):
         super().prepare_system_dictation()
@@ -221,6 +236,7 @@ class OrbDesktop(Desktop):
         self.credential_dialog = None
         self.credential_cancel = None
         self.nvidia_saved.connect(self.finish_nvidia_save)
+        self.secret_finished.connect(self.finish_secret)
         from desktop.setup_speech import SetupSpeech
         self.speech = SetupSpeech(self)
         self.wake_timer = QTimer(self)
@@ -576,6 +592,11 @@ class OrbDesktop(Desktop):
             dialog.set_input_phase(phase)
 
     def on_voice_retry(self, candidate='', paused=False):
+        if getattr(self, 'credential_dialog', None) is not None or getattr(self, 'credential_cancel', None) is not None:
+            return
+        dialog = getattr(self, 'owner_dialog', None)
+        if dialog is not None and dialog.notification_pending:
+            return
         from audio import voice
         self.listener_phase = 'uncertain'
         message = super().on_voice_retry(candidate, paused)
@@ -595,7 +616,7 @@ class OrbDesktop(Desktop):
         phone_approval = getattr(self, 'passkey_approval', None)
         owner_dialog = (phone_approval.dialog if phone_approval and phone_approval.dialog
                         and phone_approval.dialog.isVisible() else getattr(self, 'owner_dialog', None))
-        if owner_dialog is not None and owner_dialog.isVisible():
+        if owner_dialog is not None and (owner_dialog.isVisible() or owner_dialog.notification_pending):
             owner_dialog.handle_voice(text)
             return
         from vision.answers import camera_control, is_visual_question
@@ -644,18 +665,34 @@ class OrbDesktop(Desktop):
         self.orb.hide()
         self.open_owner_access()
 
-    def open_owner_access(self, notification_setup=False):
+    def open_owner_access(self, notification_setup=False, *, notification_only=False):
         self.stop_observation()
         from desktop.owner_setup import OwnerSetupDialog
         approval = getattr(self, 'passkey_approval', None)
         if approval and approval.dialog and approval.dialog.isVisible():
             approval.dialog.raise_()
             return
+        dialog = getattr(self, 'owner_dialog', None)
+        if dialog is not None and dialog.notification_pending:
+            return
         if not hasattr(self, 'owner_dialog') or not self.owner_dialog.isVisible():
             self.owner_dialog = OwnerSetupDialog(
                 reduced_motion=self.orb.reduced_motion, db_path=self.brain.db_path,
                 profile_setup=True, listener=self, notification_setup=notification_setup)
             self.owner_dialog.speech.speaking.connect(self._speaking_changed)
+            dialog = self.owner_dialog
+            if notification_only and dialog.direct_phone and dialog.stage == 'phone' and not notification_setup:
+                dialog.notification_only = True
+                dialog.authenticated.connect(lambda session: self.on_passkey_authenticated(session, notification_only=True))
+                dialog.rejected.connect(lambda: self.on_notification_dismissed(dialog))
+                dialog.notification_sent.connect(lambda: self.orb.setToolTip(
+                    'Approval request sent. Check Notification Center on your iPhone.'))
+                self.orb.show()
+                self.set_state(task='approval')
+                self.orb.setAccessibleDescription('Approve owner access on your iPhone.')
+                self.orb.setToolTip('Sending an approval request to your iPhone.')
+                dialog.start_phone()
+                return
             self.owner_dialog.authenticated.connect(self.on_passkey_authenticated)
             self.owner_dialog.rejected.connect(self.on_setup_dismissed)
             screen = self.app.screenAt(self.orb.geometry().center()) or self.app.primaryScreen()
@@ -679,7 +716,7 @@ class OrbDesktop(Desktop):
             return  # A tray toggle or queued restart cannot overlap private enrollment.
         super().start_voice(allow_cloud)
 
-    def on_passkey_authenticated(self, session):
+    def on_passkey_authenticated(self, session, *, notification_only=False):
         from desktop.owner_setup import PasskeyApproval
         if not hasattr(self, 'passkey_approval'):
             self.passkey_approval = PasskeyApproval(self)
@@ -687,7 +724,24 @@ class OrbDesktop(Desktop):
         self.passkey_session_id = session.id
         if self.panel.footnote.text() == OWNER_SETUP_INCOMPLETE:
             self.panel.footnote.setText(self.owner_setup_previous_status)
+        if notification_only:
+            self.brain.bind_session(session)
+            self.set_state(person='admin', task='verified')
+            self.orb.setAccessibleDescription('Owner verified.')
+            def restore_color():
+                if not self.quitting and self.brain.session == session and self.orb.task == 'verified':
+                    self.set_state(task='idle')
+            QTimer.singleShot(4000, restore_color)
+            return
         self.on_admin_authenticated(session)
+
+    def on_notification_dismissed(self, dialog):
+        if self.owner_dialog is dialog:
+            self.owner_resume = None
+            self.set_state(task='error' if dialog.notification_error else 'idle')
+            self.orb.setAccessibleDescription(dialog.notification_error)
+            if dialog.notification_error:
+                self.orb.setToolTip(dialog.notification_error)
 
     def on_setup_dismissed(self):
         """Closing setup leaves a usable guest orb, never a locked window."""
@@ -720,6 +774,9 @@ class OrbDesktop(Desktop):
                 if pending and pending[0] == self.generation and self.brain.session == session:
                     if pending[1] == 'add nvidia key':
                         self.open_nvidia_credential(allow_sign_in=False)
+                        return
+                    if pending[1] in ('save secret', 'show secret'):
+                        self.open_named_secret(pending[1] == 'show secret', allow_sign_in=False)
                         return
                     self.speak_reply(f'Welcome back, {session.person}. I’ll pick up where we left off.')
                     self.pending_question = pending[1]
@@ -860,7 +917,7 @@ class OrbDesktop(Desktop):
         if credential_cancel is not None:
             credential_cancel.set()
         dialog = getattr(self, 'owner_dialog', None)
-        if dialog is not None and dialog.isVisible():
+        if dialog is not None and (dialog.isVisible() or dialog.notification_pending):
             dialog.reject()
         if self.brain.session.owner_binding:
             from security.policy import Session
@@ -892,6 +949,8 @@ class OrbDesktop(Desktop):
             self.panel.show_answer('Bitwarden is locked', 'Run launch-lya.cmd --bitwarden and unlock Bitwarden for this session.')
             return
         dialog = QInputDialog(self.panel)
+        from desktop.secret_dialog import VAULT_STYLE
+        dialog.setStyleSheet(VAULT_STYLE)
         self.credential_dialog = dialog
         dialog.setWindowTitle('Save a credential')
         dialog.setLabelText('NVIDIA API key\n\nEnter the key to save or replace the NVIDIA item in Bitwarden.')
@@ -944,8 +1003,110 @@ class OrbDesktop(Desktop):
             if not cancelled.is_set():
                 self.panel.show_answer('Bitwarden', message)
 
+    def open_named_secret(self, reveal=False, *, allow_sign_in=True):
+        from security.bitwarden_secrets import has_session
+        from desktop.secret_dialog import SecretDialog
+        if self.brain_busy or self.credential_dialog is not None or self.credential_cancel is not None:
+            return
+        self.speech.stop(keep_warm=True)
+        self.quiet_reply = False
+        self.open_panel()
+        if self.brain.private_mode:
+            self.panel.show_answer('Private mode is on', 'Turn off private mode to access Bitwarden.')
+            return
+        if not self.brain.session.owner_binding:
+            if allow_sign_in and self.brain.request_phone_owner:
+                self.owner_resume = (self.generation, 'show secret' if reveal else 'save secret')
+                self.open_owner_access()
+            else:
+                self.panel.show_answer('Phone approval needed', 'Enable phone approvals in LYA first.')
+            return
+        if not has_session():
+            self.panel.show_answer('Bitwarden is locked', 'Run launch-lya.cmd --bitwarden and unlock Bitwarden for this session.')
+            return
+        dialog = SecretDialog(self.panel, reveal=reveal)
+        self.credential_dialog = dialog
+        dialog.finished.connect(lambda result: self.submit_named_secret(result, reveal))
+        dialog.open()
+
+    def submit_named_secret(self, result, reveal):
+        dialog, self.credential_dialog = self.credential_dialog, None
+        name = dialog.name.text().strip() if result == QDialog.DialogCode.Accepted else ''
+        value = dialog.value.text() if result == QDialog.DialogCode.Accepted and not reveal else ''
+        dialog.name.clear()
+        dialog.value.clear()
+        dialog.deleteLater()
+        if not name or (not reveal and not value):
+            return
+        cancelled = self.credential_cancel = threading.Event()
+        session = self.brain.session
+        self.panel.show_answer('Approve on your phone', 'Approve this secret request to continue.')
+
+        def operate():
+            from security.bitwarden_secrets import reveal_named_secret, save_named_secret
+            from security.owner_push import binding
+            from storage.store import get_owner_passkey
+
+            def authorized():
+                if (cancelled.is_set() or self.brain.private_mode or self.brain.session != session
+                        or self.brain.clock() >= session.verified_until):
+                    return False
+                owner = get_owner_passkey(self.brain.db_path)
+                return bool(owner and owner['person_id'] == session.person_id and binding(owner) == session.owner_binding)
+
+            answer = ('message', 'The secret request was not confirmed.')
+            try:
+                if authorized():
+                    action = 'vault' if reveal else 'save_named_secret'
+                    description = 'Show a named secret from Bitwarden.' if reveal else 'Save a named secret in Bitwarden.'
+                    self.brain._authorize(action, description)
+                    if reveal:
+                        answer = ('secret', reveal_named_secret(name, authorized=authorized))
+                    else:
+                        answer = ('message', save_named_secret(name, value, authorized=authorized))
+            except (PermissionError, ValueError):
+                answer = ('message', 'The request could not be completed. Check approval, vault, and secret name.')
+            except Exception:
+                pass
+            self.secret_finished.emit(cancelled, (session, answer))
+
+        threading.Thread(target=operate, daemon=True, name='LYA-Secret').start()
+
+    def finish_secret(self, cancelled, result):
+        if self.credential_cancel is not cancelled:
+            return
+        self.credential_cancel = None
+        session, (kind, value) = result
+        if (cancelled.is_set() or self.brain.private_mode or self.brain.session != session
+                or self.brain.clock() >= session.verified_until):
+            return
+        if kind == 'secret':
+            from security.owner_push import binding
+            from storage.store import get_owner_passkey
+            try:
+                owner = get_owner_passkey(self.brain.db_path)
+                if not owner or owner['person_id'] != session.person_id or binding(owner) != session.owner_binding:
+                    return
+            except Exception:
+                return
+            from desktop.secret_dialog import SecretDialog
+            dialog = SecretDialog(self.panel, value=value)
+            self.credential_dialog = dialog
+            def finished(_):
+                if self.credential_dialog is dialog:
+                    self.credential_dialog = None
+                dialog.deleteLater()
+            dialog.finished.connect(finished)
+            dialog.open()
+        else:
+            self.panel.show_answer('Bitwarden', value)
+
     def command(self, text):
         low = ' '.join(text.casefold().split())
+        secret_request = named_secret_request(text)
+        if secret_request:
+            self.open_named_secret(reveal=secret_request == 'show')
+            return
         credential_request = re.fullmatch(
             r'(?:lya[, ]+)?(?:please |i want to )?(?:add|save|store|safely store) '
             r'(?:a (?:secret(?: key)?|key)|the secret key(?: for you)?|this|(?:(?:the|my) )?nvidia (?:api )?key)[.!?]*', low)
@@ -1037,11 +1198,15 @@ class OrbDesktop(Desktop):
                 self.vision_dialog.toggle_live()
             return
         if is_owner_access_request(text):
-            if self.brain.session.owner_binding:
+            notification_only = bool(re.search(r"\bit(?:['’]?s| is) me\b", low))
+            dialog = getattr(self, 'owner_dialog', None)
+            if dialog is not None and dialog.notification_pending:
+                return
+            if self.brain.session.owner_binding and not notification_only:
                 self.open_panel()
                 return
             self.close_panel()
-            self.open_owner_access()
+            self.open_owner_access(notification_only=notification_only)
             return
         if low in ('stay as a crystal', 'stay as crystal', 'stay crystal', 'show crystal'):
             self.keep_crystal = True

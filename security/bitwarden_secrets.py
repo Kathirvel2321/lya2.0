@@ -198,6 +198,94 @@ def save_nvidia_key(value, *, authorized):
         return 'LYA could not confirm the save. Check the NVIDIA item in Bitwarden before retrying.'
 
 
+def _secret_title(name):
+    if type(name) is not str or not 1 <= len(name.strip()) <= 80:
+        raise ValueError('Enter a secret name of up to 80 characters.')
+    name = name.strip()
+    if any(not char.isprintable() for char in name):
+        raise ValueError('Enter a printable secret name.')
+    provider = {'groq': 'GROQ_API_KEY', 'groq api key': 'GROQ_API_KEY',
+                'openai': 'OPENAI_API_KEY', 'openai api key': 'OPENAI_API_KEY',
+                'nvidia': 'NVIDIA_API_KEY', 'nvidia api key': 'NVIDIA_API_KEY'}.get(name.casefold())
+    if provider:
+        return _ITEMS[provider]
+    return 'LYA secret: ' + name
+
+
+def _secret_record(title):
+    records = json.loads(_run(['list', 'items', '--search', title, '--nointeraction'], session=_session))
+    if not isinstance(records, list) or any(not isinstance(item, dict) for item in records):
+        raise ValueError('Could not read the vault.')
+    matches = [item for item in records if item.get('name') == title]
+    if len(matches) > 1:
+        raise ValueError('More than one secret has this name in Bitwarden.')
+    if matches:
+        item = matches[0]
+        if (item.get('type') != 1 or item.get('organizationId') or item.get('deletedDate')
+                or not isinstance(item.get('login'), dict)):
+            raise ValueError('This secret must be a personal Bitwarden Login item.')
+    return matches[0] if matches else None
+
+
+def save_named_secret(name, value, *, authorized):
+    title = _secret_title(name)
+    if type(value) is not str or not value or len(value) > 2048 or any(not c.isprintable() for c in value):
+        return 'Enter a printable secret of up to 2048 characters.'
+    with _lock:
+        if not _session or not authorized():
+            return 'The vault or phone approval is unavailable.'
+        if not sync():
+            return 'Bitwarden could not sync. Try again.'
+        try:
+            item = _secret_record(title)
+            item_id = str(UUID(item['id'])) if item else None
+            if item:
+                command = ['edit', 'item', item_id]
+            else:
+                item = json.loads(_run(['get', 'template', 'item', '--nointeraction'], session=_session))
+                login = json.loads(_run(['get', 'template', 'item.login', '--nointeraction'], session=_session))
+                item.update(name=title, type=1, login=login)
+                command = ['create', 'item']
+            item['login']['password'] = value
+            payload = base64.b64encode(json.dumps(item).encode('utf-8')).decode('ascii')
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return 'LYA could not prepare this secret. Check its name and vault entry.'
+        if not authorized():
+            return 'The phone approval expired or was cancelled.'
+        raw = _run([*command, '--nointeraction'], session=_session, stdin=payload, timeout=30)
+        try:
+            saved = json.loads(raw)
+            if (saved['name'] == title and saved['type'] == 1 and saved['login']['password'] == value
+                    and (item_id is None or saved['id'] == item_id)):
+                for provider, provider_title in _ITEMS.items():
+                    if provider_title == title:
+                        _cache.pop(provider, None)
+                return 'Secret saved in Bitwarden.'
+        except (KeyError, TypeError, ValueError):
+            pass
+        return 'LYA could not confirm the save. Check the vault before trying again.'
+
+
+def reveal_named_secret(name, *, authorized):
+    title = _secret_title(name)
+    with _lock:
+        if not _session or not authorized() or not sync():
+            raise PermissionError('The vault or phone approval is unavailable.')
+        try:
+            item = _secret_record(title)
+            item_id = str(UUID(item['id'])) if item else None
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise ValueError('Could not find one matching personal secret.') from None
+        if not item_id:
+            raise ValueError('No secret with that name was found.')
+        if not authorized():
+            raise PermissionError('The phone approval expired or was cancelled.')
+        value = _run(['get', 'password', item_id, '--raw', '--nointeraction'], session=_session).rstrip('\r\n')
+        if not value or not authorized():
+            raise PermissionError('The secret could not be displayed.')
+        return value
+
+
 def clear():
     """Forget the session and cached provider values when LYA exits."""
     global _session
