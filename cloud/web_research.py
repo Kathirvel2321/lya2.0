@@ -138,7 +138,7 @@ class PublicResearcher:
                                 max_bytes=max_bytes, timeout=timeout).records
 
     def investigate(self, question, *, mode='smart', max_sources=6, max_bytes=8000,
-                    timeout=None, planner=None, check=lambda: None):
+                    timeout=None, planner=None, check=lambda: None, site=None):
         if (type(question) is not str or not question.strip() or len(question) > 4000
                 or mode not in ('quick', 'smart', 'deep') or type(max_sources) is not int
                 or not 1 <= max_sources <= 6 or type(max_bytes) is not int or not 512 <= max_bytes <= 8000):
@@ -147,6 +147,8 @@ class PublicResearcher:
             raise ValueError('Private context is not accepted by public web research.')
         if timeout is not None and (type(timeout) not in (int, float) or not 1 <= timeout <= 40):
             raise ValueError('Research time budget must be between 1 and 40 seconds.')
+        if site is not None and (type(site) is not str or urlsplit(public_url('https://' + site)).hostname != site):
+            raise ValueError('Use a public hostname to limit the search.')
         check()
         queries, criteria = default_queries(question, mode)
         report = ResearchReport(mode)
@@ -177,7 +179,10 @@ class PublicResearcher:
             if critical and not report.queries and getattr(self.search, 'critical_search', None) is not None:
                 self.quota.reserve()
                 query = critical.group(1) + ' ' + query
-            report.queries.append(query); seen_queries.add(query.casefold())
+            seen_queries.add(query.casefold())
+            if site:
+                query = f'site:{site} {query}'
+            report.queries.append(query)
             try:
                 rows = self.search(query, max_sources=6, max_bytes=8000, timeout=min(8, remaining))
             except InterruptedError:
@@ -192,6 +197,8 @@ class PublicResearcher:
             for row in rows[:6]:
                 try:
                     url = canonical(row['url'])
+                    if site and urlsplit(url).hostname != site:
+                        continue
                     excerpt = row['excerpt']
                     if type(excerpt) is not str or not excerpt.strip():
                         continue
@@ -242,7 +249,10 @@ class PublicResearcher:
                     page = self.reader(row['url'], question, deadline=deadline, check=check, reserve=reserve_http)
                     if type(page) is not dict or type(page.get('excerpt')) is not str or not page['excerpt'].strip() or len(page['excerpt']) > 900:
                         raise ValueError('No bounded page passage.')
-                    row = {'url': canonical(page['url']), 'excerpt': page['excerpt']}
+                    final_url = canonical(page['url'])
+                    if site and urlsplit(final_url).hostname != site:
+                        raise ValueError('Page left the requested site.')
+                    row = {'url': final_url, 'excerpt': page['excerpt']}
                     report.pages_read += 1; kind = 'page_excerpt'
                 except InterruptedError:
                     raise

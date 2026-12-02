@@ -14,7 +14,7 @@ import re
 from . import normalize
 from .emotions import EmotionTable, deliver
 
-SENTENCE_RE = re.compile(r'(?<=[.!?\u2026])\s+|\n+')
+SENTENCE_RE = re.compile(r'(?<!\b[a-z]\.[a-z]\.)(?<!\b(?:mr|ms|dr|no|st)\.)(?<=[.!?\u2026])\s+|\n+', re.I)
 CLAUSE_RE = re.compile(r'(?<=[,;:])\s+')
 _NUMBER_COMMA = '\x00'
 _MARKER = re.compile(r'\s+')
@@ -101,7 +101,7 @@ class Director:
         explicit = tagged
         if not explicit and isinstance(emotion, str) and emotion.strip():
             explicit = self.table.get(emotion).name
-        cleaned = _MARKER.sub(' ', cleaned).strip()
+        cleaned = '\n'.join(_MARKER.sub(' ', line).strip() for line in cleaned.splitlines()).strip()
         language = (language or 'auto').strip().lower()
         if language not in ('auto', 'en', 'ta'):
             raise ValueError('unsupported language %r' % language)
@@ -126,6 +126,13 @@ class Director:
                 # otherwise the previous sentence's emotion persists, as in speech
             delivery = deliver(self.table.get(current_emotion), style_obj, limits)
             clauses = split_clauses(sentence, self.persona.max_span_chars)
+            conversational_english = lang == 'en' and style_obj.name == 'everyday'
+            # A long opening can start at a natural phrase boundary while the rest renders.
+            if s_index == 0 and conversational_english and len(sentence) > 120:
+                boundary = CLAUSE_RE.search(sentence, 32, 100)
+                if boundary:
+                    rest = sentence[boundary.end():].strip()
+                    clauses = [sentence[:boundary.start()].strip(), *split_clauses(rest, self.persona.max_span_chars)]
             question = sentence.rstrip().endswith('?')
             exclaim = sentence.rstrip().endswith('!')
             for c_index, clause in enumerate(clauses):
@@ -141,13 +148,17 @@ class Director:
                         pitch += 4
                     else:
                         rate -= 2  # sentence-final cadence
+                pause_scale = delivery.pause_scale
+                if conversational_english:
+                    rate += 4
+                    pause_scale *= .74
                 pitch = max(limits['pitch_hz'][0], min(limits['pitch_hz'][1], pitch))
                 rate = max(limits['rate_pct'][0], min(limits['rate_pct'][1], rate))
                 spans.append(Span(
                     text=normalize.spoken_form(clause, lang), source=clause, language=lang,
                     emotion=current_emotion, rate_pct=rate, pitch_hz=pitch,
                     volume_pct=delivery.volume_pct,
-                    pause_after_ms=pause_after(clause, last, delivery.pause_scale, exclaim),
+                    pause_after_ms=pause_after(clause, last, pause_scale, exclaim),
                     breath_before=bool(last and len(clause) > 60
                                        and rng.random() < self.persona.breath_probability * delivery.breath),
                     contour=delivery.contour, index=len(spans),

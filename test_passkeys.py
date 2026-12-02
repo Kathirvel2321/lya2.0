@@ -604,9 +604,10 @@ class OwnerUIChecks(SyntheticPasskeys, unittest.TestCase):
             self.assertEqual(desktop.orb.task, 'verified')
             self.assertFalse(desktop.panel.isVisible())
 
-            desktop.command('its me')
+            desktop.command('Buddy can you send the phon aproval agin.')
             next_dialog = desktop.owner_dialog
             self.assertTrue(next_dialog.notification_pending)
+            self.assertIsNot(next_dialog, dialog)
             desktop.on_voice('cancel')
             self.assertIsNone(next_dialog.ceremony)
             self.assertFalse(desktop.brain.session.owner_binding)

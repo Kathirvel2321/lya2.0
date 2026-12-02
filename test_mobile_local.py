@@ -228,6 +228,63 @@ class LocalPhoneChecks(unittest.TestCase):
         clock.return_value += HEARTBEAT
         self.assertEqual(frame(), {'phase': 'ended', 'reason': 'connection-lost'})
 
+        share = controller.request('first', remaining=500)
+        controller._tick()
+        controller.approve.click()
+        qt.processEvents()
+        controller._tick()
+        _, revision = frame()
+        for fields in ({'app': 'powershell'}, {'key': 'ctrl+l'}, {'key': 'close-window'},
+                       {'x': 9000, 'y': 9000, 'gesture': 'open', 'revision': True}):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                command(**fields)
+        self.assertEqual(command(x=9000, y=9000, gesture='open', revision=revision-1),
+                         {'phase': 'active', 'applied': False, 'stale': True})
+        wrong_phone = controller.phone('/screen/input', 'second', {'share': share, 'app': 'notepad'})
+        self.assertEqual(wrong_phone, {'phase': 'ended'})
+        for fields in ({'x': 9000, 'y': 9000, 'gesture': 'open', 'revision': revision},
+                       {'x': 9000, 'y': 9000, 'text': 'Synthetic search', 'revision': revision},
+                       {'app': 'notepad'}, {'key': 'enter'}, {'key': 'close-window', 'revision': revision}):
+            with patch.object(controller.window, 'isActiveWindow', return_value=False):
+                pending = command(**fields)
+                controller._tick()
+                self.assertTrue(pending.result()['applied'])
+        desktop.click.assert_called_with(QPoint(1728, 972), twice=True)
+        desktop.type_at.assert_called_once_with(QPoint(1728, 972), 'Synthetic search')
+        desktop.open_app.assert_called_once_with('notepad')
+        self.assertEqual([call.args for call in desktop.press.call_args_list], [('enter',), ('close-window',)])
+
+    def test_point_typing_sends_the_click_and_unicode_as_one_batch(self):
+        from PySide6.QtCore import QPoint
+        from cloud.laptop_screen import WindowsDesktop
+
+        desktop = WindowsDesktop.__new__(WindowsDesktop)
+        desktop._send = Mock(return_value=True)
+        point = QPoint(200, 100)
+        with patch('cloud.laptop_screen.QCursor') as cursor:
+            cursor.pos.return_value = point
+            self.assertTrue(desktop.type_at(point, 'ஆ'))
+            cursor.setPos.assert_called_once_with(point)
+        events = desktop._send.call_args.args[0]
+        self.assertEqual([event.kind for event in events], [0, 0, 1, 1])
+        self.assertEqual([event.data.mouse.flags for event in events[:2]], [2, 4])
+        self.assertEqual([event.data.key.scan for event in events[2:]], [ord('ஆ')] * 2)
+        self.assertEqual([event.data.key.flags for event in events[2:]], [4, 6])
+
+    def test_browser_handoff_requires_an_unlocked_windows_desktop(self):
+        from cloud.laptop_screen import WindowsDesktop
+
+        desktop = WindowsDesktop.__new__(WindowsDesktop)
+        desktop.ready = Mock(return_value=False)
+        url = 'https://docs.example.org/'
+        with patch('brain.website_action.open_in_windows', return_value=True) as launch:
+            with self.assertRaisesRegex(ValueError, 'Unlock'):
+                desktop.open_website(url)
+            launch.assert_not_called()
+            desktop.ready.return_value = True
+            self.assertTrue(desktop.open_website(url))
+            launch.assert_called_once_with(url)
+
 
 if __name__ == '__main__':
     unittest.main()

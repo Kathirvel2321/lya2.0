@@ -1,5 +1,51 @@
 # LYA project brain
 
+## Work ledger — 2026-12-02 Piper cadence and response latency
+
+The phone voice now preserves actual sentence punctuation and splits long sentences at phrase boundaries when possible. It keeps short pauses, normalizes gain without clipping, and uses two inference threads in the Windows phone service. Hosted synthesis keeps its 80-character span bound and one thread. Desktop conversational English preserves abbreviations and line breaks, shortens pauses, and can start a long first sentence at an existing clause boundary while the rest renders. The existing Piper worker warms while the desktop prepares its reply. A reply arriving during warmup is sent once after the worker starts. Voice models and language selection remain as configured. Direct Groq GPT-OSS general chat now requests low reasoning effort, and the public provider paths use Groq’s supported reasoning-output flag. [Piper API](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_PYTHON.md) · [Groq reasoning settings](https://console.groq.com/docs/reasoning).
+
+Measured three fixed English prompts with the real Amy checkpoint, Piper 1.8.0 and matching warm sessions in an isolated Windows test folder. For the longer phone prompt, the median WAV render dropped from 12.52 s to 4.38 s, estimated pace moved from 155 to 168 words per minute, and clipped samples fell from 270 to zero in the saved comparison clips. For the technical desktop prompt, the median time to the first renderable chunk went from 1.92 s to 0.86 s. These are local synthesis measurements, not end-to-end device or provider timings. Ninety-two focused Python tests and 51 simulated phone checks passed. The broader offscreen desktop suite passed 73 of 74 checks and reproduced the previously recorded worker-cancellation fixture failure. Live microphone, provider and playback acceptance on the owner's laptop and iPhone remain pending.
+
+## Work ledger — 2026-12-02 hands-free public website search
+
+Native LYA and the laptop-hosted iPhone conversation can accept an owner request such as “Open Python docs, search for list comprehensions, and tell me what you find.” `brain/website_action.py` validates the named site and public topic, reuses the configured research service, and opens a page read from the requested hostname in the default Windows browser. The answer shows an actual passage and its source. Missing topics or ambiguous sites get clarification. Missing or unreadable results fall back to opening the requested address and reporting the search gap. The phone path requires its current owner proof and rejects a locked Windows desktop. No private chat history enters the search. [Website voice command setup](docs/guides/LYA_WEB_RESEARCH.md#open-and-search-a-website-by-voice).
+
+Seventy-seven Python cases passed and one symbolic-link test was skipped because the Windows sandbox denies that privilege. Fifty-one simulated phone checks passed. New tests cover hostname restrictions before and after page reading, cancellation before browser handoff, expiry of phone owner proof, and the Windows lock check. Code is local. Live search with the owner’s configured provider and a real Windows browser launch from the iPhone remain unverified.
+
+## Work ledger — 2026-12-02 voice commands in the iPhone laptop screen viewer
+
+The attended viewer now shows **Talk to LYA** and the manual typing field above the laptop image. One tap records one command through the laptop service’s existing local transcription. Selecting a point while listening marks it for a spoken click, double-click, or click-and-type. The controller refuses a stale marked frame and checks the revision again when executing. The same session accepts Enter, Escape, Backspace, Calculator and Notepad. Closing the active window asks for confirmation. “Close all” asks which window. Screen commands stay out of chat and use the existing signed phone session, visible Windows approval, and local stop controls. [Phone viewer walkthrough](docs/guides/LYA_PHONE_LAPTOP_SCREEN.md).
+
+The focused Python run passed 25 tests, including a mocked Windows batch that clicks and enters Unicode and tests for stale, unsigned and unsupported input. Fifty-one simulated browser cases passed. Headless Edge displayed the controls at 320, 390 and 820 pixels without overflow. The broader run encountered the recorded Linux Piper fixture dependency on Windows. The source is in the local checkout. The real iPhone microphone and Windows focus and input need a live test on the home laptop.
+
+## Work ledger — 2026-12-02 project memory hardening
+
+The opt-in desktop path now persists the verified owner’s selected project in the same encrypted store. Phone approval observations cannot select it. Closing it persists across restart, and a legacy database with multiple possible projects asks which to resume. The parser recognizes more outcome phrases and asks for clarification on unclear named updates. Model fallback during an active project uses only the configured local model and scoped current notes. Public research is paused during active project context. [Setup and supported phrases](docs/guides/LYA_PROJECT_MEMORY.md).
+
+The verified owner can complete a next step, replace a decision by note number, and pin a note past the 90-day default. Changes reuse the store transaction. Adding a next step supersedes the earlier one without losing its history. A failed write leaves both the prior next step and project selection intact. `brain/project_memory.py`, `brain/notes.py`, `brain/workflow.py` and `test_obsidian_recall.py` cover the changes.
+
+Twenty-five focused checks passed. The broader 135-case run reproduced two existing failures in ordinary project-question routing and idle session-note clearing. No real owner data or phone was used. The existing shared-memory service rejected all three attempted production-style configuration modes before opening a store. Eight synthetic shared-service cases stopped in setup because the Windows test environment lacks SQLCipher. Real cross-device project memory needs an approved private authority and an end-to-end sync test with synthetic data on a compatible runtime. Local results continue to identify the desktop as their storage location.
+
+## Work ledger — 2026-12-02 automatic project memory
+
+With `LYA_PROJECT_MEMORY_AUTO=1`, native desktop conversation can select a project, record clear decisions, fixes and next steps during a phone-bound owner session, and recall them by project after restart. New phone approval observations use the same encrypted `lya.db.enc`. Automatic notes are person-scoped, idempotent within their retention period, and active for 90 days. Recaps include saved note IDs. Recognized requests run locally through `brain/project_memory.py`, `brain/workflow.py` and `brain/notes.py`. [Setup and example conversation](docs/guides/LYA_PROJECT_MEMORY.md).
+
+Twenty focused checks passed with synthetic identities and temporary encrypted stores, including restart recall, typo tolerance for short recaps, scope isolation, phone sign-in handoff, and no model calls on recognized turns. The broader run passed 73 of 75 checks. The ordinary-project-question routing expectation and idle clearing of session notes both failed on the unchanged branch too. Remaining qualification is a native run with the owner’s actual phone and storage. Free-form semantic interpretation and cross-device memory sync remain outside this change.
+
+## Work ledger — 2026-12-02 natural phone approval workflow
+
+The native desktop accepts variations such as “send the phon aproval agin” and calls the existing notification request. Pending requests are reused. Ambiguous phone connection requests get a choice between owner alerts and pairing for chat. Status replies read the desktop’s actual approval state and distinguish push provider submission from signed phone proof. Verified owner troubleshooting also recalls related Obsidian notes without asking the owner to name the storage tool.
+
+With `LYA_OBSIDIAN_AUTO_CAPTURE=1` and a phone-bound owner session, LYA saves a fixed, dated owner-reported observation for a clear positive or missing-notification report under `Known Fixes`. The same outcome is recorded once per UTC day. The feature uses existing owner checks and local actions. [Workflow setup](docs/guides/LYA_OBSIDIAN_RECALL.md#phone-approval-troubleshooting).
+
+19 focused tests covered intent variants, negations, context, authorization, memory, desktop routing and simulated phone proofs. Live Apple notification delivery, the owner's active vault and the native deployment remain unverified for this revision.
+
+## Work ledger — 2026-12-02 local Obsidian project recall
+
+The native desktop accepts `Ask Obsidian <question>` and `Obsidian recall <topic>`. After the existing owner memory check, it reads only regular Markdown files in `Projects`, `Decisions`, and `Known Fixes` under the configured local vault. It returns up to three notes with relative source names, excerpts and explicitly recorded next steps. Note content stays out of model requests and public chat history. [Obsidian setup](docs/guides/LYA_OBSIDIAN_RECALL.md).
+
+15 focused tests passed, including authorization before reads, cancellation after identity changes, vault scope and size, no model calls, and existing diagnostics and private-context regressions. Seven searches of 120 synthetic notes of about 2 KiB yielded a median of 304.5 ms on the test machine. The Python adapter uses the existing policy and standard library. The owner's live vault, owner tone changes, save preview and a scoped Notion connection remain to be tested or implemented in their own steps.
+
 ## Work ledger — 2026-12-01 live iPhone notification diagnosis
 
 Owner reported a missing approval alert. The active private approval route served the updated Owner worker, and Tailscale reported the iPhone online. Sent one diagnostic alert through the existing Windows sign-in notification path. Apple returned HTTP 201, and the owner reported the alert was absent from Notification Center. This confirms provider acceptance and leaves phone display or subscription state unresolved.

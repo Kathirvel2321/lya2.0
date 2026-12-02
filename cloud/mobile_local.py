@@ -120,7 +120,12 @@ def main():
             qt = QApplication([])
             qt.setQuitOnLastWindowClosed(False)
             if qt.platformName() == 'windows':
-                app.screen_share = LaptopScreen(qt, WindowsDesktop())
+                from brain.research import default_researcher
+
+                desktop = WindowsDesktop()
+                app.screen_share = LaptopScreen(qt, desktop)
+                app.website_opener = desktop.open_website
+                app.website_researcher = default_researcher()
         except (ImportError, OSError):
             print('Attended laptop screen sharing could not load. Phone chat is available.', flush=True)
     http = PrivateHTTP(('127.0.0.1', PORT), app)

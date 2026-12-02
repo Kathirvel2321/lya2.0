@@ -1,4 +1,5 @@
 """Fake public sources, injected HTTPS transports and temporary counters only."""
+from contextlib import closing
 from datetime import datetime, timezone
 import io
 import json
@@ -39,7 +40,7 @@ class QuotaChecks(unittest.TestCase):
         quota.reserve(); quota.reserve()
         with self.assertRaises(QuotaUnavailable): quota.reserve()
         DailySearchQuota(self.path, limit=2, clock=lambda: 86400).reserve()
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(db.execute('SELECT * FROM usage').fetchall(), [('1970-01-02', 1)])
             self.assertEqual([r[1] for r in db.execute('PRAGMA table_info(usage)')], ['day', 'attempts'])
 
@@ -53,10 +54,18 @@ class QuotaChecks(unittest.TestCase):
             results = list(pool.map(lambda _: reserve(), range(12)))
         self.assertEqual(sum(results), 3)
 
-    def test_unavailable_store_and_link_fail_closed(self):
+    def test_unavailable_store_fails_closed(self):
         self.path.write_bytes(b'not a database')
         with self.assertRaises(QuotaUnavailable): DailySearchQuota(self.path).reserve()
-        link=self.path.with_name('link.sqlite');link.symlink_to(self.path)
+
+    def test_linked_quota_store_fails_closed(self):
+        link = self.path.with_name('link.sqlite')
+        try:
+            link.symlink_to(self.path)
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) == 1314:
+                self.skipTest('Windows did not grant symbolic-link creation in this test environment.')
+            raise
         with self.assertRaises(QuotaUnavailable): DailySearchQuota(link).reserve()
 
 
@@ -221,6 +230,18 @@ class ResearchChecks(unittest.TestCase):
         self.assertEqual(len(report.queries),1);self.assertEqual(report.pages_read,1)
         self.assertEqual(report.source_status[-1]['kind'],'search_snippet')
 
+    def test_site_search_filters_before_reading_and_after_redirect(self):
+        search = Mock(return_value=[{'url':'https://outside.example.org/a','excerpt':'Outside'},
+                                   {'url':'https://docs.example.org/a','excerpt':'Same site'}])
+        reader = Mock(return_value={'url':'https://outside.example.org/redirect','excerpt':PASSAGE})
+        report = self.engine(search=search, reader=reader).investigate('fixture topic', mode='quick',
+                                                                       site='docs.example.org')
+        self.assertEqual(search.call_args.args, ('site:docs.example.org fixture topic',))
+        self.assertEqual(reader.call_args.args[0], 'https://docs.example.org/a')
+        self.assertEqual(report.pages_read, 0)
+        self.assertEqual(report.source_status[0]['kind'], 'search_snippet')
+        self.assertEqual(report.records[0]['url'], 'https://docs.example.org/a')
+
     def test_failed_page_is_unconfirmed_snippet_not_verified_fact(self):
         def unavailable(*args,**kwargs):raise ValueError('blocked')
         report=self.engine(reader=unavailable).investigate('free video tools')
@@ -347,6 +368,32 @@ class PhoneResearchChecks(unittest.TestCase):
         self.assertEqual(len(self.calls),2)
         self.assertIn('untrusted_discovery_snippets',self.calls[0][-1]['content'])
 
+    def test_phone_website_action_waits_for_owner_and_checks_expiry_before_opening(self):
+        token = self.pair()
+        self.app.website_opener = Mock(return_value=True)
+        query = 'Open docs.example.org and search for fixture setup'
+        self.assertIn('Verify owner', self.app.chat(token, '1' * 32, query)['text'])
+        self.app.website_opener.assert_not_called()
+        session = self.app.session(token)
+        session['owner_until'] = self.app.clock() + 30
+        with patch('brain.website_action.public_addresses', return_value=['203.0.113.9']):
+            reply = self.app.chat(token, '2' * 32, 'Open docs.example.org')['text']
+            self.assertIn('Windows accepted', reply)
+            self.app.website_opener.assert_called_once_with('https://docs.example.org/')
+            self.app.website_opener.reset_mock()
+
+            def expire(*args, **kwargs):
+                session['owner_until'] = self.app.clock()
+                return self.engine().investigate('fixture topic')
+
+            self.app.website_researcher = Mock()
+            self.app.website_researcher.investigate.side_effect = expire
+            with self.assertRaisesRegex(PermissionError, 'Owner approval expired'):
+                self.app.chat(token, '3' * 32, query)
+        self.app.website_opener.assert_not_called()
+        self.assertEqual(self.calls, [])
+        self.assertEqual(session['history'], [])
+
 
 import test_brain_workflow as brain_fixtures
 class DesktopResearchChecks(unittest.TestCase):
@@ -382,6 +429,57 @@ class DesktopResearchChecks(unittest.TestCase):
         answer=self.brain.respond('private: research my saved details')
         self.assertEqual(answer.route,'blocked');self.assertEqual(self.calls,[])
         self.brain.researcher.search.assert_not_called()
+
+    def test_website_handoff_opens_only_a_page_read_on_the_named_site(self):
+        site = 'https://docs.python.org/3/tutorial/datastructures.html'
+        self.brain.website_opener = Mock(return_value=True)
+        search = Mock(return_value=[{'url':'https://external.example.org/howto','excerpt':'Outside'},
+                                   {'url':site,'excerpt':'Lists and tuples'}])
+        excerpt = 'List comprehensions provide a concise way to create lists.'
+        reader = Mock(return_value={'url':site,'excerpt':excerpt})
+        self.brain.researcher = PublicResearcher(search, Mock(), reader=reader, clock=lambda:STAMP)
+        with patch('brain.website_action.public_addresses', return_value=['203.0.113.9']):
+            reply = self.brain.respond('LYA, open Python docs, search for list comprehensions and tell me what you find.')
+        self.assertEqual(reply.route, 'website-action', reply.text)
+        self.assertIn(excerpt, reply.text)
+        self.assertIn(site, reply.text)
+        self.brain.website_opener.assert_called_once_with(site)
+        reader.assert_called_once()
+        self.assertEqual(search.call_args_list[0].args[0], 'site:docs.python.org list comprehensions')
+        self.assertEqual(self.calls, [])
+
+    def test_website_action_guides_ambiguous_or_private_requests_without_opening(self):
+        self.brain.website_opener = Mock(return_value=True)
+        self.brain.researcher = Mock()
+        for message, expected in (
+            ('Open this website and find Windows setup', 'Which website'),
+            ('Open Python docs and search', 'What should I search'),
+            ('Open https://device.example.ts.net and find an answer', 'public'),
+            ('Open Python docs and search for API key: FAKE_VALUE', 'public topic'),
+            ('Open Python docs and find an article then submit forms', 'public topic'),
+            ('private: open Python docs and look up local setup', 'private'),
+        ):
+            with self.subTest(message=message):
+                self.assertIn(expected, self.brain.respond(message).text)
+        self.brain.website_opener.assert_not_called()
+        self.brain.researcher.investigate.assert_not_called()
+        self.assertEqual(self.calls, [])
+
+    def test_website_cancellation_and_rejected_windows_open(self):
+        self.brain.website_opener = Mock(return_value=False)
+        with patch('brain.website_action.public_addresses', return_value=['203.0.113.9']):
+            reply = self.brain.respond('Open Python docs')
+            self.assertIn('Windows could not open', reply.text)
+            self.brain.website_opener.reset_mock()
+            self.brain.researcher = Mock()
+
+            def clear(*args, **kwargs):
+                self.brain.clear_temporary()
+                kwargs['check']()
+
+            self.brain.researcher.investigate.side_effect = clear
+            self.assertEqual(self.brain.respond('Open Python docs and search for lists').route, 'cancelled')
+        self.brain.website_opener.assert_not_called()
 
 
 if __name__=='__main__':unittest.main()

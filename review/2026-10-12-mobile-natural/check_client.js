@@ -147,6 +147,39 @@ async function main(){
   assert.equal(e.count('/screen/frame'),1);assert.equal(e.el('auth').hidden,false);
   assert.match(e.el('status').textContent,/Sign in again/);
  });
+ await test('screen voice types a sentence into a marked field without chat',async()=>{
+  const e=env({screen:true,screenPhase:'active',transcript:'LYA, in that search bar type "How does Atlas work?"'});
+  await flush();await e.el('share-screen').onclick();await flush();await e.el('screen-voice').onclick();
+  assert.equal(e.el('screen-voice').attrs['aria-pressed'],'true');
+  const image=e.el('screen-image');image.getBoundingClientRect=()=>({left:0,top:0,width:400,height:200});
+  image.onclick({clientX:200,clientY:50});assert.equal(e.count('/screen/input'),0);
+  await e.question();
+  assert.deepEqual(JSON.parse(e.calls.find(c=>c.path==='/screen/input').config.body),
+   {share:'fake-share',x:5000,y:2500,revision:1,text:'How does Atlas work?'});
+  assert.equal(e.count('/transcribe'),1);assert.equal(e.count('/chat'),0);
+  assert.ok(e.tracks.every(track=>track.stopped));assert.equal(e.el('screen-voice').attrs['aria-pressed'],'false');
+ });
+ await test('voice close needs a tap and close all asks which window',async()=>{
+  const e=env({screen:true,screenPhase:'active',transcript:'Close all'});await flush();await e.el('share-screen').onclick();await flush();
+  await e.el('screen-voice').onclick();await e.question();assert.match(e.el('screen-input-note').textContent,/Which window/);
+  e.o.transcript='Close this window';await e.el('screen-voice').onclick();await e.question();
+  assert.equal(e.count('/screen/input'),0);assert.equal(e.el('screen-confirm-close').hidden,false);
+  await e.el('screen-confirm-close').onclick();assert.deepEqual(JSON.parse(e.calls.find(c=>c.path==='/screen/input').config.body),
+   {share:'fake-share',key:'close-window',revision:1});
+ });
+ await test('screen voice rejects a marked point when the frame changes',async()=>{
+  const e=env({screen:true,screenPhase:'active',transcript:'Click this'});await flush();await e.el('share-screen').onclick();await flush();
+  await e.el('screen-voice').onclick();const image=e.el('screen-image');
+  image.getBoundingClientRect=()=>({left:0,top:0,width:400,height:200});image.onclick({clientX:200,clientY:50});
+  e.o.frameRevision=2;await e.timer(240);await e.question();assert.equal(e.count('/screen/input'),0);
+  assert.match(e.el('screen-input-note').textContent,/screen changed/);
+ });
+ await test('backgrounding during screen transcription cannot type after returning',async()=>{
+  let release;const e=env({screen:true,screenPhase:'active',transcript:'Type private fixture',delayedTranscript:new Promise(r=>release=r)});
+  await flush();await e.el('share-screen').onclick();await flush();await e.el('screen-voice').onclick();await e.question();
+  assert.equal(e.count('/transcribe'),1);e.document.hidden=true;e.events.visibilitychange();release();await flush();
+  assert.equal(e.count('/screen/input'),0);assert.equal(e.count('/chat'),0);assert.equal(e.count('/screen/stop'),1);
+ });
  const result={success:true,synthetic_client_checks:passed,real_browser:false,real_audio:false,provider_call:false};fs.writeFileSync(process.argv[2]||'review/2026-10-12-mobile-natural/client-validation.json',JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result));
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

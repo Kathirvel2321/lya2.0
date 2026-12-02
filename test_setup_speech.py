@@ -99,6 +99,16 @@ class SpeechTests(unittest.TestCase):
         self.voice.stop()
         self.voice.process.kill.assert_called_once()
 
+    def test_reply_during_prewarm_writes_once_when_the_worker_starts(self):
+        self.voice.prewarm()
+        self.voice.process.state.return_value = QProcess.ProcessState.Starting
+        self.voice.say('First answer during startup')
+        self.voice.process.write.assert_not_called()
+        self.voice.process.state.return_value = QProcess.ProcessState.Running
+        self.voice._started()
+        self.voice.process.write.assert_called_once()
+        self.voice.process.kill.assert_not_called()
+
     def test_failure_and_timeout_stop_without_retry(self):
         failed = Mock()
         self.voice.unavailable.connect(failed)

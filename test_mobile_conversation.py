@@ -91,9 +91,18 @@ class ConversationChecks(unittest.TestCase):
                  'piper':SimpleNamespace(PiperVoice=lambda *a:SimpleNamespace(synthesize=generate)),
                  'piper.config':SimpleNamespace(PiperConfig=SimpleNamespace(from_dict=lambda value:None),SynthesisConfig=lambda **kw:None)}
         trim=MagicMock()
-        with patch.dict('sys.modules',modules),patch.object(mobile_tts,'MODEL',model), \
+        with patch.dict('sys.modules',modules),patch.object(mobile_tts,'MAX_SPAN',80), \
+             patch.object(mobile_tts.sys,'platform','linux'), \
              patch.object(mobile_tts.ctypes,'CDLL',return_value=SimpleNamespace(malloc_trim=trim)):
-            audio=mobile_tts.synthesize('public words without punctuation '*40)
-        self.assertTrue(all(len(span)<=81 and span.endswith('.') for span in spans))
+            audio=mobile_tts.synthesize('public words without punctuation '*40, model=model)
+        self.assertTrue(all(len(span)<=80 and not span.endswith('.') for span in spans))
+        self.assertEqual(' '.join(spans), ('public words without punctuation '*40).strip())
         self.assertEqual(trim.call_count,len(spans));self.assertTrue(audio.startswith(b'RIFF'))
         self.assertFalse(options.enable_cpu_mem_arena)
+
+    def test_phone_speech_keeps_sentence_ends_and_abbreviations(self):
+        from cloud.mobile_tts import speech_spans
+        text = 'Dr. Reyes opened Python 3.14. Can you find the notes, e.g. the install guide?'
+        self.assertEqual(list(speech_spans(text)), [
+            ('Dr. Reyes opened Python 3.14.', 115), ('Can you find the notes, e.g. the install guide?', 115),
+        ])

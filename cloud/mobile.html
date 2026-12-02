@@ -45,9 +45,13 @@ body[data-sharing=true] main{width:min(100%,1100px)}
 #screen-image{display:block;width:100%;height:auto;touch-action:manipulation}
 #screen-viewport[data-reconnecting=true] #screen-image{opacity:.65}
 #screen-viewport[data-zoomed=true] #screen-image{width:200%;max-width:none}
-#screen-tools{display:flex;gap:8px}
+#screen-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #screen-form{display:flex;gap:8px}
-#screen-text{flex:1;min-width:0}
+#screen-text{flex:1;min-width:0;min-height:44px;font-size:16px;padding:0 12px}
+#screen-voice{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-color:#77c1df73}
+#screen-voice .screen-crystal{width:28px;height:28px}
+body[data-laptop=true] #screen-voice .screen-crystal{background:url('/lya-icon.png') center/contain no-repeat}
+#screen-voice[aria-pressed=true]{border-color:#a7e4ef;background:#224653}
 #screen-stop{white-space:nowrap;color:#ffcbc8;border-color:#ae6867}
 </style></head><body data-state="locked" data-laptop="false"><main>
 <div class="panel" id="chat-panel">
@@ -74,13 +78,13 @@ body[data-sharing=true] main{width:min(100%,1100px)}
 <section class="panel" id="screen-view" hidden aria-labelledby="screen-title">
 <header><h2 id="screen-title">Laptop screen</h2><button id="screen-stop" type="button">Stop sharing</button></header>
 <p id="screen-status" class="muted" role="status"></p>
-<div id="screen-viewport" hidden><img id="screen-image" alt="Live view of the laptop’s primary screen" hidden draggable="false"></div>
-<div id="screen-tools" hidden><button id="screen-zoom" type="button" aria-pressed="false">Zoom in</button></div>
+<div id="screen-tools" hidden><button id="screen-voice" type="button" aria-pressed="false" hidden><span class="screen-crystal" aria-hidden="true"></span><span id="screen-voice-label">Talk to LYA</span></button><button id="screen-zoom" type="button" aria-pressed="false">Zoom in</button><button id="screen-confirm-close" type="button" hidden>Close window</button></div>
 <form id="screen-form" hidden autocomplete="off">
 <label class="sr-only" for="screen-text">Text to type on the laptop</label>
 <input id="screen-text" type="text" maxlength="120" placeholder="Type on the laptop…" enterkeyhint="send" autocomplete="off" spellcheck="false">
 <button type="submit" id="screen-type">Type</button>
-</form><p id="screen-input-note" class="muted" role="status" hidden></p></section>
+</form><p id="screen-input-note" class="muted" role="status" hidden></p>
+<div id="screen-viewport" hidden><img id="screen-image" alt="Live view of the laptop’s primary screen" hidden draggable="false"></div></section>
 </main><script nonce="__NONCE__">
 'use strict';
 let invite=location.hash.slice(1);history.replaceState(null,'',location.pathname);
@@ -104,6 +108,7 @@ let screenShare=null;
 const screenImage=$('screen-image'),screenStatus=$('screen-status');
 const screenViewport=$('screen-viewport'),screenZoom=$('screen-zoom');
 const screenType=$('screen-type'),screenInputNote=$('screen-input-note');
+const screenVoice=$('screen-voice'),screenVoiceLabel=$('screen-voice-label'),screenConfirm=$('screen-confirm-close');
 const screenEndMessage=new Map([
  ['declined','Screen sharing was declined on the laptop.'],
  ['approval-timeout','Approval timed out. Start a new request and approve it on the laptop.'],
@@ -115,15 +120,24 @@ const screenEndMessage=new Map([
  ['capture-unavailable','Windows could not capture the laptop screen. Start a new request to try again.'],
 ]);
 function inputNote(message){screenInputNote.textContent=message;screenInputNote.hidden=!message}
+function screenControls(){const share=screenShare,live=share&&!screenImage.hidden&&!document.hidden;
+ screenType.disabled=!live||!!(share?.failures||share?.sending);
+ screenVoice.hidden=!available;screenVoice.disabled=!live||!!(share?.failures||share?.sending);
+ screenVoice.setAttribute('aria-pressed',String(!!share?.voice));
+ screenVoiceLabel.textContent=share?.voice==='listening'?'Stop listening':share?.voice?'Cancel voice':'Talk to LYA';
+ screenConfirm.hidden=!live||!share.closeRevision||!!share.failures;
+}
+function cancelScreenVoice(share){if(!share?.voice)return;share.voice='';share.target=null;cancelTurn();screenControls()}
 function stopScreen(share=screenShare,message='Screen sharing ended.'){
  if(!share)return;
  fetch('/screen/stop',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},
   body:JSON.stringify({share:share.id})}).catch(()=>{});
  if(share!==screenShare)return;
+ cancelScreenVoice(share);
  screenShare=null;share.controller?.abort();share.inputController?.abort();clearTimeout(share.timer);
  screenImage.removeAttribute('src');if(share.url)URL.revokeObjectURL(share.url);
  screenImage.hidden=true;screenViewport.hidden=true;$('screen-tools').hidden=true;
- $('screen-form').hidden=true;$('screen-text').value='';$('screen-view').hidden=true;inputNote('');
+ $('screen-form').hidden=true;$('screen-text').value='';$('screen-view').hidden=true;inputNote('');screenControls();
  $('chat-panel').hidden=false;$('phone-presence').hidden=false;$('composer').hidden=!$('auth').hidden;
  delete document.body.dataset.sharing;state('paused',message);
 }
@@ -156,15 +170,15 @@ async function pollScreen(share){
   }else throw Error('Invalid screen response.');
   if(live&&(screenImage.hidden||share.failures)){
    screenImage.hidden=false;screenViewport.hidden=false;$('screen-tools').hidden=false;$('screen-form').hidden=false;
-   screenStatus.textContent='Tap to click. Zoom in for small controls.';
+   screenStatus.textContent='Tap a laptop field before typing. Zoom in for small controls.';
   }
   share.failures=0;
-  screenViewport.dataset.reconnecting='false';screenType.disabled=share.sending||screenImage.hidden;
+  screenViewport.dataset.reconnecting='false';screenControls();
   share.timer=setTimeout(()=>pollScreen(share),fresh?240:350);
  }catch(_){
   if(screenShare!==share||document.hidden)return;
   if(++share.failures>=3){stopScreen(share,'The iPhone stopped receiving screen updates. Check Tailscale and start a new request.');return}
-  screenViewport.dataset.reconnecting='true';screenType.disabled=true;
+  screenViewport.dataset.reconnecting='true';share.closeRevision=null;cancelScreenVoice(share);screenControls();
   screenStatus.textContent='Reconnecting to the laptop…';
   share.timer=setTimeout(()=>pollScreen(share),400);
  }
@@ -175,19 +189,19 @@ function showScreen(id){
  screenViewport.dataset.zoomed='false';screenViewport.dataset.reconnecting='false';screenZoom.textContent='Zoom in';screenZoom.setAttribute('aria-pressed','false');
  $('chat-panel').hidden=true;$('phone-presence').hidden=true;$('composer').hidden=true;
  document.body.dataset.sharing='true';screenStatus.textContent='Approve on the laptop to start sharing.';
- $('screen-stop').focus();pollScreen(share);
+ $('screen-stop').focus();screenControls();pollScreen(share);
 }
 async function screenInput(fields){
  const share=screenShare;if(!share||screenImage.hidden||share.failures||share.sending)return false;
  const controller=new AbortController();share.inputController=controller;
  const timeout=setTimeout(()=>controller.abort(),4000);
- share.sending=true;screenType.disabled=true;inputNote('');
+ share.sending=true;share.closeRevision=null;screenControls();inputNote('');
  try{
   const result=await api('/screen/input',{share:share.id,...fields},controller.signal);
   if(screenShare!==share)return false;
   if(result.phase==='ended'){stopScreen(share,screenEndMessage.get(result.reason));return false}
-  if(result.applied===true)return true;
-  inputNote(result.timed_out?'Check the laptop screen before sending the input again.':
+  if(result.applied===true){if('x' in fields)share.focusSelected=true;return true}
+  inputNote(result.stale?'The screen changed. Mark the target again or repeat the command.':result.timed_out?'Check the laptop screen before sending the input again.':
    'Windows didn’t accept the input. Tap the target app, then try again.');
   return false;
  }catch(e){
@@ -197,7 +211,7 @@ async function screenInput(fields){
   return false;
  }finally{
   clearTimeout(timeout);share.sending=false;share.inputController=null;
-  if(screenShare===share)screenType.disabled=share.failures>0;
+  if(screenShare===share)screenControls();
  }
 }
 $('screen-stop').onclick=()=>stopScreen();
@@ -210,12 +224,72 @@ screenImage.onclick=e=>{
  const box=screenImage.getBoundingClientRect();
  const x=Math.floor(10000*(e.clientX-box.left)/box.width);
  const y=Math.floor(10000*(e.clientY-box.top)/box.height);
- if(x>=0&&x<10000&&y>=0&&y<10000)screenInput({x,y});
+ const share=screenShare;if(!share||share.failures||x<0||x>=10000||y<0||y>=10000)return;
+ if(share.voice){
+  if(screenImage.complete===false){inputNote('Wait for the latest picture, then tap the target.');return}
+  share.target={x,y,revision:share.revision};inputNote('Target marked. Say what to click, open, or type.');return
+ }
+ screenInput({x,y});
 };
 $('screen-form').onsubmit=async e=>{
  e.preventDefault();const field=$('screen-text'),text=field.value;if(e.isComposing||!text)return;
- if(await screenInput({text})&&field.value===text)field.value='';
+ cancelScreenVoice(screenShare);
+ if(await screenInput({text})&&field.value===text){field.value='';inputNote('Windows accepted the text. Check the laptop screen.')}
 };
+function screenCommand(text){
+ const spoken=text.trim().replace(/^(?:hey\s+)?(?:lya|liya|laya)[,\s]+/i,'');
+ const command=spoken.replace(/[.!?]+$/,'').trim().toLowerCase();
+ if(stopPhrase(spoken))return {action:'cancel'};
+ if(/^(?:close all|close everything)\b/.test(command))return {action:'clarify-close'};
+ if(/^(?:close (?:this|the|current)(?: window)?|close window)$/.test(command))return {action:'close'};
+ if(/^(?:click|tap) (?:this|that|here|there)$/.test(command))return {action:'target',gesture:'click'};
+ if(/^(?:open|double[ -]click) (?:this|that|here|there)$/.test(command))return {action:'target',gesture:'open'};
+ const key=command.match(/^press (enter|return|escape|backspace)$/)?.[1];
+ if(key)return {action:'send',fields:{key:key==='return'?'enter':key}};
+ const app=command.match(/^open (?:the )?(calculator|notepad)$/)?.[1];
+ if(app)return {action:'send',fields:{app}};
+ const typed=spoken.match(/^(?:(?:in|into) (?:that|this|the|current) (search bar|search box|text field|input field)[,\s]+)?(?:type|write)\s+(.+)$/i);
+ if(typed){const value=typed[2].replace(/^"([^"]+)"[.!?]?$/,'$1').trim();
+  return value&&[...value].length<=120&&!/[\x00-\x1f\x7f]/.test(value)?{action:'send',fields:{text:value},wantsField:!!typed[1]}:{action:'long-text'};
+ }
+ return {action:'unknown'};
+}
+async function applyScreenCommand(share,text){
+ if(share!==screenShare||document.hidden||share.failures)return;
+ const command=screenCommand(text),target=share.target;share.target=null;
+ if(command.action==='cancel'){inputNote('Listening stopped.');return}
+ if(command.action==='close'){share.closeRevision=share.revision;screenControls();inputNote('Close the active window? Check the laptop screen before confirming.');return}
+ if(command.action==='clarify-close'){inputNote('Which window do you want to close? Focus it and say “close this window”.');return}
+ if(command.action==='long-text'){inputNote('Use 120 characters or fewer for each typing command.');return}
+ if(command.action==='target'){
+  if(!target){inputNote('Tap Talk to LYA, mark a point on the picture, then say “click this” or “open this”.');return}
+  if(target.revision!==share.revision){inputNote('The screen changed. Mark the target again.');return}
+  if(await screenInput({...target,gesture:command.gesture}))inputNote('Windows accepted the click.');
+  return;
+ }
+ if(command.action==='send'){
+  if(command.wantsField&&!target&&!share.focusSelected){inputNote('Tap the laptop’s search field first, or mark it while LYA is listening.');return}
+  if(command.fields.text&&target&&target.revision!==share.revision){inputNote('The screen changed. Mark the field again.');return}
+  const fields=command.fields.text&&target?{...target,...command.fields}:command.fields;
+  if(await screenInput(fields))inputNote('Windows accepted the input. Check the laptop screen.');
+  return;
+ }
+ inputNote('Try “type hello”, “press Enter”, “open Notepad”, or mark a point and say “click this”.');
+}
+screenConfirm.onclick=async()=>{
+ const share=screenShare,revision=share?.closeRevision;
+ if(!revision)return;
+ if(await screenInput({key:'close-window',revision}))inputNote('Windows accepted the close request. Check the laptop screen.');
+};
+screenVoice.onclick=async()=>{
+ const share=screenShare;if(!share||screenVoice.disabled)return;
+ if(share.voice){cancelScreenVoice(share);inputNote('Listening stopped.');return}
+ const turn=cancelTurn();share.closeRevision=null;share.voice='starting';screenControls();
+ inputNote('Starting the microphone…');
+ try{await ensurePlayer();if(turn===generation&&share===screenShare&&!document.hidden)await startCapture(share)}
+ catch(e){if(turn===generation&&share===screenShare){cancelScreenVoice(share);inputNote(e.message)}}
+};
+$('screen-text').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('screen-form').requestSubmit()}};
 function silence(){if(playerSource){playerSource.onended=null;try{playerSource.stop()}catch(_){}playerSource.disconnect();playerSource=null}}
 function stopCapture(){clearTimeout(rearmTimer);clearInterval(vadTimer);vadTimer=null;clearTimeout(recordTimer);stream?.getTracks().forEach(t=>t.stop());stream=null;if(recorder?.state==='recording')recorder.stop();recorder=null;if(audioContext&&audioContext!==playerContext)audioContext.close().catch(()=>{});audioContext=null;opening=false}
 function controls(){const live=!$('auth').hidden; $('presence').disabled=live||!available||authenticating;
@@ -317,28 +391,31 @@ async function beginConversation(){if(request||opening||recorder||conversation||
  typing=false;$('text').blur();resumeAfterTyping=false;const turn=generation;
  try{await ensurePlayer();if(turn!==generation||document.hidden)return;conversation=true;controls();if(lastAudio)await playReply(lastAudio,turn);else await startCapture()}
  catch(e){if(turn===generation){conversation=false;state('paused',e.message)}}}
-async function startCapture(){if(request||opening||recorder||playerSource||!conversation||typing||!available||document.hidden||authenticating)return;
- const turn=++generation;opening=true;state('listening','Listening. Take your time.');let context=null,mic=null;
+async function startCapture(share=null){if(request||opening||recorder||playerSource||(!share&&!conversation)||typing||!available||document.hidden||authenticating)return;
+ const turn=++generation,maxSeconds=share?20:120;opening=true;let context=null,mic=null;
+ const listening=()=>{if(share){share.voice='listening';screenControls();inputNote('Listening for one laptop command. Tap the picture to mark a target.')}else state('listening','Listening. Take your time.')};
+ const voiceFailure=message=>{if(share){cancelScreenVoice(share);inputNote(message)}else pause(message)};
+ listening();
  try{context=playerContext;audioContext=context;await context.resume();if(context.state!=='running')throw Error('Tap the crystal once to enable voice.');
  if(turn!==generation)return;mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});if(turn!==generation||document.hidden){mic.getTracks().forEach(t=>t.stop());return}stream=mic;
  const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(m=>MediaRecorder.isTypeSupported(m));const rec=new MediaRecorder(mic,mime?{mimeType:mime}:{});recorder=rec;opening=false;
  let chunks=[],size=0,send=false,limitReached=false;const end=new TurnEnd(performance.now()),input=context.createMediaStreamSource(mic),analyser=context.createAnalyser();analyser.fftSize=2048;input.connect(analyser);const values=new Float32Array(analyser.fftSize);
  const finish=()=>{if(rec.state!=='recording')return;clearInterval(vadTimer);clearTimeout(recordTimer);rec.stop();mic.getTracks().forEach(t=>t.stop());stream=null};
- rec.ondataavailable=e=>{if(turn!==generation)return;size+=e.data.size;if(size>6000000){chunks=[];pause('Recording too large. Try a shorter question or type below.');return}chunks.push(e.data)};
- rec.onerror=()=>{if(turn===generation)pause('Microphone interrupted. Tap the crystal to retry, or type below.')};
+ rec.ondataavailable=e=>{if(turn!==generation)return;size+=e.data.size;if(size>6000000){chunks=[];voiceFailure('Recording too large. Try a shorter message or type below.');return}chunks.push(e.data)};
+ rec.onerror=()=>{if(turn===generation)voiceFailure('Microphone interrupted. Tap the crystal to retry, or type below.')};
  rec.onstop=async()=>{input.disconnect();analyser.disconnect();mic.getTracks().forEach(t=>t.stop());if(turn!==generation){chunks=[];return}clearTimeout(recordTimer);clearInterval(vadTimer);vadTimer=null;recorder=null;stream=null;audioContext=null;
- if(!send){chunks=[];state('ready',limitReached?'That question was too long. Try a shorter one.':'Listening. Take your time.');queueListen(turn);return}
- state('thinking',laptop?'Transcribing…':'I heard you…');let recognized=null;
+ if(!send){chunks=[];if(share){share.voice='';share.target=null;screenControls();inputNote(limitReached?'Try a shorter command.':'I didn’t catch a command. Tap Talk to LYA to try again.');return}state('ready',limitReached?'That question was too long. Try a shorter one.':'Listening. Take your time.');queueListen(turn);return}
+ if(share){share.voice='transcribing';screenControls();inputNote('Transcribing on the laptop…')}else state('thinking',laptop?'Transcribing…':'I heard you…');let recognized=null,voiceError=null;
  try{const blob=new Blob(chunks,{type:rec.mimeType});chunks=[];const decoded=await context.decodeAudioData(await blob.arrayBuffer());if(turn!==generation)return;
- if(decoded.duration<.1||decoded.duration>120.5)throw Error('Question exceeds the recording limit.');const frames=Math.min(120*16000,Math.floor(decoded.duration*16000));const offline=new OfflineAudioContext(1,frames,16000),source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start();const pcm=await offline.startRendering();if(turn!==generation)return;
+ if(decoded.duration<.1||decoded.duration>maxSeconds+.5)throw Error('Message exceeds the recording limit.');const frames=Math.min(maxSeconds*16000,Math.floor(decoded.duration*16000));const offline=new OfflineAudioContext(1,frames,16000),source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start();const pcm=await offline.startRendering();if(turn!==generation)return;
  const id=crypto.randomUUID().replaceAll('-','');requestId=id;request=new AbortController();const r=await fetch('/transcribe',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'audio/wav','X-LYA-Request':id},body:wav(pcm.getChannelData(0)),signal:request.signal});const body=await r.json();if(turn!==generation)return;
  if(!r.ok){const e=Error(body.error||'Phone hearing unavailable.');e.status=r.status;throw e}recognized=typeof body.text==='string'?body.text.trim():'';
- }catch(e){if(turn===generation){if(e.status===401||e.status===403){locked();status.textContent='Sign in again to continue.'}else{conversation=false;state('paused',e.message+' Type below or tap the crystal to retry.')}}}
- finally{if(turn===generation){request=null;requestId=null;controls();if(recognized&&conversation){if(stopPhrase(recognized))pause();else submitQuestion(recognized,true)}else if(conversation){state('ready','I didn’t catch that. I’m listening.');queueListen(turn)}}}};
- rec.start(250);state('listening','Listening. Take your time.');vadTimer=setInterval(()=>{if(turn!==generation)return;analyser.getFloatTimeDomainData(values);let sum=0;for(const v of values)sum+=v*v;if(end.feed(Math.sqrt(sum/values.length),performance.now())==='end'){send=true;finish()}},80);
+ }catch(e){if(turn===generation){if(e.status===401||e.status===403){locked();status.textContent='Sign in again to continue.'}else if(share)voiceError=e.message;else{conversation=false;state('paused',e.message+' Type below or tap the crystal to retry.')}}}
+ finally{if(turn===generation){request=null;requestId=null;controls();if(share){share.voice='';screenControls();if(recognized)await applyScreenCommand(share,recognized);else{share.target=null;inputNote(voiceError||'I didn’t catch a command. Tap Talk to LYA to try again.')}}else if(recognized&&conversation){if(stopPhrase(recognized))pause();else submitQuestion(recognized,true)}else if(conversation){state('ready','I didn’t catch that. I’m listening.');queueListen(turn)}}}};
+ rec.start(250);listening();vadTimer=setInterval(()=>{if(turn!==generation)return;analyser.getFloatTimeDomainData(values);let sum=0;for(const v of values)sum+=v*v;if(end.feed(Math.sqrt(sum/values.length),performance.now())==='end'){send=true;finish()}},80);
  // Rotate bounded recordings without sending silence or losing voice mode.
- recordTimer=setTimeout(()=>{if(turn===generation){limitReached=end.active;finish()}},120000);
- }catch(e){if(turn===generation){conversation=false;stopCapture();state('paused',e.name==='NotAllowedError'?'Allow microphone access in Safari, then tap the crystal. You can type below.':e.message+' Type below or tap the crystal to retry.')}}}
+ recordTimer=setTimeout(()=>{if(turn===generation){limitReached=end.active;finish()}},maxSeconds*1000);
+ }catch(e){if(turn===generation){const message=e.name==='NotAllowedError'?'Allow microphone access in Safari, then tap the crystal. You can type below.':e.message+' Type below or tap the crystal to retry.';if(share)voiceFailure(message);else{conversation=false;stopCapture();state('paused',message)}}}}
 $('presence').onclick=()=>{if(conversation||request||playerSource){pause();return}beginConversation()};
 $('question').onclick=()=>{if(!$('auth').hidden||authenticating||!$('question').textContent)return;conversation=false;resumeAfterTyping=false;cancelTurn();typing=true;$('text').value=$('question').textContent;$('text').focus();state('typing','Correct your question. Press return to resend.')};
 $('text').onfocus=()=>{if(typing)return;resumeAfterTyping=conversation;typing=true;conversation=false;cancelTurn();state('typing','Type naturally. Press return to send.')};

@@ -3,7 +3,10 @@ from concurrent.futures import Future
 import ctypes
 from ctypes import wintypes
 from dataclasses import dataclass
+import os
+from pathlib import Path
 import secrets
+import subprocess
 from threading import Lock
 import time
 
@@ -15,6 +18,8 @@ from PySide6.QtWidgets import QDialog, QLabel, QPushButton, QVBoxLayout
 HEARTBEAT = 12
 APPROVAL_TIME = 40
 SHARING_TIME = 300
+APP_NAMES = {'calculator': 'calc.exe', 'notepad': 'notepad.exe'}
+SCREEN_KEYS = {'enter': 0x0D, 'escape': 0x1B, 'backspace': 0x08}
 
 
 class MouseInput(ctypes.Structure):
@@ -68,17 +73,45 @@ class WindowsDesktop:
         items = (Input * len(events))(*events)
         return self.user.SendInput(len(items), items, ctypes.sizeof(Input)) == len(items)
 
-    def click(self, point):
+    def click(self, point, *, twice=False):
+        return self._point_input(point, twice=twice)
+
+    def _point_input(self, point, *, twice=False, text=''):
         QCursor.setPos(point)
         if QCursor.pos() != point:
             return False
-        return self._send([Input(0, InputData(mouse=MouseInput(flags=flag))) for flag in (0x0002, 0x0004)])
+        flags = (0x0002, 0x0004) * (2 if twice else 1)
+        mouse = [Input(0, InputData(mouse=MouseInput(flags=flag))) for flag in flags]
+        return self._send(mouse + self._text_events(text))
 
-    def type_text(self, text):
+    def type_at(self, point, text):
+        return self._point_input(point, text=text)
+
+    @staticmethod
+    def _text_events(text):
         payload = text.encode('utf-16-le')
         units = [int.from_bytes(payload[i:i+2], 'little') for i in range(0, len(payload), 2)]
-        return self._send([Input(1, InputData(key=KeyInput(0, unit, flag)))
-                           for unit in units for flag in (0x0004, 0x0006)])
+        return [Input(1, InputData(key=KeyInput(0, unit, flag))) for unit in units for flag in (0x0004, 0x0006)]
+
+    def type_text(self, text):
+        return self._send(self._text_events(text))
+
+    def press(self, name):
+        sequence = [(0x12, 0), (0x73, 0), (0x73, 2), (0x12, 2)] if name == 'close-window' else [
+            (SCREEN_KEYS[name], 0), (SCREEN_KEYS[name], 2)]
+        return self._send([Input(1, InputData(key=KeyInput(key, 0, flags))) for key, flags in sequence])
+
+    def open_app(self, name):
+        system = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32'
+        subprocess.Popen([str(system / APP_NAMES[name])], shell=False)
+        return True
+
+    def open_website(self, url):
+        from brain.website_action import open_in_windows
+
+        if not self.ready():
+            raise ValueError('Unlock the Windows laptop before asking me to open the browser.')
+        return open_in_windows(url)
 
 
 @dataclass
@@ -140,7 +173,7 @@ class LaptopScreen:
         if self.share:
             self.last_end = (self.share.token, self.share.id, reason)
             if self.share.command:
-                _, reply = self.share.command
+                _, reply, _ = self.share.command
                 if reply.set_running_or_notify_cancel():
                     reply.set_result({'phase': 'ended', 'reason': reason})
             self.share = None
@@ -186,15 +219,32 @@ class LaptopScreen:
                 return share.frame, share.frame_revision
             if not share.active or not share.frame or share.command is not None:
                 raise InterruptedError('Screen input is unavailable.')
-            if set(data) == {'share', 'x', 'y'} and all(type(data[k]) is int and 0 <= data[k] < 10000 for k in ('x', 'y')):
+            valid_point = all(type(data.get(k)) is int and 0 <= data[k] < 10000 for k in ('x', 'y'))
+            text = data.get('text')
+            valid_text = type(text) is str and 1 <= len(text) <= 120 and text.isprintable()
+            revision = data.get('revision')
+            if set(data) == {'share', 'x', 'y'} and valid_point:
                 command = ('click', data['x'], data['y'])
-            elif (set(data) == {'share', 'text'} and type(data['text']) is str
-                  and 1 <= len(data['text']) <= 120 and data['text'].isprintable()):
-                command = ('text', data['text'])
+            elif (set(data) == {'share', 'x', 'y', 'gesture', 'revision'}
+                    and data['gesture'] in ('click', 'open') and valid_point and type(revision) is int):
+                command = (data['gesture'], data['x'], data['y'])
+            elif set(data) == {'share', 'x', 'y', 'text', 'revision'} and valid_point and valid_text and type(revision) is int:
+                command = ('text-at', data['x'], data['y'], text)
+            elif set(data) == {'share', 'text'} and valid_text:
+                command = ('text', text)
+            elif (set(data) == {'share', 'key'} and type(data['key']) is str and data['key'] in SCREEN_KEYS):
+                command = ('key', data['key'])
+            elif (set(data) == {'share', 'key', 'revision'} and data['key'] == 'close-window'
+                    and type(revision) is int):
+                command = ('key', 'close-window')
+            elif set(data) == {'share', 'app'} and type(data['app']) is str and data['app'] in APP_NAMES:
+                command = ('app', data['app'])
             else:
                 raise ValueError('Invalid screen input.')
+            if revision is not None and revision != share.frame_revision:
+                return {'phase': 'active', 'applied': False, 'stale': True}
             reply = Future()
-            share.command = command, reply
+            share.command = command, reply, revision
             return reply
 
     def _approve(self):
@@ -266,16 +316,26 @@ class LaptopScreen:
             return
         share.geometry = geometry
         if share.command:
-            (command, reply), share.command = share.command, None
+            (command, reply, revision), share.command = share.command, None
             if reply.set_running_or_notify_cancel():
+                if revision is not None and revision != share.frame_revision:
+                    reply.set_result({'phase': 'active', 'applied': False, 'stale': True})
+                    return share, screen
                 applied = False
                 try:
-                    if command[0] == 'click':
+                    if command[0] in ('click', 'open', 'text-at'):
                         point = geometry.topLeft() + QPoint(command[1] * geometry.width() // 10000,
                                                             command[2] * geometry.height() // 10000)
                         if not self.window.frameGeometry().contains(point):
-                            applied = self.desktop.click(point)
-                    elif not self.window.isActiveWindow():
+                            if command[0] == 'text-at':
+                                applied = self.desktop.type_at(point, command[3])
+                            else:
+                                applied = self.desktop.click(point, twice=True) if command[0] == 'open' else self.desktop.click(point)
+                    elif command[0] == 'app':
+                        applied = self.desktop.open_app(command[1])
+                    elif command[0] == 'key' and not self.window.isActiveWindow():
+                        applied = self.desktop.press(command[1])
+                    elif command[0] == 'text' and not self.window.isActiveWindow():
                         applied = self.desktop.type_text(command[1])
                 except OSError:
                     applied = False

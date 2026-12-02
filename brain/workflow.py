@@ -1,7 +1,7 @@
 """Identity -> permission -> relevant memory -> bounded reasoning -> answer.
 
-No automatic sensors, enrollment, cloud calls, fact learning or model-directed
-tool execution. Session binding is an internal authentication-adapter boundary, never
+No automatic sensors, enrollment or model-directed tool execution. Optional local
+project memory can record clear owner-reported outcomes. Session binding is an internal authentication-adapter boundary, never
 a command a user/model can issue. Public trace names expose stages, not hidden
 model reasoning. Run each Brain from one worker; do not share it across threads.
 """
@@ -82,7 +82,7 @@ class Answer:
 
 class Brain:
     def __init__(self, session=None, *, approve=None, client=None, local_client=None,
-                 researcher=None, db_path=None, clock=time.time, archive=None, shared_memory=None):
+                 researcher=None, db_path=None, clock=time.time, archive=None, shared_memory=None, website_opener=None):
         self.session = session or Session(id="guest")
         from security.approval import ApprovalGate
         self.approve = approve if approve is not None else ApprovalGate(wall_clock=clock)
@@ -92,6 +92,7 @@ class Brain:
         self.client = client
         self.local_client = local_client or (client if isinstance(client, LocalModel) else LocalModel())
         self.researcher = researcher
+        self.website_opener = website_opener
         self.archive = archive
         self.shared_memory = shared_memory
         self._shared_pending = None
@@ -101,6 +102,10 @@ class Brain:
         self.history = []
         self.last_diagnostic = None
         self.pending_research = None
+        self.phone_topic = False
+        self.active_project = ''
+        self.project_focus_loaded = False
+        self.phone_approval_status = ''
         self._context_lock = threading.RLock()
         self._context_generation = 0
         self._public_presence = None
@@ -117,6 +122,9 @@ class Brain:
             self.history.clear()
             self.last_diagnostic = None
             self.pending_research = None
+            self.phone_topic = False
+            self.active_project = ''
+            self.project_focus_loaded = False
             self._public_presence = None
             if hasattr(self.approve, 'invalidate'):
                 self.approve.invalidate()
@@ -142,7 +150,7 @@ class Brain:
                 verified = False
         return help_text(verified=verified, session=self.session)
 
-    def _authorize(self, action, text):
+    def _authorize(self, action, text, *, project_capture=False):
         request_session = self.session
         if not self._identified():
             if self.request_phone_owner and action in (OWNER | TRUSTED):
@@ -162,7 +170,8 @@ class Brain:
         command = text.lstrip().casefold()
         local_read = action == 'memory_read' and not command.startswith(('public archive ', 'shared memory'))
         local_save = action == 'memory_write' and (
-            matches('note_save', command) or re.match(r'^project [a-z0-9_-]+:\s*remember\b', command))
+            project_capture and os.environ.get('LYA_PROJECT_MEMORY_AUTO') == '1'
+            or matches('note_save', command) or re.match(r'^project [a-z0-9_-]+:\s*remember\b', command))
         approved = (action not in OWNER or phone_session and (local_read or local_save or action == 'tasks') or
                     self.approve is not None and self.approve(action, text, self.session) is True)
         if self.session != request_session:
@@ -216,6 +225,72 @@ class Brain:
             self.last_activity = now
             low = text.casefold()
             command = re.sub(r'^lya[ ,]+', '', low.strip(' .!?'))
+            from brain.phone_intent import phone_intent
+            from brain import project_memory
+            auto_memory = project_memory.enabled()
+            if auto_memory and self.session.owner_binding and not self.project_focus_loaded:
+                owner_id = self._authorize('memory_read', 'resume selected project')
+                focus = project_memory.latest_project(owner_id, db_path=self.db_path, now=now, legacy=False)
+                check()
+                self.active_project = focus
+                self.project_focus_loaded = True
+            phone = phone_intent(text, followup=self.phone_topic)
+            self.phone_topic = phone in ('status', 'report-missing', 'report-shown')
+            if self.phone_topic:
+                from brain import obsidian as project_notes
+                private_request = True
+                if phone == 'status':
+                    state = self.phone_approval_status
+                    if state == 'requesting':
+                        return result('I’m requesting phone approval now.', 'phone-status')
+                    if state == 'submitted':
+                        return result('I sent the request and the push provider accepted it. Check your iPhone’s Notification Center. I only know it was approved when I receive signed confirmation.', 'phone-status')
+                    if not self._identified():
+                        return result('Verify owner access to see the last approval result and saved troubleshooting notes.', 'phone-status')
+                    owner_id = self._authorize('memory_read', text)
+                    status = {
+                        'verified': 'I received signed confirmation for the last approval in this session.',
+                        'ended': 'The last request ended without signed confirmation.',
+                    }.get(state, 'I have no recent approval result from this LYA process.')
+                    if auto_memory:
+                        from brain import notes
+                        records = notes.retrieve(owner_id, '', db_path=self.db_path, now=now,
+                                                 limit=3, project_id='phone-approval')
+                        if records:
+                            status += '\n\n' + project_memory.format_notes(records)
+                    elif os.environ.get('LYA_OBSIDIAN_VAULT'):
+                        try:
+                            records = project_notes.recall('phone approval notification', check)
+                        except InterruptedError:
+                            raise
+                        except (OSError, ValueError):
+                            status += '\nI could not read the project notes right now.'
+                        else:
+                            for record in records:
+                                status += '\n\n' + record.source + '\n' + '\n'.join(record.excerpts)
+                                if record.next_step:
+                                    status += '\nRecorded next step: ' + record.next_step
+                    if state != 'verified':
+                        status += '\n\nIf the alert is missing, open LYA Owner during an active request and check Notification Center.'
+                    return result(status, 'phone-status')
+                shown = phone == 'report-shown'
+                observation = ('You saw the approval alert.' if shown else 'You didn’t see the approval alert.')
+                if self.session.owner_binding and auto_memory:
+                    owner_id = self._authorize('memory_write', text, project_capture=True)
+                    saved = project_memory.save_observation(owner_id, 'phone-approval', 'Observation', observation,
+                                                           db_path=self.db_path, now=now, check=check)
+                    state = 'Already recorded' if saved.get('existing') else 'Recorded'
+                    return result(f"{observation} {state} in project memory as note #{saved['id']}.", 'phone-status')
+                if self.session.owner_binding and os.environ.get('LYA_OBSIDIAN_AUTO_CAPTURE') == '1':
+                    self._authorize('memory_read', text)
+                    try:
+                        project_notes.record_phone_observation(shown, self.clock(), check)
+                    except InterruptedError:
+                        raise
+                    except (OSError, ValueError):
+                        return result(observation + ' I couldn’t record that result in Obsidian.', 'phone-status')
+                    return result(observation + ' I recorded that result in your Obsidian project notes.', 'phone-status')
+                return result(observation, 'phone-status')
             if re.fullmatch(r'(?:what happened(?: to (?:lya|(?:this|the) (?:request|task)))?|what went wrong|'
                             r'why did (?:it|this|that|lya) (?:fail|stop|stop working))', command):
                 with self._context_lock:
@@ -233,13 +308,43 @@ class Brain:
             confirmation = re.sub(r'[,.!?]+', '', command).strip()
             if pending and confirmation in ('no', 'no thanks', 'cancel'):
                 return result('Okay. I’ll leave that research on hold.')
+            obsidian = re.fullmatch(r'(?:private:\s*)?(?:lya[ ,]+)?(?:please\s+)?'
+                                    r'(?:ask obsidian|obsidian recall)\b[: ]*(.*)', text, re.I | re.S)
+            if obsidian:
+                private_request = True
+                query = obsidian[1].strip()
+                if not query:
+                    return result('Say “Ask Obsidian” followed by the project or question.')
+                owner_id = self._authorize('memory_read', text)
+                from brain.obsidian import recall
+                from storage import store
+                stages.append('retrieve_obsidian')
+                try:
+                    obsidian_matches = recall(query, check)
+                except InterruptedError:
+                    raise
+                except OSError:
+                    return result('LYA could not read the configured Obsidian vault. Check that it is available on this laptop.', 'blocked')
+                check()
+                owner = store.get_person(owner_id, db_path=self.db_path)
+                if not owner or not owner['active'] or owner['role'] != 'admin':
+                    raise PermissionError('Owner access changed while reading Obsidian. Verify again.')
+                if not obsidian_matches:
+                    return result('I found no matching project notes in the Obsidian vault.', 'obsidian')
+                sections = []
+                for match in obsidian_matches:
+                    lines = [f'Obsidian · {match.source}', *match.excerpts]
+                    if match.next_step:
+                        lines.append(f'Recorded next step: {match.next_step}')
+                    sections.append('\n'.join(lines))
+                return result('\n\n'.join(sections), 'obsidian')
             explicit_research = command in ('research a solution', 'research what happened', 'find a solution', 'find a fix')
             if explicit_research and not pending:
                 pending = issue.research_request() if issue else None
                 if not pending:
                     return result('Start your message with “Research,” then describe the public symptom, what you were trying to do, and any error code.', 'diagnostic')
             if pending and (explicit_research or confirmation in ('yes', 'yes please', 'go ahead', 'research it')):
-                if self.private_mode:
+                if self.private_mode or (auto_memory and self.active_project):
                     return result('Private mode is active. Public research is paused.', 'blocked')
                 approved_research = True
                 text = pending
@@ -576,6 +681,31 @@ class Brain:
             if low.startswith("remind me "):
                 return result("Reminders are not connected in this desktop flow. Nothing was saved.", "blocked")
             website_request = text.split(':',1)[1].strip() if low.startswith(('private:', 'secret:')) else text
+            if self.website_opener is not None:
+                from brain import website_action
+                website = website_action.parse(website_request)
+                if website is not None:
+                    if self.private_mode or private_query(text) or (auto_memory and self.active_project):
+                        return result('Close private or project context before asking me to search a public website.', 'blocked')
+                    if not website.address:
+                        return result('Which website should I open? Say its name or give me the full address.', 'website-action')
+                    self._authorize('open_app', text)
+                    if request_session.role != 'admin':
+                        return result('Verify owner access before opening websites on this laptop.', 'blocked')
+                    website_generation = self._context_generation
+
+                    def website_check():
+                        check()
+                        if website_generation != self._context_generation:
+                            raise InterruptedError('Cancelled.')
+
+                    def open_website(url):
+                        self._authorize('open_app', text)
+                        website_check()
+                        return self.website_opener(url)
+
+                    return result(website_action.run(website, opener=open_website, researcher=self.researcher,
+                                                     check=website_check), 'website-action')
             unsupported = website_task(website_request)
             if unsupported is not None:
                 if self.private_mode or private_query(text):
@@ -699,6 +829,69 @@ class Brain:
                         lines.append("No matching active memories. I won't invent a saved fact.")
                 return result("\n".join(lines) or "No matching active memories. I won't invent a saved fact.", "recall", rows)
 
+            turn = project_memory.classify(text, self.active_project) if auto_memory else None
+            if turn is not None:
+                private_request = True
+                if turn.action == 'sensitive':
+                    return result('That update needs an explicit decision about what to keep. I paused automatic saving.', 'project-memory')
+                if turn.action == 'uncertain':
+                    return result('I’ll wait until that’s settled before adding it to project memory.', 'project-memory')
+                if turn.action == 'ambiguous':
+                    return result('I kept this on the laptop. Is it a decision, a fix, or a question about the project?', 'project-memory')
+                if turn.action == 'ask-replacement':
+                    return result('Which decision are we replacing? Say “replace note” with its number and the new decision.', 'project-memory')
+                writing_note = turn.action in ('capture', 'complete', 'replace', 'pin')
+                if writing_note and not self.session.owner_binding:
+                    if self._identified():
+                        return result('Use your phone to verify the owner session for automatic project saving.', 'blocked')
+                    self._authorize('memory_read', text)
+                owner_id = self._authorize('memory_write' if writing_note else 'memory_read', text,
+                                           project_capture=writing_note)
+                if turn.action == 'end':
+                    if self.session.owner_binding:
+                        project_memory.set_focus(owner_id, '', db_path=self.db_path, check=check)
+                    self.active_project = ''
+                    return result('Project context closed.', 'project-memory')
+                from brain import notes
+                scope = turn.project or project_memory.latest_project(owner_id, db_path=self.db_path, now=now,
+                                                                      legacy=turn.action == 'recap')
+                check()
+                if not scope:
+                    message = ('Which project is that for? Name the project when you repeat the update.' if writing_note
+                               else 'Which project are we continuing?')
+                    return result(message, 'project-memory')
+                def select_project():
+                    if scope != self.active_project and scope != 'phone-approval':
+                        if self.session.owner_binding:
+                            project_memory.set_focus(owner_id, scope, db_path=self.db_path, check=check)
+                        self.active_project = scope
+                if turn.action == 'start':
+                    select_project()
+                    return result(f'I’ll use {scope} as the project for this conversation.', 'project-memory')
+                if turn.action == 'capture':
+                    changes_focus = scope != self.active_project and scope != 'phone-approval'
+                    saved = project_memory.save_observation(owner_id, scope, turn.label, turn.value,
+                                                           db_path=self.db_path, now=now, check=check,
+                                                           select_project=changes_focus)
+                    check()
+                    if changes_focus:
+                        self.active_project = scope
+                    state = 'Already recorded' if saved.get('existing') else 'Recorded'
+                    return result(f"{state} under {scope} as note #{saved['id']} on this desktop.", 'project-memory')
+                if writing_note:
+                    message = project_memory.update_note(owner_id, scope, turn, db_path=self.db_path, now=now, check=check)
+                    return result(message, 'project-memory')
+                rows = notes.retrieve(owner_id, turn.value, db_path=self.db_path, now=now,
+                                      limit=1 if turn.label == 'Next step' else 4, project_id=scope,
+                                      label_prefix=f'{turn.label} · ' if turn.label else '', current_only=True)
+                if not rows:
+                    if turn.label == 'Next step':
+                        return result(f'I found no open next step for {scope}.', 'project-memory')
+                    return result(f'I found no matching saved project notes for {scope}.', 'project-memory')
+                select_project()
+                return result(f'Saved project context for {scope}\n\n' + project_memory.format_notes(rows),
+                              'project-memory', rows)
+
             one_shot_private = low.startswith("private:") or low.startswith("secret:")
             if one_shot_private:
                 text = text.split(":", 1)[1].strip()
@@ -706,7 +899,8 @@ class Brain:
                     return result("Add a question after private: or secret:.", "blocked")
                 low = text.casefold()
             contains_private_value = bool(re.search(r'\b(my|this|the)\s+(secret|password|api[ _-]?key|credential)\b', low))
-            private_request = self.private_mode or one_shot_private or contains_private_value
+            private_project = self.active_project if auto_memory else ''
+            private_request = self.private_mode or one_shot_private or contains_private_value or bool(private_project)
             serious = matches("council", low) or any(x in low for x in ("important plan", "serious plan", "major decision", "second opinion"))
             coding_request = (re.search(r'\b(code|coding|debug|debugging|refactor|clone|function|patch|sql|query|endpoint)\b', low)
                               or re.search(r'\b(?:get|post|put|patch|delete)\s+/', low)
@@ -723,8 +917,10 @@ class Brain:
                 check()
                 now = self.clock()
                 from brain import notes
-                notes.expire(pid, db_path=self.db_path, now=now)
-                rows = notes.retrieve(pid, text, db_path=self.db_path, now=now)
+                if not private_project:
+                    notes.expire(pid, db_path=self.db_path, now=now)
+                rows = notes.retrieve(pid, text, db_path=self.db_path, now=now, project_id=private_project,
+                                      current_only=bool(private_project))
             # Private retrieval/results never become future cloud conversation history.
             public_context = not (pid or private_request or serious)
             if not public_context:
@@ -732,9 +928,10 @@ class Brain:
             stages.append("retrieve")
             facts = [{"note_id": r['id'], "label": r['key'], "value": r['value'][:800], "source": r['source'], "revision": r['revision']} for r in rows]
             links = []
-            if pid:
+            if pid and rows:
                 labels = {r['key'] for r in rows}
-                links = [edge for edge in notes.graph(pid, db_path=self.db_path, now=now) if edge[0] in labels and edge[2] in labels][:8]
+                links = [edge for edge in notes.graph(pid, db_path=self.db_path, now=now,
+                         project_id=private_project) if edge[0] in labels and edge[2] in labels][:8]
             sessions = {k: v[:500] for k, v in list(self.session_notes.items())[-4:]} if pid else {}
             data = {"saved_note_excerpts": facts, "user_declared_links": links, "session_notes": sessions}
             evidence = json.dumps(data, ensure_ascii=False)

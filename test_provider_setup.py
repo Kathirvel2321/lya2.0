@@ -6,9 +6,23 @@ import unittest
 from unittest.mock import patch
 from cloud.probe_models import load_values
 from cloud.evaluate_models import evaluate
+from cloud.desktop_connections import PublicModel
 
 
 class ProviderSetupChecks(unittest.TestCase):
+    def test_groq_chat_uses_low_reasoning_and_complex_tasks_keep_model_default(self):
+        model = PublicModel('GROQ_API_KEY')
+        response = {'choices': [{'message': {'content': 'Fixture reply.'}}]}
+        with patch('cloud.desktop_connections._model', return_value='openai/gpt-oss-120b'), \
+             patch('cloud.desktop_connections.provider_credentials.read', return_value='FAKE_KEY'), \
+             patch('cloud.desktop_connections._json', return_value=response) as send:
+            for task in ('general', 'coding'):
+                self.assertEqual(model.invoke([], task=task, sensitivity='public'), 'Fixture reply.')
+            ordinary, coding = (call.args[2] for call in send.call_args_list)
+            self.assertEqual(ordinary['reasoning_effort'], 'low')
+            self.assertFalse(ordinary['include_reasoning'])
+            self.assertNotIn('reasoning_effort', coding)
+            self.assertFalse(coding['include_reasoning'])
     def test_dotenv_quotes_comments_export_and_no_expansion(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict('os.environ', {}, clear=True):
             path = Path(folder) / '.env'

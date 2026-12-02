@@ -9,6 +9,7 @@ from PySide6.QtGui import QTextCursor, QPixmap
 from PySide6.QtWidgets import QLabel, QApplication, QDialog, QInputDialog, QLineEdit, QVBoxLayout, QTextBrowser, QSystemTrayIcon
 from app import Desktop, GlassPanel, WINDOW_FLAGS, HERE, DOCUMENTS, read_project_document
 from layout import Box, place_panel
+from brain.phone_intent import phone_intent
 
 
 OWNER_SETUP_INCOMPLETE = 'SETUP NOT FINISHED · SAY "REGISTER ADMIN" TO CONTINUE'
@@ -617,6 +618,10 @@ class OrbDesktop(Desktop):
         owner_dialog = (phone_approval.dialog if phone_approval and phone_approval.dialog
                         and phone_approval.dialog.isVisible() else getattr(self, 'owner_dialog', None))
         if owner_dialog is not None and (owner_dialog.isVisible() or owner_dialog.notification_pending):
+            if owner_dialog is getattr(self, 'owner_dialog', None) and owner_dialog.notification_pending:
+                if phone_intent(text, followup=self.brain.phone_topic) in ('retry', 'status', 'report-missing', 'report-shown'):
+                    self.command(text)
+                    return
             owner_dialog.handle_voice(text)
             return
         from vision.answers import camera_control, is_visual_question
@@ -685,12 +690,16 @@ class OrbDesktop(Desktop):
                 dialog.notification_only = True
                 dialog.authenticated.connect(lambda session: self.on_passkey_authenticated(session, notification_only=True))
                 dialog.rejected.connect(lambda: self.on_notification_dismissed(dialog))
-                dialog.notification_sent.connect(lambda: self.orb.setToolTip(
-                    'Approval request sent. Check Notification Center on your iPhone.'))
+                def submitted():
+                    self.brain.phone_approval_status = 'submitted'
+                    self.orb.setToolTip('Approval request sent. Check Notification Center on your iPhone.')
+                dialog.notification_sent.connect(submitted)
                 self.orb.show()
                 self.set_state(task='approval')
                 self.orb.setAccessibleDescription('Approve owner access on your iPhone.')
                 self.orb.setToolTip('Sending an approval request to your iPhone.')
+                self.brain.phone_approval_status = 'requesting'
+                self.brain.phone_topic = True
                 dialog.start_phone()
                 return
             self.owner_dialog.authenticated.connect(self.on_passkey_authenticated)
@@ -726,6 +735,7 @@ class OrbDesktop(Desktop):
             self.panel.footnote.setText(self.owner_setup_previous_status)
         if notification_only:
             self.brain.bind_session(session)
+            self.brain.phone_approval_status = 'verified'
             self.set_state(person='admin', task='verified')
             self.orb.setAccessibleDescription('Owner verified.')
             def restore_color():
@@ -737,6 +747,7 @@ class OrbDesktop(Desktop):
 
     def on_notification_dismissed(self, dialog):
         if self.owner_dialog is dialog:
+            self.brain.phone_approval_status = 'ended'
             self.owner_resume = None
             self.set_state(task='error' if dialog.notification_error else 'idle')
             self.orb.setAccessibleDescription(dialog.notification_error)
@@ -1116,7 +1127,27 @@ class OrbDesktop(Desktop):
         if getattr(self, 'credential_cancel', None) is not None and low not in (
                 'stop', 'cancel', 'close', 'close panel', 'close chat', 'close chat box', 'sleep', 'guest mode', 'quit', 'exit'):
             return
-        if low in ('enable phone approvals', 'set up phone notifications'):
+        phone = phone_intent(text, followup=self.brain.phone_topic)
+        if phone == 'retry':
+            dialog = getattr(self, 'owner_dialog', None)
+            if dialog is not None and dialog.notification_pending:
+                self.panel.show_answer('Phone approval', 'An approval request is already waiting for your iPhone.')
+                self.open_panel()
+                return
+            if self.brain.request_phone_owner:
+                self.close_panel()
+                self.open_owner_access(notification_only=True)
+                return
+            self.panel.show_answer('Phone approval', 'Set up phone notifications in LYA first.')
+            self.open_panel()
+            return
+        if phone == 'connection-choice':
+            self.panel.show_answer('Connect your phone', 'Say “set up phone alerts” for owner approvals or “link my phone for chat” to pair chat.')
+            self.open_panel()
+            return
+        if phone == 'pair-chat' and low.rstrip('.!?') != 'connect my phone':
+            text = low = 'pair my phone'
+        if phone == 'setup-alerts' or low in ('enable phone approvals', 'set up phone notifications'):
             self.open_owner_access(notification_setup=True)
             return
         if low in ('visitor review','review visitors',"i'm back",'i am back'):
@@ -1367,6 +1398,8 @@ class OrbDesktop(Desktop):
         if not self.brain_busy:
             self.request_quiet = getattr(self, 'quiet_reply', False)
             self.quiet_reply = False
+            if self.spoken and not self.request_quiet and self.speech_engine == 'offline_piper':
+                self.speech.prewarm()
         if self.panel.mode == 'chat' and not self.brain_busy:
             self.transcript.append('You: ' + text)
             self.transcript = self.transcript[-12:]

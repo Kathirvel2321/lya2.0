@@ -130,6 +130,8 @@ class Connection:
     laptop_hosted = False
     lock_workstation = None
     screen_share = None
+    website_opener = None
+    website_researcher = None
 
     def __init__(self,origin,store,infer,clock=time.time,transcribe=None,speak=None,researcher=None,shared_memory=None,
                  device_links=None):
@@ -424,13 +426,18 @@ class Connection:
                 or not re.fullmatch('[a-f0-9]{32}',request_id)):
             raise ValueError('Use a question of up to 4000 characters.')
         if type(spoken) is not bool:raise ValueError('Invalid voice request.')
+        website = None
+        if self.website_opener is not None:
+            from brain import website_action
+            website_text = re.sub(r'^\s*(?:private|secret):\s*', '', text, flags=re.I)
+            website = website_action.parse(website_text)
         shared=re.match(r'^shared memory\b',text.strip(),re.I) is not None
         with (self.links.turn() if self.links and not shared else nullcontext(),
               self.job(token,request_id,shared_digest=digest(text) if shared else None) as (s,cancel)):
             with self.lock:
                 self.session(token)
                 if cancel.is_set():raise InterruptedError('Cancelled.')
-                if shared:s['history'].clear()
+                if shared or website is not None:s['history'].clear()
                 system=('You are LYA. Give a direct, helpful answer. This is public conversation only. '
                 'No tools, private memories, files, cameras or web search are connected to this phone route. '
                 'Never claim you executed an action or saved a fact. Say clearly when a requested action is unavailable.')
@@ -446,7 +453,24 @@ class Connection:
                 else:history=s['history']
                 messages=[] if shared else messages_for(system,history,text.strip())
             mode=None if shared else research_mode(text) or ('smart' if needs_current_sources(text) else None)
-            if shared:
+            if website is not None:
+                from cloud.web_research import private_query
+
+                def check_website():
+                    with self.lock:
+                        if self.session(token) is not s or cancel.is_set():
+                            raise InterruptedError('Cancelled.')
+                        if self.clock() >= s['owner_until']:
+                            raise PermissionError('Owner approval expired.')
+
+                if private_query(text):
+                    answer = 'Use a public topic when asking me to open and search a website.'
+                elif website.address and self.clock() >= s['owner_until']:
+                    answer = 'Choose Verify owner in Connection, then ask me to open the website again.'
+                else:
+                    answer = website_action.run(website, opener=self.website_opener,
+                                                researcher=self.website_researcher, check=check_website)
+            elif shared:
                 if self.shared_memory is None:raise ValueError('Shared memory is not configured on this connection.')
                 from brain.conversation import phone_turn
                 turn=phone_turn(self,token,{'id':request_id,'text':text},cancel)
@@ -493,7 +517,7 @@ class Connection:
                     expiry=shared_reply.get('expires_at')
                     if expiry is not None and self.clock()>=expiry:raise PermissionError('Shared memory expired before delivery.')
                 if type(answer) is not str or not answer.strip() or len(answer)>8000:raise ValueError('No usable answer.')
-                if shared:s['history'].clear()
+                if shared or website is not None:s['history'].clear()
                 elif self.links:
                     self.links.save(s['stamp'],completed_history(history,text.strip(),answer),request_id,s.get('device'))
                 else:s['history']=completed_history(history,text.strip(),answer)

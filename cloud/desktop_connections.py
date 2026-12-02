@@ -84,11 +84,17 @@ class PublicModel:
         if not key:
             raise ModelUnavailable(f"{label} has no saved key. Open Connections or choose the current default.")
         try:
-            response = _json(base + "/chat/completions", key, {
-                "model": _model(self.name),
+            model = _model(self.name)
+            payload = {
+                "model": model,
                 "messages": messages,
                 "max_completion_tokens": 600,
-            })
+            }
+            if self.name == 'GROQ_API_KEY' and model in ('openai/gpt-oss-20b', 'openai/gpt-oss-120b'):
+                payload['include_reasoning'] = False
+                if task == 'general':
+                    payload['reasoning_effort'] = 'low'
+            response = _json(base + "/chat/completions", key, payload)
             answer = response["choices"][0]["message"]["content"].strip()
             if answer:
                 return answer

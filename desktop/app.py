@@ -746,8 +746,9 @@ class Desktop(QObject):
         self.pool.setMaxThreadCount(1)
         from brain.workflow import Brain
         from brain.research import default_researcher
+        from brain.website_action import open_in_windows
         import threading
-        self.brain = Brain(researcher=default_researcher())
+        self.brain = Brain(researcher=default_researcher(), website_opener=open_in_windows)
         from cloud.desktop_connections import CHAT, CHAT_CHOICE, PublicModel
         from security import provider_credentials
         provider = provider_credentials.read(CHAT_CHOICE)
@@ -1282,7 +1283,7 @@ class Desktop(QObject):
         titles = {"demo": "Brain workflow · synthetic demo", "blocked": "One step is missing.", "council": "Council review", "recall": "Your active memories"}
         self.panel.show_answer(titles.get(answer.route, "LYA"), answer.text)
         route = getattr(self.brain.client, 'last_route', None)
-        if answer.route == 'private-local':
+        if answer.route in ('private-local', 'project-memory'):
             self.panel.footnote.setText('LOCAL ONLY · CLOUD BLOCKED')
         elif (isinstance(route, dict) and isinstance(route.get('route'), str)
                 and type(route.get('attempts')) is int):

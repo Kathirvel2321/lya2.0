@@ -32,4 +32,8 @@ The [phone owner gate guide](guides/LYA_PHONE_OWNER_GATE.md) covers the laptopâ€
 
 The [linked Windows laptop guide](guides/LYA_LINKED_DESKTOP.md) covers one-time phone approval and continuing a service-hosted conversation.
 
+The [iPhone laptop screen guide](guides/LYA_PHONE_LAPTOP_SCREEN.md) covers attended sharing, typing, and voice commands in the screen viewer.
+
+The [automatic project memory guide](guides/LYA_PROJECT_MEMORY.md) covers saving project outcomes and recalling them in ordinary conversation.
+
 Add new explanations in the appropriate `docs/` section and new validation evidence in a dated `review/` folder. Keep runtime code, private data and large generated outputs out of the project brain. Append short dated continuity entries with links instead of duplicating entire reports.
