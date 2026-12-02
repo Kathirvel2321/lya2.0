@@ -1,5 +1,17 @@
 # LYA project brain
 
+## Work ledger — 2026-12-02 local feature configuration
+
+Owner requested setup of the integrated features. Created a dedicated local knowledge directory in the Windows Documents folder with Projects, Decisions and Known Fixes folders. Configured the current Windows user's LYA settings for that vault, automatic encrypted project memory, phone-observation capture, and public research. The ordinary Markdown observation feature records standardized phone-approval outcomes after phone-bound verification. The folder is empty at setup. No existing vault was configured in the user's Obsidian registry.
+
+Restarted the laptop phone service with the requested settings and verified its private HTTPS page returned HTTP 200. A neutral public search through the configured provider returned two results. The desktop needs a new process started with the new settings. Obsidian itself was not found at its usual per-user installation path. Live owner verification, memory writes, phone screen voice input, and cross-device memory remain unverified. The personal Windows startup task remains configured, but its next-logon environment and the active iPhone user experience have not been checked.
+
+## Work ledger — 2026-12-02 integration of project memory and phone controls
+
+Owner requested integration of GitHub branch `codex/obsidian-project-recall` at `55b6c30`. Advanced the isolated worktree to that commit and installed its 18 changed runtime files into the active Downloads installation after verifying each existing target matched the previous integrated release. Existing staged changes in the Downloads checkout and the anti-spoofing submodule were preserved. The local worktree retains the prior runtime files under `review/2026-12-02-branch-integration/`.
+
+86 synthetic project memory, research, provider, routing and local phone cases passed, with one Windows symbolic-link case skipped. The phone client passed 51 simulated cases. Restarted the scheduled phone service and verified the private HTTPS page exposes the new Talk to LYA control. The desktop process must be restarted to load desktop changes. Project memory and Obsidian remain opt-in through their documented configuration. Real iPhone voice controls, owner memory, web research, and speech playback remain unverified.
+
 ## Work ledger — 2026-12-02 Piper cadence and response latency
 
 The phone voice now preserves actual sentence punctuation and splits long sentences at phrase boundaries when possible. It keeps short pauses, normalizes gain without clipping, and uses two inference threads in the Windows phone service. Hosted synthesis keeps its 80-character span bound and one thread. Desktop conversational English preserves abbreviations and line breaks, shortens pauses, and can start a long first sentence at an existing clause boundary while the rest renders. The existing Piper worker warms while the desktop prepares its reply. A reply arriving during warmup is sent once after the worker starts. Voice models and language selection remain as configured. Direct Groq GPT-OSS general chat now requests low reasoning effort, and the public provider paths use Groq’s supported reasoning-output flag. [Piper API](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_PYTHON.md) · [Groq reasoning settings](https://console.groq.com/docs/reasoning).
