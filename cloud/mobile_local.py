@@ -4,7 +4,9 @@ import ctypes
 import json
 from pathlib import Path
 import subprocess
+import sys
 from threading import Thread
+import time
 
 from audio import local_whisper
 from cloud.desktop_connections import CHAT, CHAT_CHOICE, PublicModel
@@ -17,6 +19,8 @@ from storage import store
 
 PORT = 8768
 HTTPS_PORT = 8443
+PROXY_STARTUP_TIMEOUT = 180
+PROXY_RETRY_INTERVAL = 3
 VOICE_MODEL = Path(__file__).resolve().parents[1] / 'models/voice/en_US-amy-medium.onnx'
 
 
@@ -79,6 +83,20 @@ def check_chat_proxy(origin):
         raise PermissionError('Private phone chat mapping is missing or public.')
 
 
+def wait_for_chat_proxy(origin):
+    deadline = time.monotonic() + PROXY_STARTUP_TIMEOUT
+    while True:
+        try:
+            check_chat_proxy(origin)
+            return
+        except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+            # The private route can become available after the Windows logon task starts.
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise
+            time.sleep(min(PROXY_RETRY_INTERVAL, remaining))
+
+
 def create_app(origin, provider, db_path=None, *, voice=False):
     phone_host(origin)
     if provider not in CHAT:
@@ -94,12 +112,25 @@ def create_app(origin, provider, db_path=None, *, voice=False):
                        transcribe=transcribe if voice else None, speak=speak if voice else None)
 
 
+def startup_error(code, message):
+    print(f'LYA Phone Chat: {message}', file=sys.stderr, flush=True)
+    return code  # Task Scheduler records this even when pythonw has no console.
+
+
 def main():
-    owner = store.get_owner_passkey()
-    origin = owner.get('origin') if owner else None
-    if not origin:
-        raise PermissionError('Register the owner phone gate first.')
-    check_chat_proxy(origin)
+    try:
+        owner = store.get_owner_passkey()
+        origin = owner.get('origin') if owner else None
+        phone_host(origin)
+    except Exception:
+        return startup_error(10, 'The enrolled private owner gate could not be read.')
+    try:
+        wait_for_chat_proxy(origin)
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+        return startup_error(11, 'The private Tailscale routes did not become ready.')
+    provider = provider_credentials.read(CHAT_CHOICE)
+    if provider not in CHAT:
+        return startup_error(12, 'Choose a public chat provider in LYA Connections first.')
     voice = False
     if local_whisper.available() and VOICE_MODEL.is_file() and VOICE_MODEL.with_suffix('.onnx.json').is_file():
         try:
@@ -108,9 +139,13 @@ def main():
             voice = True
         except Exception:
             print('Local phone voice could not load. Text chat is available.', flush=True)
-    app = create_app(origin, provider_credentials.read(CHAT_CHOICE), voice=voice)
-    if not app.store.credential():
-        raise PermissionError('The existing owner passkey is unavailable.')
+    app = create_app(origin, provider, voice=voice)
+    try:
+        has_credential = bool(app.store.credential())
+    except Exception:
+        has_credential = False
+    if not has_credential:
+        return startup_error(10, 'The enrolled owner credential is no longer available.')
     qt = None
     if not ctypes.windll.shell32.IsUserAnAdmin():
         try:
@@ -128,7 +163,10 @@ def main():
                 app.website_researcher = default_researcher()
         except (ImportError, OSError):
             print('Attended laptop screen sharing could not load. Phone chat is available.', flush=True)
-    http = PrivateHTTP(('127.0.0.1', PORT), app)
+    try:
+        http = PrivateHTTP(('127.0.0.1', PORT), app)
+    except OSError:
+        return startup_error(13, 'The local Phone Chat port could not be opened.')
     print(f'LYA phone chat: {origin}:{HTTPS_PORT}/', flush=True)
     try:
         if app.screen_share is None:
@@ -146,4 +184,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
