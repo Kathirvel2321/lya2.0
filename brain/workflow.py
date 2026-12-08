@@ -511,7 +511,9 @@ class Brain:
                 visitors.remove(self.session,removal.group(1).strip(),self.db_path)
                 self.visitors.end_presence()
                 return result('Visitor access and face profile removed. Existing encrypted backups, if any, are separate.')
-            if low in ('open calculator','open youtube'):
+            from brain.action_intent import app_target, needs_open_target
+            app = app_target(text)
+            if app:
                 if self._identified():
                     self._authorize('open_app',text)
                 else:
@@ -526,12 +528,15 @@ class Brain:
                 check()
                 from skills.limited_apps import launch
                 try:
-                    reply=launch(low.removeprefix('open '))
+                    reply=launch(app)
                 except (OSError,ValueError):
                     return result('That limited app could not be opened. No alternate browser or command was tried.','blocked')
                 if not self._identified():
                     self.visitors.record('limited_apps')
                 return result(reply,'limited-app')
+            if needs_open_target(text):
+                return result('What would you like me to open? Name the app or say “open chat.”',
+                              'clarification')
             volume_direction = volume_action(low)
             if volume_direction:
                 stages.append("authorize")

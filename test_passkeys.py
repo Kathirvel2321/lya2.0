@@ -613,6 +613,19 @@ class OwnerUIChecks(SyntheticPasskeys, unittest.TestCase):
             self.assertFalse(desktop.brain.session.owner_binding)
             self.assertEqual(desktop.orb.task, 'idle')
 
+            send.reset_mock()
+            desktop.command('LYA, can you verify me on my phone?')
+            paraphrase_dialog = desktop.owner_dialog
+            self.wait_for_worker(lambda: send.called)
+            self.assertTrue(paraphrase_dialog.notification_pending)
+            self.assertFalse(desktop.brain.session.owner_binding)
+            desktop.command('Could you authenticate me with my iPhone?')
+            self.assertIs(desktop.owner_dialog, paraphrase_dialog)
+            send.assert_called_once()
+            desktop.on_voice('cancel')
+            self.assertIsNone(paraphrase_dialog.ceremony)
+            self.assertFalse(desktop.brain.session.owner_binding)
+
     def test_its_me_without_notification_subscription_fails_without_qr(self):
         desktop = self.notification_desktop()
         with (patch('security.passkeys.check_phone_proxy'),

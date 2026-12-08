@@ -1,6 +1,7 @@
 """Synthetic keys, faces/devices and temporary stores; no owner collection or launches."""
 from dataclasses import replace
 from pathlib import Path
+import threading
 import time
 import unittest
 from unittest.mock import Mock,patch
@@ -24,6 +25,30 @@ class VisitorChecks(SyntheticPasskeys,unittest.TestCase):
 
     def guest(self):
         return Brain(client=lambda _:'Public answer',db_path=self.db)
+
+    def test_natural_app_request_uses_the_same_policy_and_launch_result(self):
+        phrase = 'LYA, could you bring up the calculater for me?'
+        brain = self.guest()
+        brain.client = Mock(side_effect=AssertionError('Unexpected model call'))
+        with patch('skills.limited_apps.launch', return_value='Opened calculator.') as launch:
+            self.assertEqual(brain.respond(phrase).route, 'blocked')
+            self.assertEqual(brain.respond('Could you open it?').route, 'clarification')
+            launch.assert_not_called()
+            owner = self.owner(True)
+            visitors.register(owner, 'Synthetic friend', vector(1), self.db)
+            brain.visitors.observe(vector(1), visitors.recognition_people(self.db))
+            cancelled = threading.Event()
+            cancelled.set()
+            self.assertEqual(brain.respond(phrase, cancelled).route, 'cancelled')
+            launch.assert_not_called()
+            answer = brain.respond(phrase)
+            self.assertEqual((answer.route, answer.text), ('limited-app', 'Opened calculator.'))
+            launch.assert_called_once_with('calculator')
+            launch.side_effect = OSError('App unavailable')
+            answer = brain.respond(phrase)
+            self.assertEqual(answer.route, 'blocked')
+            self.assertIn('could not be opened', answer.text)
+        brain.client.assert_not_called()
 
     def test_consent_required_and_reads_preserve_store(self):
         owner=self.owner()

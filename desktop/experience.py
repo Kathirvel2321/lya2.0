@@ -9,6 +9,7 @@ from PySide6.QtGui import QTextCursor, QPixmap
 from PySide6.QtWidgets import QLabel, QApplication, QDialog, QInputDialog, QLineEdit, QVBoxLayout, QTextBrowser, QSystemTrayIcon
 from app import Desktop, GlassPanel, WINDOW_FLAGS, HERE, DOCUMENTS, read_project_document
 from layout import Box, place_panel
+from brain.action_intent import chat_control
 from brain.phone_intent import phone_intent
 
 
@@ -1113,7 +1114,7 @@ class OrbDesktop(Desktop):
             self.panel.show_answer('Bitwarden', value)
 
     def command(self, text):
-        low = ' '.join(text.casefold().split())
+        low = chat_control(text) or ' '.join(text.casefold().split())
         secret_request = named_secret_request(text)
         if secret_request:
             self.open_named_secret(reveal=secret_request == 'show')
@@ -1247,16 +1248,16 @@ class OrbDesktop(Desktop):
             self.keep_crystal = False
             self.dock()
             return
-        if low in ('close chat', 'close chat box'):
+        if low == 'close chat':
             self.close_panel()
             return
-        if low in ('full screen', 'fullscreen', 'make it full screen', 'maximize chat'):
+        if low == 'full screen':
             self.panel.set_mode('chat')
             self.panel_geometry.stop()
             self.motion.stop()
             self.panel.showFullScreen()
             return
-        if low in ('exit full screen', 'restore chat', 'small chat'):
+        if low == 'restore chat':
             self.panel.showNormal()
             self.position_panel()
             return
@@ -1269,7 +1270,7 @@ class OrbDesktop(Desktop):
             for name in DOCUMENTS[:2 if ('two' in low or '2' in low) else 3]:
                 self.read_document(name)
             return
-        if low in ('chat', 'open chat', 'chat box', 'open chat box'):
+        if low == 'open chat':
             self.panel.set_mode('chat')
             self.panel.show_transcript('\n\n'.join(self.transcript) or 'Ask LYA below.')
             self.open_panel()

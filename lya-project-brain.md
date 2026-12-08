@@ -1256,3 +1256,15 @@ The owner requested a repair after automatic startup failed repeatedly while on-
 All 18 selected Windows tests passed with fake credentials, temporary data, and loopback only, including the [startup regression checks](test_mobile_startup.py) for delayed readiness, blocking public routes, and startup exit results. A live on-demand task start served the expected sign-in page with HTTP 200 through the existing private HTTPS route. The original startup exception was unavailable. Next: verify one fresh Windows sign-in and an iPhone reply. If automatic start still fails, use the task result to isolate the remaining prerequisite.
 
 The owner subsequently reported successful automatic startup after a fresh restart. The owner also reported successful iPhone passkey approval for desktop sign-in, with the laptop crystal changing from amber to green. The [desktop sign-in handler](desktop/experience.py) confirms this shortcut by color and binds the owner session. Live project note save and recall remain pending.
+
+## Work ledger — 2026-12-04 natural desktop commands
+
+The [local intent parser](brain/action_intent.py) interprets conversational requests for chat controls, Calculator and YouTube. Calculator accepts one edit. An ambiguous request such as “Could you open it?” asks for the target. The native desktop and brain call the existing handlers. “Can you verify me on my phone?” reaches the existing signed approval request through the phone intent parser. The [guide](docs/guides/LYA_NATURAL_ACTIONS.md) records supported wording, architecture and extension checks.
+
+All 23 focused checks passed. The broader Windows run passed 101 of 102 cases. Its existing session-note test invoked the Windows sleep command and failed the note-clearing assertion. A follow-up with the power handler mocked reproduced the failure at both the original commit and the working tree. Native controls were checked offscreen and app processes and phone delivery were simulated in the new checks. Live home microphone and iPhone delivery remain to be verified.
+
+## Work ledger — 2026-12-04 safe response-time baseline
+
+Added a [local CSV summarizer](tools/response_baseline.py) and [measurement guide](docs/guides/LYA_RESPONSE_BASELINE.md) for typed and spoken turns on the home laptop and iPhone. Reports label the revision and evidence source, count retries and failures, and group timings by client, input, and cold or warm run. The brain test suite now blocks unexpected calls to Windows power, app launch, browser, remote HTTP, and notification handlers. The fixture encryption key is scoped to each test. The Sleep note-clearing assertion is isolated as an expected failure with simulated power.
+
+Two Windows runs each completed 65 cases with 64 passes and the one expected failure. A six-request fixture using the phone service on loopback passed through the CSV CLI, with synthetic auth and a simulated 50 ms speech delay. The fixture measured HTTP receipt as a proxy for text availability and did not open a UI or play audio. Stage 0 still requires live timings from the home laptop and personal iPhone before selecting the first response-time optimization.

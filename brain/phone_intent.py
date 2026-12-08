@@ -1,6 +1,7 @@
 """Interpret common phone requests without routing their text to a provider."""
 from difflib import SequenceMatcher
 import re
+from brain.action_intent import request_body
 
 
 SPELLINGS = ('phone', 'iphone', 'approval', 'notification', 'again', 'send',
@@ -16,6 +17,9 @@ REPORT_NOT = re.compile(rf'\b(?:didnt |never |did not ){REPORT_VERB}\b|\bno (?:p
 def phone_intent(text: str, *, followup: bool = False) -> str | None:
     if len(text) > 240:
         return None
+    if re.fullmatch(r'(?:verify|authenticate) (?:me|my sign in) (?:on|with|using) (?:my |the )?(?:phone|iphone)',
+                    request_body(text)):
+        return 'retry'
     words = re.findall(r'[^\W_]+', text.casefold().replace("’", "'").replace("'", ''))
     normalized = []
     for word in words:

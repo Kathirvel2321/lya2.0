@@ -820,6 +820,19 @@ class ExperienceChecks(unittest.TestCase):
         self.assertEqual(len(d.file_windows), 3)
         d.brain.client.assert_not_called()
 
+    def test_natural_chat_requests_reach_controls_from_text_and_voice(self):
+        d = self.d
+        for submit in (d.command, d.on_voice):
+            submit('LYA, could you bring up my chat window?')
+            self.assertEqual(d.panel.mode, 'chat')
+            submit('Can you make the conversation full screen?')
+            self.assertTrue(d.panel.isFullScreen())
+            submit('Take chat out of fullscreen, please.')
+            self.assertFalse(d.panel.isFullScreen())
+            submit('Could you hide the conversation for me?')
+            self.assertFalse(d.panel.isVisible())
+        d.brain.client.assert_not_called()
+
     def test_persistent_crystal_and_circle_command(self):
         d = self.d
         d.command('stay as a crystal')

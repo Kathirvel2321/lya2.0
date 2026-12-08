@@ -36,4 +36,8 @@ The [iPhone laptop screen guide](guides/LYA_PHONE_LAPTOP_SCREEN.md) covers atten
 
 The [automatic project memory guide](guides/LYA_PROJECT_MEMORY.md) covers saving project outcomes and recalling them in ordinary conversation.
 
+The [natural desktop commands guide](guides/LYA_NATURAL_ACTIONS.md) lists supported ways to ask LYA to act and explains how requests reach their existing handlers.
+
+The [response timing guide](guides/LYA_RESPONSE_BASELINE.md) covers collecting and summarizing typed and spoken timings on the laptop and iPhone.
+
 Add new explanations in the appropriate `docs/` section and new validation evidence in a dated `review/` folder. Keep runtime code, private data and large generated outputs out of the project brain. Append short dated continuity entries with links instead of duplicating entire reports.
