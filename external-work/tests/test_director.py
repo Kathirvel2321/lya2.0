@@ -76,7 +76,21 @@ class DirectorTests(unittest.TestCase):
         base = emotions.deliver(self.table.get('warm'), self.persona.style('everyday'),
                                 self.persona.limits)
         plan = self.build('The backup is finished.', emotion='warm')
-        self.assertEqual(plan.spans[-1].rate_pct, base.rate_pct - 2)
+        # The conversational English profile is four points faster overall.
+        self.assertEqual(plan.spans[-1].rate_pct, base.rate_pct + 4 - 2)
+
+    def test_dialogue_paragraphs_and_abbreviations_keep_their_boundaries(self):
+        plan = self.build('Dr. Reyes checked Python 3.14, e.g. the install notes.\nNext step\nOpen the file.')
+        self.assertEqual([span.source for span in plan.spans], [
+            'Dr. Reyes checked Python 3.14, e.g. the install notes.', 'Next step', 'Open the file.',
+        ])
+
+    def test_long_opening_can_begin_playback_at_a_real_clause_boundary(self):
+        opening = 'Open the documentation for Python 3.14,'
+        sentence = opening + ' then look for the installation notes and check whether the command matches the Python version on your laptop.'
+        plan = self.build(sentence, language='en', style='everyday')
+        self.assertEqual(plan.spans[0].source, opening)
+        self.assertEqual(' '.join(span.source for span in plan.spans), sentence)
 
     def test_style_changes_beat_length(self):
         text = 'First, the backup finished. Then, I checked the logs. Everything is fine.'

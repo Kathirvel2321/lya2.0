@@ -114,10 +114,12 @@ class RouterChecks(unittest.TestCase):
             return io.BytesIO(b'{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}')
         cfg = {'provider': 'groq', 'model': 'openai/gpt-oss-120b', 'api_key': 'FAKE', 'max_tokens': 1024}
         infer(self.packet, cfg, opener)
-        self.assertEqual(bodies[-1][1]['reasoning_format'], 'hidden')
+        self.assertFalse(bodies[-1][1]['include_reasoning'])
+        self.assertEqual(bodies[-1][1]['reasoning_effort'], 'low')
+        self.assertNotIn('reasoning_format', bodies[-1][1])
         infer(self.packet, dict(cfg, provider='nvidia', model='fixture'), opener)
         self.assertIn('max_tokens', bodies[-1][1])
-        self.assertNotIn('reasoning_format', bodies[-1][1])
+        self.assertNotIn('include_reasoning', bodies[-1][1])
 
     def test_openrouter_free_route_pins_and_verifies_upstream(self):
         route = {'id': 'or-backup', 'provider': 'openrouter',

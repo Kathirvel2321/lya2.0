@@ -1,0 +1,27 @@
+{
+  "synthetic_layouts": [
+    {
+      "w": 320,
+      "doc": 320,
+      "fit": 292,
+      "zoom": 584,
+      "scroll": 60
+    },
+    {
+      "w": 390,
+      "doc": 390,
+      "fit": 362,
+      "zoom": 724,
+      "scroll": 60
+    },
+    {
+      "w": 844,
+      "doc": 844,
+      "fit": 816,
+      "zoom": 1632,
+      "scroll": 60
+    }
+  ],
+  "browser": "desktop Chrome headless",
+  "real_iphone": false
+}

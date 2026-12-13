@@ -3,6 +3,14 @@
 Source implementation dated 2026-10-16. GitHub source publication and deployment
 are separate. The running laptop/Oracle service has not been changed by this work.
 
+## Open and search a website by voice
+
+In native LYA or the laptop-hosted iPhone conversation, verify owner access and say **“LYA, open Python docs, search for list comprehensions, and tell me what you find.”** You can also give an explicit public address, such as `docs.python.org`. LYA opens a readable result from the requested site in the laptop’s default Windows browser and shows a passage with its source. The iPhone uses **Connection → Verify owner**. The laptop must be awake and unlocked.
+
+If there is no readable result, LYA opens the requested address and explains the gap. With public research disabled, LYA can still open the address and tells you how to enable search. Say **“Open Python docs”** to open the site alone. Supported names also include GitHub Docs, Microsoft Learn, Apple Support, and Wikipedia. For a different site, give its address. The command currently searches and reads public pages on the exact hostname you request.
+
+Search uses the existing public research opt-in, such as `LYA_FREE_RESEARCH_ENABLED=1`. Apply that configuration to the Windows process you use. An already-running desktop or phone service needs a restart to pick it up. Close private or project context before using the public website command.
+
 LYA can collect several search results, read bounded public text pages, and answer
 from a source packet. Deep mode uses discovery snippets to plan targeted follow-up
 searches. Every research answer shows the number of search attempts, pages actually
