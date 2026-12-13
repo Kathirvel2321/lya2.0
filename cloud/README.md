@@ -1,5 +1,43 @@
 # Oracle inference bridge
 
+## Retry recovery from an existing OCI boot volume
+
+From the repository root, use Python and the official OCI CLI with a local
+profile. Copy the home region and the existing compartment, subnet and boot
+volume IDs from the OCI Console into your local terminal.
+
+For a workspace-local OCI CLI installation in `.venv-oci`, make it available
+to the current PowerShell session before using `--launch`:
+
+```powershell
+$env:Path = "$(Resolve-Path '.venv-oci\Scripts');$env:Path"
+oci --version
+```
+
+If the local CLI profile still needs setup, follow [Oracle's CLI configuration guide](https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/cliconfigure.htm).
+
+```powershell
+python -B tools/oci_boot_retry.py --region <home-region> --compartment-id <compartment-ocid> --subnet-id <subnet-ocid> --boot-volume-id <boot-volume-ocid>
+```
+
+Replace the angle-bracket placeholders before running. The command previews the
+plan offline. It defaults to one A1 OCPU, 6 GB RAM and private IPv4. Use
+`--ocpus 2` for 2 OCPUs and 12 GB, `--profile` for another local CLI profile, or
+`--public-ip` if the reviewed subnet and access plan call for a public IPv4 address.
+Check the tenancy's remaining Always Free compute allowance and the existing
+boot volume's eligibility in the Console, then add `--launch` to start. The tool
+checks the home region and takes the availability domain from the boot volume.
+
+The tool makes up to 12 launch attempts by default, five minutes apart. Use
+`--attempts` to set the limit. It retries explicit host-capacity rejections and
+stops as soon as OCI accepts a launch. After an acceptance or an interrupted
+request, inspect `lya-oracle-recovery` in Compute Instances before launching
+again. Once it reaches `RUNNING`, verify SSH and the LYA service separately.
+Keep the original boot volume backup and OCI signing key in their protected
+locations.
+
+Run `python -B -m unittest -v test_oci_boot_retry` for the simulated OCI checks.
+
 T02 update (2026-09-19): an OpenRouter route is implemented but disabled. It accepts
 only exact free-model IDs ending in `:free`, requires a pinned upstream provider,
 sets gateway fallback false and rejects a different provider reported by the response.

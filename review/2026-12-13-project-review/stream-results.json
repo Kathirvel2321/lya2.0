@@ -1,0 +1,49 @@
+{
+  "mode": "synthetic_loopback_no_provider",
+  "first_per_session": [
+    {
+      "text_ms": 8.02,
+      "first_audio_ms": 8.782,
+      "final_audio_ms": 9.685,
+      "total_ms": 11.003
+    },
+    {
+      "text_ms": 8.112,
+      "first_audio_ms": 8.892,
+      "final_audio_ms": 9.743,
+      "total_ms": 10.92
+    },
+    {
+      "text_ms": 30.168,
+      "first_audio_ms": 31.18,
+      "final_audio_ms": 32.618,
+      "total_ms": 34.036
+    }
+  ],
+  "warm": {
+    "attempts": 60,
+    "failed": 0,
+    "text_ms": {
+      "p50": 6.717,
+      "p95": 28.294
+    },
+    "first_audio_ms": {
+      "p50": 8.104,
+      "p95": 29.489
+    },
+    "final_audio_ms": {
+      "p50": 9.564,
+      "p95": 30.492
+    },
+    "total_ms": {
+      "p50": 11.221,
+      "p95": 32.378
+    }
+  },
+  "memory_probe": {
+    "attempts": 21,
+    "failed": 0,
+    "peak_traced_python_bytes": 159610,
+    "process_cpu_ms_with_tracing": 296.875
+  }
+}

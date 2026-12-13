@@ -488,7 +488,16 @@ class BrainChecks(unittest.TestCase):
         self.brain.bind_session(self.session(self.bob))
         self.assertFalse(self.brain.session_notes)
         self.brain.respond('remember session task = example')
-        self.brain.respond('sleep')
+        notes_at_dispatch = []
+        def fake_sleep(action):
+            notes_at_dispatch.append(len(self.brain.session_notes))
+            return 'Simulated sleep'
+
+        with patch('skills.device.system_power', side_effect=fake_sleep) as power:
+            answer = self.brain.respond('sleep')
+        power.assert_called_once_with('sleep')
+        self.assertEqual(answer.route, 'local-device')
+        self.assertEqual(notes_at_dispatch, [0])
         self.assertFalse(self.brain.session_notes)
         self.brain.respond('remember session task = example')
         self.now += 901

@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "checks": 7,
+  "whole_script_syntax": true,
+  "shared_request_retry_and_admission": true,
+  "synthetic_function_harness": true,
+  "real_browser_or_phone": false,
+  "live_network": false,
+  "source_sha256": "1ed88ddd18680689239c9ad1ae84cad9e897dff1b627c5bf926c0bb8580d95ed"
+}

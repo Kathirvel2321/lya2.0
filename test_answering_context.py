@@ -2,6 +2,7 @@
 import json
 import threading
 import unittest
+from unittest.mock import patch
 
 from cloud.answering import (GUIDANCE, MAX_EXCHANGES, MAX_HISTORY_BYTES,
                              MAX_REQUEST_BYTES, bounded_history, completed_history,
@@ -113,7 +114,17 @@ class DesktopAnsweringChecks(unittest.TestCase):
         self.now += 901
         self.brain.respond('after idle')
         self.assertEqual(len(self.calls[-1]), 2)
-        self.brain.respond('sleep')
+        self.assertTrue(self.brain.history)
+        history_at_dispatch = []
+        def refuse_sleep(action):
+            history_at_dispatch.append(list(self.brain.history))
+            return 'Could not sleep: simulated failure'
+
+        with patch('skills.device.system_power', side_effect=refuse_sleep) as power:
+            answer = self.brain.respond('sleep')
+        power.assert_called_once_with('sleep')
+        self.assertEqual(answer.route, 'blocked')
+        self.assertEqual(history_at_dispatch, [[]])
         self.assertEqual(self.brain.history, [])
         self.brain.respond('after sleep')
         self.brain.respond('private mode on')

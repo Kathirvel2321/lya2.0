@@ -98,7 +98,7 @@ def infer(packet, config, opener=None, timeout=18):
             return {'error': 'invalid_endpoint'}
         payload['provider'] = {'order': [upstream_provider], 'allow_fallbacks': False}
     if provider == 'groq' and config['model'].startswith('openai/gpt-oss-'):
-        payload.update(reasoning_effort='low', reasoning_format='hidden')
+        payload.update(reasoning_effort='low', include_reasoning=False)
     else:
         payload['temperature'] = 0.2
     if provider == 'nvidia' and config['model'].startswith('nvidia/nemotron-3.5-lightning-'):

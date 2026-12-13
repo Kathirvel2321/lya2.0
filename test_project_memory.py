@@ -206,7 +206,18 @@ class ProjectMemoryChecks(unittest.TestCase):
         self.assertEqual(self.retrieve("alpha"), [])
 
     def test_ordinary_project_question_keeps_the_existing_conversation_route(self):
-        self.assertEqual(self.brain.respond("project ideas for a simple game").route, "private-local")
+        self.save("game", "PRIVATE_GAME_CANARY", "alpha")
+        question = "project ideas for a simple game"
+        with patch.object(self.brain, "client", autospec=True, return_value="public fixture") as public:
+            ordinary = self.brain.respond("ideas for a simple game")
+            answer = self.brain.respond(question)
+            self.assertEqual(ordinary.route, "model")
+            self.assertEqual(answer.route, ordinary.route)
+            self.assertEqual(public.call_count, 2)
+            self.assertNotIn("PRIVATE_GAME_CANARY", str(public.call_args_list))
+            self.assertFalse(self.challenges)
+            self.assertEqual(self.brain.respond("private: " + question).route, "private-local")
+            self.assertEqual(public.call_count, 2)
 
 
 if __name__ == "__main__":

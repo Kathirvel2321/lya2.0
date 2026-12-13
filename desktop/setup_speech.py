@@ -108,8 +108,11 @@ else:
             self.idle.stop()
             self.warming = False
             self.pending = dict(id=self.request, text=str(text)[:1000], language=language, style=style, engine=engine)
-            if self.process.state() == QProcess.ProcessState.NotRunning:
+            state = self.process.state()
+            if state == QProcess.ProcessState.NotRunning:
                 self._launch()
+            elif state == QProcess.ProcessState.Starting and not self.busy and not self.cancelled:
+                return  # The started signal sends this answer once the prewarm worker starts.
             elif not self.busy and not self.cancelled:
                 self._started()  # Reuse the warm, idle worker.
             else:

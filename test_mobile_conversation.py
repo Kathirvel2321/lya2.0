@@ -91,9 +91,14 @@ class ConversationChecks(unittest.TestCase):
                  'piper':SimpleNamespace(PiperVoice=lambda *a:SimpleNamespace(synthesize=generate)),
                  'piper.config':SimpleNamespace(PiperConfig=SimpleNamespace(from_dict=lambda value:None),SynthesisConfig=lambda **kw:None)}
         trim=MagicMock()
-        with patch.dict('sys.modules',modules),patch.object(mobile_tts,'MODEL',model), \
+        with patch.dict('sys.modules',modules),patch.object(mobile_tts.sys,'platform','linux'), \
+             patch.object(mobile_tts,'MAX_SPAN',80), \
              patch.object(mobile_tts.ctypes,'CDLL',return_value=SimpleNamespace(malloc_trim=trim)):
-            audio=mobile_tts.synthesize('public words without punctuation '*40)
-        self.assertTrue(all(len(span)<=81 and span.endswith('.') for span in spans))
-        self.assertEqual(trim.call_count,len(spans));self.assertTrue(audio.startswith(b'RIFF'))
+            text='public words without punctuation '*40
+            audio=mobile_tts.synthesize(text,model=model)
+            self.assertTrue(all(len(span)<=80 for span in spans))
+            self.assertEqual(' '.join(spans),text.strip())
+            self.assertEqual(trim.call_count,len(spans))
+            self.assertEqual(audio,mobile_tts.as_wav(b''.join(mobile_tts.pcm_chunks(text,model=model))))
+        self.assertTrue(audio.startswith(b'RIFF'))
         self.assertFalse(options.enable_cpu_mem_arena)

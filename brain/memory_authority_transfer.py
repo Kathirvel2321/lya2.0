@@ -31,6 +31,21 @@ def _read(path,limit):
     return blob
 
 
+def _envelope(authority, db, head, entry, paths, record):
+    """Seal a bounded catalogue and its exact artifacts under the source writer lock."""
+    if db.execute('PRAGMA page_count').fetchone()[0]*db.execute('PRAGMA page_size').fetchone()[0]>4*1024**2:
+        raise ValueError('Authority catalogue byte budget exceeded.')
+    files={'catalog.sqlite':db.serialize()};remaining=MAX_RAW-len(files['catalog.sqlite'])
+    sources={**paths,'live.sqlite':authority._repository.path/'objects'/entry['object_id']/'live.sqlite','trust.enc':record}
+    for name,path in sources.items():
+        files[name]=_read(path,remaining);remaining-=len(files[name])
+    payload=dict(version=1,head=asdict(head),object_id=entry['object_id'],
+        files={name:base64.b64encode(blob).decode('ascii') for name,blob in files.items()})
+    blob=MAGIC+_cipher(authority._unlock).encrypt(_json(payload).encode())
+    if len(blob)>MAX_BLOB:raise ValueError('Sealed authority byte budget exceeded.')
+    return blob
+
+
 def seal_authority(authority,destination,*,lineage,synthetic_only=False,approved=False,cancelled=lambda:False):
     _approval(synthetic_only,approved,cancelled)
     if type(authority) is not SyntheticPublicationAuthority:raise ValueError('Exact bound fake authority required.')
@@ -43,16 +58,7 @@ def seal_authority(authority,destination,*,lineage,synthetic_only=False,approved
             if authority._latest._confirmed(trusted,lineage)!=head:raise Conflict('Latest publication differs.')
             staged,_,record=authority._stage(head.pins,entry,paths)
             if staged!=head:raise Conflict('Published trust differs.')
-            if db.execute('PRAGMA page_count').fetchone()[0]*db.execute('PRAGMA page_size').fetchone()[0]>4*1024**2:
-                raise ValueError('Authority catalogue byte budget exceeded.')
-            files={'catalog.sqlite':db.serialize()};remaining=MAX_RAW-len(files['catalog.sqlite'])
-            sources={**paths,'live.sqlite':authority._repository.path/'objects'/entry['object_id']/'live.sqlite','trust.enc':record}
-            for name,path in sources.items():
-                files[name]=_read(path,remaining);remaining-=len(files[name])
-            payload=dict(version=1,head=asdict(head),object_id=entry['object_id'],
-                files={name:base64.b64encode(blob).decode('ascii') for name,blob in files.items()})
-            blob=MAGIC+_cipher(authority._unlock).encrypt(_json(payload).encode())
-            if len(blob)>MAX_BLOB:raise ValueError('Sealed authority byte budget exceeded.')
+            blob = _envelope(authority, db, head, entry, paths, record)
             _approval(synthetic_only,approved,cancelled)
     digest=hashlib.sha256(blob).hexdigest()
     _publish(destination,lambda path:path.write_bytes(blob),cancelled)
@@ -60,11 +66,12 @@ def seal_authority(authority,destination,*,lineage,synthetic_only=False,approved
     return dict(head=head,sha256=digest,bytes=len(blob),synthetic_only=True)
 
 
-def _open_authority(home,latest,unlock_key,lineage,capsule_digest,clock):
+def _open_authority(home,latest,unlock_key,lineage,capsule_digest,clock,*,catalogue=None):
     keys=open_keys(home/'keys.enc',unlock_key,lineage=lineage,trusted_digest=capsule_digest,synthetic_only=True,approved=True)
     return SyntheticPublicationAuthority(home/'authority',latest=latest,publications=home/'publications',
         capsule=home/'keys.enc',unlock_key=unlock_key,
         recovery=SyntheticRecovery(keys.recovery_key,synthetic_only=True,clock=clock),storage_key=keys.storage_key,
+        catalogue=catalogue,
         synthetic_only=True,clock=clock)
 
 

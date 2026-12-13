@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lya Voice Trial</title>
+<style>
+  :root { color-scheme: dark; font: 1rem/1.5 system-ui, sans-serif; }
+  body { background: #111822; color: #eef4fc; margin: 0; padding: 2rem 1rem; }
+  main { max-width: 34rem; margin: 7vh auto; background: #1a2533; border: 1px solid #3a4b60; border-radius: 1rem; padding: clamp(1rem, 5vw, 2rem); }
+  h1 { margin: 0; }
+  p { color: #d0dfef; }
+  button { font: inherit; font-weight: 650; padding: .65rem 1rem; border: 1px solid transparent; border-radius: .55rem; cursor: pointer; }
+  #start { color: #081422; background: #a9d5ff; }
+  #stop { color: #eef4fc; background: #293b50; }
+  button:disabled { opacity: .55; cursor: default; }
+  #status { min-height: 1.5em; margin-bottom: 0; }
+</style>
+<script src="/voice.js" defer></script>
+<main>
+  <h1>Lya Voice Trial</h1>
+  <p>Try speaking in Tamil, English, or a mix. Starting a call streams microphone audio to OpenAI and may incur API charges. Each trial lasts up to two minutes.</p>
+  <button id="start" type="button">Start voice trial</button>
+  <button id="stop" type="button" disabled>End call</button>
+  <p id="status" role="status">Ready</p>
+  <audio id="reply" autoplay></audio>
+</main>
+</html>

@@ -1,4 +1,4 @@
-"""Isolated fake-data tests for tools/schedule_b2_backup.py.
+r"""Isolated fake-data tests for tools/schedule_b2_backup.py.
 
 Uses temporary directories and mocked B2 calls; no live credential, no real upload.
 Run with: .\.venv-ui\Scripts\python.exe -m unittest test_schedule_b2_backup -v

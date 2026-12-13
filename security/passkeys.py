@@ -25,6 +25,10 @@ from storage import store
 PHONE_PORT = 8767
 
 
+class PrivateProxyNotReady(PermissionError):
+    """Tailscale or its Serve mapping has not come up yet."""
+
+
 def phone_host(origin):
     if (type(origin) is not str or len(origin) > 145
             or not re.fullmatch(r'https://[a-z0-9-]{1,63}\.[a-z0-9-]{1,63}\.ts\.net', origin)):
@@ -33,7 +37,7 @@ def phone_host(origin):
 
 
 def check_phone_proxy(origin):
-    """Check the laptop's private Serve mapping before presenting an invitation."""
+    """Return the Serve configuration after verifying the private owner gate."""
     host = phone_host(origin)
 
     def status(*args):
@@ -42,15 +46,21 @@ def check_phone_proxy(origin):
                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         return json.loads(reply.stdout)
 
-    node, config = status(), status('serve')
+    node = status() or {}
+    live_host = (node.get('Self') or {}).get('DNSName', '').rstrip('.')
+    if node.get('BackendState') != 'Running' or not live_host:
+        raise PrivateProxyNotReady('The Tailscale connection is not ready.')
+    config = status('serve') or {}
     mapping = host + ':443'
     proxy = (config.get('Web') or {}).get(mapping, {}).get('Handlers', {}).get('/', {}).get('Proxy')
-    if (node.get('BackendState') != 'Running'
-            or (node.get('Self') or {}).get('DNSName', '').rstrip('.') != host
-            or (config.get('TCP') or {}).get('443', {}).get('HTTPS') is not True
-            or proxy != f'http://127.0.0.1:{PHONE_PORT}'
-            or (config.get('AllowFunnel') or {}).get(mapping)):
+    tcp = (config.get('TCP') or {}).get('443')
+    if live_host != host or (config.get('AllowFunnel') or {}).get(mapping):
         raise PermissionError('The configured hostname does not serve the private laptop gate.')
+    if tcp is None or proxy is None:
+        raise PrivateProxyNotReady('The private owner gate mapping is not ready.')
+    if tcp.get('HTTPS') is not True or proxy != f'http://127.0.0.1:{PHONE_PORT}':
+        raise PermissionError('The configured hostname does not serve the private laptop gate.')
+    return config
 
 
 def phrase_verifier(phrase, salt):
@@ -456,7 +466,7 @@ class PasskeyCeremony:
                 pass  # No credential IDs, capability tokens, proofs or private parameters in logs.
 
             def send(self, code, body, mime='application/json'):
-                data = body.encode() if isinstance(body, str) else json.dumps(body).encode()
+                data = body if isinstance(body, bytes) else (body.encode() if isinstance(body, str) else json.dumps(body).encode())
                 self.send_response(code)
                 self.send_header('Content-Type', mime)
                 self.send_header('Content-Length', str(len(data)))
@@ -466,7 +476,7 @@ class PasskeyCeremony:
                 self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; "
                     f"script-src 'nonce-{ceremony.script_nonce}'; connect-src 'self'; "
                     + ("media-src 'self' blob:; " if ceremony.direct else "")
-                    + "worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+                    + "img-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
                 camera = '(self)' if ceremony.direct else '()'
                 self.send_header('Permissions-Policy', f'camera={camera}, microphone={camera}')
                 self.send_header('Connection', 'close')
@@ -487,7 +497,12 @@ class PasskeyCeremony:
                     return
                 if ceremony.direct and self.path == '/owner.webmanifest':
                     self.send(200,dict(id='/owner', name='LYA Owner', short_name='LYA Owner',
-                                       start_url='/', display='standalone'), 'application/manifest+json')
+                                       start_url='/', display='standalone', icons=[dict(
+                                           src='/lya-icon.png', sizes='180x180', type='image/png')]), 'application/manifest+json')
+                    return
+                if ceremony.direct and self.path == '/lya-icon.png':
+                    icon = Path(__file__).resolve().parents[1] / 'desktop/assets/lya-phone-icon.png'
+                    self.send(200, icon.read_bytes(), 'image/png')
                     return
                 if self.path != '/':
                     self.send(404, {})

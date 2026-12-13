@@ -76,6 +76,52 @@ class TimingChecks(unittest.TestCase):
         code,_,values,_,_=self.request(token,'/chat',{'id':'b'*32,'text':'fake'})
         self.assertEqual(code,200);self.assertEqual(set(values),{'inference','request'})
 
+    def test_laptop_voice_stream_delivers_first_clip_while_synthesis_is_still_running(self):
+        token=self.start_http()
+        self.app.laptop_hosted=True
+        release=threading.Event()
+        audio=base64.b64encode(sound(rate=22050)).decode()
+
+        def synthesize(text,cancel):
+            self.assertEqual(text,'Synthetic reply.')
+            yield audio
+            if release.wait(3):yield audio
+
+        self.app.stream_speaker=synthesize
+        connection=http.client.HTTPConnection('127.0.0.1',self.http.server_port,timeout=2)
+        try:
+            request_id='f'*32
+            connection.request('POST','/chat',json.dumps({'id':request_id,'text':'Synthetic question','spoken':True}),{
+                'Host':'lya.synthetic.ts.net','Origin':fixtures.ORIGIN,'Cookie':fixtures.COOKIE+'='+token,
+                'Content-Type':'application/json','Accept':'application/x-ndjson'})
+            reply=connection.getresponse()
+            self.assertEqual(reply.getheader('Content-Type'),'application/x-ndjson')
+            self.assertEqual(json.loads(reply.readline()),{'text':'Synthetic reply.','id':request_id})
+            self.assertEqual(json.loads(reply.readline()),{'audio':audio})
+            release.set()
+            self.assertEqual(json.loads(reply.readline()),{'audio':audio})
+            self.assertEqual(json.loads(reply.readline()),{'done':True,'voice_unavailable':False})
+            self.assertEqual(reply.read(),b'')
+        finally:
+            release.set()
+            connection.close()
+
+    def test_laptop_voice_stream_rechecks_cancellation_before_each_clip(self):
+        token=self.pair()
+        self.app.laptop_hosted=True
+        request_id='e'*32
+        self.app.stream_speaker=lambda text,cancel:iter(['first','late'])
+        packets=[]
+
+        def emit(packet):
+            packets.append(packet)
+            if 'audio' in packet:self.app.stop(token,request_id)
+
+        with self.assertRaises(InterruptedError):
+            self.app.chat(token,request_id,'Synthetic question',True,emit=emit)
+        self.assertEqual(packets,[{'text':'Synthetic reply.','id':request_id},{'audio':'first'}])
+        self.assertEqual(self.app.session(token)['history'],[])
+
     def test_timers_are_thread_local_and_monotonic(self):
         from unittest.mock import patch
         self.app.timings.values={}

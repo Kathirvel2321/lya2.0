@@ -8,7 +8,7 @@ assert.ok(start>=0&&end>start);
 const functionSource=source.slice(start,end),elements=new Map(),sent=[];
 let serial=0,mode='ok';
 const element=id=>{if(!elements.has(id))elements.set(id,{textContent:'',scrollHeight:100,scrollTop:0,clientHeight:100});return elements.get(id)};
-const ctx=vm.createContext({request:null,authenticating:false,conversation:false,sharedRetry:null,generation:0,
+const ctx=vm.createContext({request:null,authenticating:false,conversation:false,sharedRetry:null,generation:0,laptop:false,
   requestId:null,lastAudio:null,playerSource:null,AbortController,crypto:{randomUUID:()=>String(++serial).padStart(32,'0')},
   $:element,ownerPhrase:()=>false,stopPhrase:()=>false,ownerRequest:()=>{},controls:()=>{},queueListen:()=>{},
   archiveExchange:()=>{},state:()=>{},playReply:async()=>{},
@@ -24,6 +24,8 @@ async function main(){
   const text='shared memory demo: correct colour = green';
   mode='uncertain';await ctx.submitQuestion(text,false);const original=sent.at(-1).id;
   assert.equal(ctx.sharedRetry.id,original);
+  await ctx.submitQuestion(text,false);
+  assert.equal(sent.at(-1).id,original);assert.equal(ctx.sharedRetry.id,original);
   const before=sent.length;await ctx.submitQuestion('shared memory demo: forget colour',false);
   assert.equal(sent.length,before);assert.match(ctx.paused,/unconfirmed/);
   mode='ok';await ctx.submitQuestion('shared memory demo: recall colour',false);
@@ -34,7 +36,7 @@ async function main(){
   assert.notEqual(sent.at(-1).id,first);assert.equal(ctx.sharedRetry,null);
   mode='cancel';await ctx.submitQuestion(text,false);assert.ok(ctx.sharedRetry);const cancelled=ctx.sharedRetry.id;
   mode='ok';await ctx.submitQuestion(text,false);assert.equal(sent.at(-1).id,cancelled);assert.equal(ctx.sharedRetry,null);
-  const result={passed:true,checks:6,whole_script_syntax:true,shared_request_retry_and_admission:true,
+  const result={passed:true,checks:7,whole_script_syntax:true,shared_request_retry_and_admission:true,
     synthetic_function_harness:true,real_browser_or_phone:false,live_network:false,
     source_sha256:crypto.createHash('sha256').update(Buffer.from(html)).digest('hex')};
   if(!process.argv[2])throw Error('A new evidence path is required.');

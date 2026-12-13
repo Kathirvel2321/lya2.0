@@ -43,6 +43,14 @@ This is a proposed path, not an installed directory or a change to `/etc/lya-con
 
 The desktop reads the ignored `desktop/shared-memory.local.json` only on a shared command. It requires `enabled: true`, `mode: "synthetic"`, an explicitly selected host and an existing project-contained pinned SSH key path. It never modifies the accepted inference/mobile settings. The key is used only by SSH; identity context and command text go over stdin. No live configuration or key was created during development.
 
+## Automatic catalogue backup for a new synthetic demo
+
+The optional version 2 setup adds two arguments to the existing preparation command. Supply both `--catalogue-backup` and `--latest-store` with different new file paths outside the service directory, in existing private test directories. Use generated identities and temporary storage only. Omitting both retains version 1. Existing settings and services are never migrated automatically.
+
+The first file contains two slots for encrypted recovery envelopes. The second stores the authoritative version and receipt. A changed version waits for verified readback of its full catalogue before success. Missing or damaged state can block service, including retries. Preserve both files and the source. Never promote the other slot because it appears newer. The [tested procedure and limits](../../review/2026-12-13-catalogue-publication/README.md) include an isolated reproduction command that does not require real credentials.
+
+The [separate fingerprint drill](../../review/2026-12-13-recovery-drill/README.md) adds an optional check for rollback of both files. Save a fresh fingerprint after confirmed publication and protect it separately. Never reconstruct lost trust from the backup pair during recovery. The drill exercises key retrieval and quarantine across processes on one machine. Live custody and separate hardware remain unverified.
+
 ## Interrupted writes and retries
 
 The service stores a bounded resolution journal in the fake authority catalogue: principal, request ID, command hash and resolved target ID/revision. It stores no command text, values or grant there. Before dispatch, this pins the original correction/forget target. The existing authority provides durable mutation receipts and waits for publication before acknowledgement. A later edit cannot silently change an interrupted request's target revision.
@@ -53,6 +61,8 @@ After any uncertain result, use the existing explicitly approved `reconcile_publ
 
 ## Evidence and remaining work
 
+An interrupted publication can leave a committed change waiting for verification. The phone now receives a retryable HTTP 503 while that check is pending, including when the latest-state record is reserved. Keep the original command and request ID. The response does not authorize a repair or prove the write failed. [December loopback checks and limits](../../review/2026-12-13-project-review/README.md#shared-memory) cover retries and renewed proof with synthetic records.
+
 [Dated implementation report](../../review/2026-10-22-shared-memory/README.md) distinguishes passing functional cases, the fresh-process runtime check, the simulated client retry checks and one unexplained refused-write result. All data/keys and signed identities in those checks are generated fixtures, with an injected trusted native approval verifier.
 
-This delivers the first shared-client command integration in source. Remote activation, real iPhone/Windows interaction, laptop-off availability, current Linux runtime/resource behavior and production identity/key custody remain unverified. Complete catalogue publication in every acknowledged update, independent current-state survival, combined remote witness fencing and private rollout remain separate unfinished parts of the larger shared-brain task. The existing synthetic guard must not be removed to bypass them.
+Remote activation, real iPhone/Windows interaction, laptop-off availability, current Linux runtime/resource behavior and production identity/key custody remain unverified. The automatic catalogue tests use one computer. Independent current-state survival, combined remote witness fencing and private rollout remain open. Keep the synthetic guard in place.

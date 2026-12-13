@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "synthetic_only": true,
+  "loopback": true,
+  "independent_host": false,
+  "duration_seconds": 192.066,
+  "groups": [
+    {
+      "selection": "test_memory_catalogue_backup.CatalogueSetupChecks",
+      "tests": 2,
+      "failed": [],
+      "skipped": 0,
+      "passed": true
+    },
+    {
+      "selection": "test_memory_catalogue_backup.CatalogueIntegrationChecks",
+      "tests": 6,
+      "failed": [],
+      "skipped": 0,
+      "passed": true
+    },
+    {
+      "selection": "test_shared_memory_http.SharedMemoryHTTPChecks",
+      "tests": 4,
+      "failed": [],
+      "skipped": 0,
+      "passed": true
+    },
+    {
+      "selection": "test_shared_memory.SharedMemoryChecks",
+      "tests": 8,
+      "failed": [],
+      "skipped": 0,
+      "passed": true
+    }
+  ],
+  "hashes_unchanged": true,
+  "sha256_lf": {
+    "brain/memory_catalogue_backup.py": "82b1662c934d092ded273f5ada6716de65455a40cde2594c50c6799ac9007ff7",
+    "brain/memory_authority_transfer.py": "912a2a05e91b10e41d6296f80376ca9ef4bad2db41e976cb73d469eef82e966e",
+    "brain/memory_publication_authority.py": "fc98a4fd0fc16faba10171811ff128c9f1cb20b22bbb64b7451602d03891e821",
+    "brain/memory_recovery_latest.py": "33f3c96c57583701531d8bbe272ac139c3ec2b1e7cd708ada508dbdac5e8d117",
+    "brain/memory_authority.py": "a8764e9dbc2ae0d2043c5e28af5d5273181e6f800a0c2bfedc5e7b715aa4c656",
+    "brain/shared_memory.py": "c7fad113b5a0d3f99771c26df4214642bd0aada805393fbe8ad744374704e86f",
+    "cloud/mobile.py": "abe3e6446b9c597ad4fab81b482bac8e374e5fdfb44dea90ab2111a459645859",
+    "cloud/shared_memory.py": "54018b930a5a7dc6cec62b65a219ba9f74587a6154871710e7c8a9287df84656",
+    "tools/prepare_shared_memory.py": "9740e7693b3fb4745c830b5ecda1684c3f84c5ccf07ebb547eeddbc1f71c5c80",
+    "test_memory_catalogue_backup.py": "3e07b6b9f815f3f410705d4238e0dd5e91833fbf4d313825f5a23f76fd19f634",
+    "test_shared_memory_http.py": "d4a19c687fa65a0196071f364ced6abd6d650a751e218754ad010eb11843f66d",
+    "test_shared_memory.py": "4e4a0c3dd5d4d767889a684ee0fd9109913c060aa450da93196a567d5ab0a2fd",
+    "review/2026-12-13-catalogue-publication/check.py": "4b9e739b2ff1222c3633854578ed87170857ebe3a937478974fdfc709628b91e"
+  }
+}

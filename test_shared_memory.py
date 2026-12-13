@@ -23,8 +23,9 @@ from tools.prepare_shared_memory import prepare
 class SharedMemoryChecks(unittest.TestCase):
     def setUp(self):
         self.f = ContractChecks(methodName='runTest'); self.addCleanup(self.f.doCleanups); self.f.setUp()
-        temp = tempfile.TemporaryDirectory(prefix='sm-'); self.addCleanup(temp.cleanup)
-        self.home = Path(temp.name)
+        self.source = tempfile.TemporaryDirectory(prefix='sm-')
+        self.addCleanup(self.source.cleanup)
+        self.home = Path(self.source.name)
         self.config = prepare(self.home / 'state', self.f.binding, synthetic_only=True, approved=True, clock=lambda: self.f.now)
         self.service = configured_service(self.config, clock=lambda: self.f.now)
         self.f.brain.shared_memory = self.service

@@ -4,6 +4,8 @@ Recorded from the owner's discussion on 2026-09-10. This is a requirements recor
 
 ## Purpose
 
+Owner direction (2026-12-13) supersedes the earlier Oracle placement choice. The active storage and phone plan must work without Oracle. Use free capabilities of Obsidian, Notion and Telegram. Keep private records on the laptop, qualify shared behavior using synthetic data first, and avoid paid subscriptions or billable provisioning. See the [current storage map](cloud/portable_notes/README.md). Prior Oracle entries below are historical.
+
 Owner budget clarification (2026-10-11): proceed using Oracle free-tier resources only. No paid upgrade, billable resource provisioning or resizing is authorized. Existing SSH-key access is verified; SSH access and machine capacity do not verify tenancy billing eligibility. Use fake-data/local development while any live resource-cost question remains unresolved. Owner follow-up (2026-10-13): confirmed in the Oracle console that the existing instance is covered by Always Free; this is owner-supplied confirmation, not independent tenancy/billing API verification. No paid provisioning or resize is authorized.
 
 LYA is an ambitious personal assistant inspired by Jarvis: conversational, context-aware, able to research, plan and carry out useful tasks across the owner's connected devices. Face recognition is one supporting subsystem, not the project purpose. Build within the owner's existing hardware and zero-subscription budget using suitable open-source components.

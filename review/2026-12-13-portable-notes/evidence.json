@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "checks": {
+    "synthetic_scope": {
+      "state": "verified",
+      "observed_on": "2026-12-13"
+    },
+    "obsidian_local_readback": {
+      "state": "verified",
+      "observed_on": "2026-12-13"
+    },
+    "notion_free_workspace": {
+      "state": "partial",
+      "observed_on": "2026-12-13"
+    },
+    "notion_private_block_readback": {
+      "state": "partial",
+      "observed_on": "2026-12-13"
+    },
+    "telegram_no_charge_access": {
+      "state": "blocked",
+      "observed_on": "2026-12-13"
+    },
+    "telegram_owner_binding": {
+      "state": "partial",
+      "observed_on": "2026-12-13"
+    },
+    "provider_handoff": {
+      "state": "partial",
+      "observed_on": "2026-12-13"
+    },
+    "laptop_off_recall": {
+      "state": "blocked",
+      "observed_on": "2026-12-13"
+    },
+    "backup_cost_and_destination": {
+      "state": "partial",
+      "observed_on": "2026-12-13"
+    },
+    "independent_latest_state": {
+      "state": "partial",
+      "observed_on": "2026-12-13"
+    },
+    "separate_key_custody": {
+      "state": "partial",
+      "observed_on": "2026-12-13"
+    },
+    "clean_host_restore": {
+      "state": "partial",
+      "observed_on": "2026-12-13"
+    }
+  }
+}

@@ -43,7 +43,8 @@ def _transition(old,new):
 
 
 class SyntheticPublicationAuthority(SyntheticAuthority):
-    def __init__(self,path,*,latest,publications,capsule,unlock_key,recovery,storage_key,synthetic_only=False,clock=time.time):
+    def __init__(self,path,*,latest,publications,capsule,unlock_key,recovery,storage_key,synthetic_only=False,clock=time.time,
+                 catalogue=None):
         if synthetic_only is not True:raise PermissionError('Explicit fake publication authority required.')
         if type(latest) is not SyntheticRecoveryLatest:raise ValueError('Existing exact latest store required.')
         path=Path(path).absolute();_unlinked(path)
@@ -52,6 +53,7 @@ class SyntheticPublicationAuthority(SyntheticAuthority):
         if not self._publications.is_dir():raise ValueError('Existing explicit publication directory required.')
         self._capsule=Path(capsule).absolute();self._capsule_digest=hashlib.sha256(key_blob(self._capsule)).hexdigest()
         _cipher(unlock_key);self._unlock=unlock_key
+        self._catalogue = catalogue
         super().__init__(path,recovery=recovery,storage_key=storage_key,synthetic_only=True,clock=clock)
 
     def _schema(self,db):
@@ -175,9 +177,20 @@ class SyntheticPublicationAuthority(SyntheticAuthority):
             staged,folder,record=self._stage(pins,entry,paths)
             if pins==head.pins and staged!=head:raise Conflict('Unchanged source requires its exact prior trust record.')
             if pending is None and current!=staged:raise Conflict('Confirmed trust fingerprint differs.')
+            # Serialize the resolved catalogue under the same source lock. Failure
+            # rolls back both this update and the trusted receipt, leaving the
+            # durable reservation in place for explicit reconciliation.
+            db.execute('UPDATE publication_links SET confirmed_head=?,operation_id=NULL,next_pins=NULL WHERE lineage=?',
+                       (_json(asdict(staged)),lineage))
+            quarantined = db.execute('SELECT 1 FROM recoveries WHERE lineage=?', (lineage,)).fetchone()
+            if not quarantined:
+                if self._catalogue is not None:
+                    self._catalogue.publish_authority(trusted, staged, self, db, entry, paths, record, cancelled)
+                elif pins != head.pins and trusted.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='catalogue_receipts'").fetchone():
+                    raise Conflict('Bound catalogue backup required before publication.')
             trusted.execute('UPDATE heads SET confirmed=?,pending=NULL WHERE lineage=?',(_json(asdict(staged)),lineage))
             self._approval(True,cancelled)
-        db.execute('UPDATE publication_links SET confirmed_head=?,operation_id=NULL,next_pins=NULL WHERE lineage=?',(_json(asdict(staged)),lineage))
         self._approval(True,cancelled)
         return staged,folder,record
 

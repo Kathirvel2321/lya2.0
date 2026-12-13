@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="/owner.webmanifest">
+<link rel="apple-touch-icon" href="/lya-icon.png">
 <title>LYA owner access</title>
 <style>
 :root{color-scheme:dark;font:16px system-ui,sans-serif;color:#e7e8ed;background:#0c1119}
@@ -394,6 +395,9 @@ function captureError(message) {
 $('skip').onclick = () => finalize(true);
 window.addEventListener('pagehide', clearCapture);
 $('cancel').onclick = fail;
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && navigator.serviceWorker) {
+  navigator.serviceWorker.getRegistration().then(registration => registration?.update()).catch(() => {});
+}
 if (token && window.isSecureContext && window.PublicKeyCredential) showStep().catch(fail);
 else {
   finish('LYA Owner', 'Open an approval from a notification, or enter the setup code from your laptop.');

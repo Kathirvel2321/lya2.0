@@ -13,6 +13,10 @@ KINDS = {"fact", "preference", "lesson", "decision", "private"}
 LIFETIMES = {"short": 7 * 86400, "long": 90 * 86400, "permanent": None}
 RELATIONS = {"related_to", "depends_on", "supports", "contradicts"}
 MAX_NOTES = 2000  # Keep whole-file encrypted transactions bounded on a laptop.
+PROJECT_COMPLETED = 'project-completed'
+PROJECT_SUPERSEDED = 'project-superseded'
+PROJECT_HISTORICAL = (PROJECT_COMPLETED, PROJECT_SUPERSEDED)
+NEXT_STEP_PREFIX = 'Next step · '
 
 
 normalize_project_id = store.normalize_project_id
@@ -26,7 +30,8 @@ def expire(person_id, *, db_path=None, now=None):
 
 
 def save(person_id, key, value, retention="short", *, until=None, kind="fact",
-         db_path=None, now=None, correct=False, project_id=""):
+         db_path=None, now=None, correct=False, project_id="", idempotent=False, check=lambda: None,
+         single_next_step=False, select_project=False):
     project_id = normalize_project_id(project_id)
     now = time.time() if now is None else now
     key, value = key.strip(), value.strip()
@@ -44,17 +49,29 @@ def save(person_id, key, value, retention="short", *, until=None, kind="fact",
     else:
         raise ValueError("Choose short, long, until, permanent or session.")
     with store.store_connection(db_path) as db:
+        check()
         if not db.execute("SELECT 1 FROM people WHERE person_id=? AND active=1", (person_id,)).fetchone():
             raise PermissionError("An active identity is required.")
         db.execute("DELETE FROM memories WHERE person_id=? AND expires_at<=?", (person_id, now))
-        rows = db.execute("SELECT id,key_enc,kind,retention,expires_at,project_id FROM memories WHERE person_id=?", (person_id,)).fetchall()
-        existing = [r for r in rows if r[5] == project_id and vault.decrypt_text(r[1]).casefold() == key.casefold()]
+        rows = db.execute("SELECT id,key_enc,kind,retention,expires_at,project_id,source FROM memories WHERE person_id=?", (person_id,)).fetchall()
+        scoped = [(row, vault.decrypt_text(row[1])) for row in rows if row[5] == project_id]
+        existing = [row for row, label in scoped if label.casefold() == key.casefold()]
         if len(existing) > 1:
             raise ValueError("That label has legacy duplicates. Resolve them before correcting it.")
         if existing:
-            mid, _, old_kind, old_retention, old_expiry, _ = existing[0]
+            mid, _, old_kind, old_retention, old_expiry, _, source = existing[0]
             if old_kind not in KINDS:
                 raise PermissionError("That label belongs to a protected record.")
+            if idempotent:
+                if select_project:
+                    write_project_focus(db, person_id, project_id)
+                if single_next_step and source in PROJECT_HISTORICAL:
+                    check()
+                    close_older_steps(db, (row[0] for row, label in scoped if row[0] != mid and label.startswith(NEXT_STEP_PREFIX)), now)
+                    db.execute("UPDATE memories SET source='user',revision=revision+1,updated_at=? WHERE id=?",
+                               (str(now), mid))
+                    return {"id": mid, "retention": old_retention, "expires_at": old_expiry}
+                return {"id": mid, "retention": old_retention, "expires_at": old_expiry, "existing": True}
             if not correct:
                 raise ValueError("A note already has that label. Use correct label = value.")
             db.execute("UPDATE memories SET value_enc=?,revision=revision+1,updated_at=? WHERE id=?",
@@ -64,6 +81,11 @@ def save(person_id, key, value, retention="short", *, until=None, kind="fact",
             raise ValueError("No active note has that label.")
         if len(rows) >= MAX_NOTES:
             raise ValueError("The 2,000-note budget is full. Review notes before saving more.")
+        check()
+        if select_project:
+            write_project_focus(db, person_id, project_id)
+        if single_next_step:
+            close_older_steps(db, (row[0] for row, label in scoped if label.startswith(NEXT_STEP_PREFIX)), now)
         cur = db.execute("""INSERT INTO memories
             (person_id,kind,key_enc,value_enc,source,importance,hits,created_at,updated_at,retention,expires_at,project_id)
             VALUES (?,?,?,?, 'user',1,0,?,?,?,?,?)""",
@@ -71,7 +93,21 @@ def save(person_id, key, value, retention="short", *, until=None, kind="fact",
         return {"id": cur.lastrowid, "retention": retention, "expires_at": expiry}
 
 
-def retrieve(person_id, query="", *, db_path=None, now=None, limit=6, project_id=""):
+def write_project_focus(db, person_id, project_id):
+    db.execute('''CREATE TABLE IF NOT EXISTS project_focus (
+        person_id TEXT PRIMARY KEY REFERENCES people(person_id), project_id TEXT NOT NULL)''')
+    db.execute('''INSERT INTO project_focus(person_id, project_id) VALUES (?, ?)
+        ON CONFLICT(person_id) DO UPDATE SET project_id=excluded.project_id''', (person_id, project_id))
+
+
+def close_older_steps(db, ids, now):
+    db.executemany('''UPDATE memories SET source=?, revision=revision+1, updated_at=?
+        WHERE id=? AND kind='fact' AND source NOT IN (?, ?)''',
+        ((PROJECT_SUPERSEDED, str(now), mid, *PROJECT_HISTORICAL) for mid in ids))
+
+
+def retrieve(person_id, query="", *, db_path=None, now=None, limit=6, project_id="", label_prefix="",
+             current_only=False):
     """Rank scoped notes in the encrypted store's FTS index, then add graph evidence."""
     project_id = normalize_project_id(project_id)
     limit = max(0, min(int(limit), 6))
@@ -92,14 +128,18 @@ def retrieve(person_id, query="", *, db_path=None, now=None, limit=6, project_id
                 WHERE note_search MATCH ? AND note_search.person_id=?
                   AND m.person_id=? AND m.project_id=? AND m.kind IN ('fact','preference','lesson','decision','private')
                   AND (m.expires_at IS NULL OR m.expires_at>?)
+                  AND (NOT ? OR m.source NOT IN (?, ?))
                 ORDER BY bm25(note_search,3.0,1.0),note_search.rowid DESC LIMIT ?""",
-                (expression, person_id, person_id, project_id, now, limit))]
+                (expression, person_id, person_id, project_id, now, current_only, *PROJECT_HISTORICAL, limit))]
         else:
             ranked_ids = [mid for (mid,) in db.execute("""
                 SELECT id FROM memories WHERE person_id=? AND project_id=?
                   AND kind IN ('fact','preference','lesson','decision','private')
                   AND (expires_at IS NULL OR expires_at>?)
-                ORDER BY id DESC LIMIT ?""", (person_id, project_id, now, limit))]
+                  AND (NOT ? OR source NOT IN (?, ?))
+                  AND (?='' OR id IN (SELECT rowid FROM note_search WHERE substr(label,1,length(?))=?))
+                ORDER BY id DESC LIMIT ?""", (person_id, project_id, now, current_only, *PROJECT_HISTORICAL, label_prefix,
+                                               label_prefix, label_prefix, limit))]
         if not ranked_ids:
             return []
         seeds = ranked_ids[:max(1, limit-2)] if tokens else ranked_ids
@@ -127,7 +167,8 @@ def retrieve(person_id, query="", *, db_path=None, now=None, limit=6, project_id
             created_at,retention,expires_at,revision FROM memories
             WHERE id IN ({placeholders}) AND person_id=? AND project_id=?
               AND kind IN ('fact','preference','lesson','decision','private')
-              AND (expires_at IS NULL OR expires_at>?)""", (*ids, person_id, project_id, now))
+              AND (expires_at IS NULL OR expires_at>?)
+              AND (NOT ? OR source NOT IN (?, ?))""", (*ids, person_id, project_id, now, current_only, *PROJECT_HISTORICAL))
         by_id = {}
         for mid, kind, key_enc, value_enc, source, importance, hits, created, retention, expiry, revision in rows:
             try:

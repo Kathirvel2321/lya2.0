@@ -41,16 +41,28 @@ def configured_service(config, *, clock=time.time):
     if type(setting) is not dict or set(setting) != {'mode', 'state_file'} or setting['mode'] != 'synthetic':
         raise ValueError('Only explicitly selected synthetic shared-memory service is supported.')
     path = Path(setting['state_file']).absolute(); data = _settings(path)
-    if (set(data) != {'version', 'synthetic_only', 'lineage', 'capsule_sha256', 'unlock', 'grant'}
-            or type(data['version']) is not int or data['version'] != 1 or data['synthetic_only'] is not True):
+    fields = {'version', 'synthetic_only', 'lineage', 'capsule_sha256', 'unlock', 'grant'}
+    version = data.get('version')
+    if version == 2:
+        fields.update({'catalogue_backup', 'latest_store'})
+    if (set(data) != fields or type(version) is not int or version not in (1, 2) or data['synthetic_only'] is not True):
         raise PermissionError('Existing fake-only service state is required; no automatic initialization.')
     lineage = _id(data['lineage']); _id(data['capsule_sha256'], 64)
     g = data['grant']
     if type(g) is not dict or set(g) != {'lineage', 'epoch', 'writer', 'token'} or g['lineage'] != lineage:
         raise ValueError('Invalid existing shared writer grant.')
     grant = WriterGrant(lineage, g['epoch'], g['writer'], bytes.fromhex(g['token']))
-    latest = SyntheticRecoveryLatest(path.parent / 'latest.sqlite', synthetic_only=True)
-    authority = _open_authority(path.parent, latest, data['unlock'].encode('ascii'), lineage, data['capsule_sha256'], clock)
+    catalogue = None
+    latest_path = path.parent / 'latest.sqlite'
+    if version == 2:
+        from brain.memory_catalogue_backup import CatalogueBackup
+        if any(type(data[k]) is not str or not Path(data[k]).is_absolute() for k in ('latest_store', 'catalogue_backup')):
+            raise ValueError('Explicit synthetic recovery paths required.')
+        latest_path = Path(data['latest_store'])
+        catalogue = CatalogueBackup(data['catalogue_backup'], lineage, synthetic_only=True)
+    latest = SyntheticRecoveryLatest(latest_path, synthetic_only=True)
+    authority = _open_authority(path.parent, latest, data['unlock'].encode('ascii'), lineage, data['capsule_sha256'],
+                                clock, catalogue=catalogue)
     return SharedMemoryService(authority, grant, synthetic_only=True)
 
 

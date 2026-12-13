@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "as_of": "2026-12-13",
+  "max_age_days": 30,
+  "status": "blocked",
+  "checks": [
+    {
+      "id": "oci_free_budget",
+      "status": "reported",
+      "observed_on": "2026-10-13"
+    },
+    {
+      "id": "oci_host_placement",
+      "status": "partial",
+      "observed_on": "2026-12-08"
+    },
+    {
+      "id": "approved_data_scope",
+      "status": "partial",
+      "observed_on": "2026-10-22"
+    },
+    {
+      "id": "backup_cost_and_destination",
+      "status": "partial",
+      "observed_on": "2026-10-21"
+    },
+    {
+      "id": "independent_latest_state",
+      "status": "partial",
+      "observed_on": "2026-10-22"
+    },
+    {
+      "id": "separate_key_custody",
+      "status": "partial",
+      "observed_on": "2026-10-18"
+    }
+  ]
+}

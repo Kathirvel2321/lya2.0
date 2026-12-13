@@ -163,7 +163,7 @@ def _chat(messages):
     # 2. Groq cloud reasoning (ultra-fast, free tier, zero laptop strain)
     if groq_key:
         providers.append(("https://api.groq.com/openai/v1/chat/completions",
-                          groq_key, os.environ.get("LYA_GROQ_MODEL", "llama-3.3-70b-versatile"), 600))
+                          groq_key, os.environ.get("LYA_GROQ_MODEL", "openai/gpt-oss-120b"), 600))
     # 3. Direct OpenAI / OpenRouter
     if openai_key:
         providers.append(("https://api.openai.com/v1/chat/completions",

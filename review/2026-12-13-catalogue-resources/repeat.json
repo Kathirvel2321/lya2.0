@@ -1,0 +1,375 @@
+{
+  "synthetic_only": true,
+  "maintained": false,
+  "network": false,
+  "simulated_identity": true,
+  "setup": {
+    "objects": 86808,
+    "publications": 1829,
+    "backup": 274432,
+    "latest": 20480,
+    "other": 146227,
+    "version_dirs": 2,
+    "bytes": 529776
+  },
+  "write_ms": {
+    "count": 21,
+    "p50": 1946.57,
+    "p95": 2171.664
+  },
+  "write_cpu_ms": {
+    "count": 21,
+    "p50": 1859.375,
+    "p95": 2078.125
+  },
+  "peak_rss_bytes": 168902656,
+  "confirmed": 23,
+  "rows": [
+    {
+      "turn": 1,
+      "action": "remember",
+      "elapsed_ms": 1889.651,
+      "cpu_ms": 1796.875,
+      "storage": {
+        "objects": 174704,
+        "publications": 4746,
+        "backup": 540672,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 4,
+        "bytes": 886829
+      }
+    },
+    {
+      "turn": 2,
+      "action": "correct",
+      "elapsed_ms": 1992.192,
+      "cpu_ms": 1890.625,
+      "storage": {
+        "objects": 262984,
+        "publications": 8047,
+        "backup": 798720,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 6,
+        "bytes": 1236458
+      }
+    },
+    {
+      "turn": 3,
+      "action": "correct",
+      "elapsed_ms": 2010.576,
+      "cpu_ms": 1953.125,
+      "storage": {
+        "objects": 351648,
+        "publications": 11732,
+        "backup": 802816,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 8,
+        "bytes": 1332903
+      }
+    },
+    {
+      "turn": 4,
+      "action": "correct",
+      "elapsed_ms": 1954.271,
+      "cpu_ms": 1828.125,
+      "storage": {
+        "objects": 440696,
+        "publications": 15801,
+        "backup": 806912,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 10,
+        "bytes": 1430116
+      }
+    },
+    {
+      "turn": 5,
+      "action": "correct",
+      "elapsed_ms": 1912.649,
+      "cpu_ms": 1843.75,
+      "storage": {
+        "objects": 530128,
+        "publications": 20254,
+        "backup": 811008,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 12,
+        "bytes": 1528097
+      }
+    },
+    {
+      "turn": 6,
+      "action": "correct",
+      "elapsed_ms": 2031.657,
+      "cpu_ms": 1968.75,
+      "storage": {
+        "objects": 619964,
+        "publications": 25111,
+        "backup": 811008,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 14,
+        "bytes": 1622790
+      }
+    },
+    {
+      "turn": 7,
+      "action": "correct",
+      "elapsed_ms": 1996.634,
+      "cpu_ms": 1937.5,
+      "storage": {
+        "objects": 710184,
+        "publications": 30352,
+        "backup": 811008,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 16,
+        "bytes": 1718251
+      }
+    },
+    {
+      "turn": 8,
+      "action": "correct",
+      "elapsed_ms": 1892.422,
+      "cpu_ms": 1843.75,
+      "storage": {
+        "objects": 800788,
+        "publications": 35977,
+        "backup": 811008,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 18,
+        "bytes": 1814480
+      }
+    },
+    {
+      "turn": 9,
+      "action": "correct",
+      "elapsed_ms": 1881.854,
+      "cpu_ms": 1765.625,
+      "storage": {
+        "objects": 891776,
+        "publications": 41986,
+        "backup": 815104,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 20,
+        "bytes": 1915573
+      }
+    },
+    {
+      "turn": 10,
+      "action": "correct",
+      "elapsed_ms": 1918.708,
+      "cpu_ms": 1875,
+      "storage": {
+        "objects": 983172,
+        "publications": 48403,
+        "backup": 819200,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 22,
+        "bytes": 2017482
+      }
+    },
+    {
+      "turn": 11,
+      "action": "correct",
+      "elapsed_ms": 1994.124,
+      "cpu_ms": 1953.125,
+      "storage": {
+        "objects": 1074952,
+        "publications": 55204,
+        "backup": 823296,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 24,
+        "bytes": 2120159
+      }
+    },
+    {
+      "turn": 12,
+      "action": "correct",
+      "elapsed_ms": 1877.685,
+      "cpu_ms": 1828.125,
+      "storage": {
+        "objects": 1167116,
+        "publications": 62389,
+        "backup": 823296,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 26,
+        "bytes": 2219508
+      }
+    },
+    {
+      "turn": 13,
+      "action": "correct",
+      "elapsed_ms": 1891.402,
+      "cpu_ms": 1859.375,
+      "storage": {
+        "objects": 1259664,
+        "publications": 69958,
+        "backup": 823296,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 28,
+        "bytes": 2319625
+      }
+    },
+    {
+      "turn": 14,
+      "action": "correct",
+      "elapsed_ms": 2171.664,
+      "cpu_ms": 2078.125,
+      "storage": {
+        "objects": 1352616,
+        "publications": 77931,
+        "backup": 827392,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 30,
+        "bytes": 2424646
+      }
+    },
+    {
+      "turn": 15,
+      "action": "correct",
+      "elapsed_ms": 2094.619,
+      "cpu_ms": 2046.875,
+      "storage": {
+        "objects": 1445952,
+        "publications": 86288,
+        "backup": 831488,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 32,
+        "bytes": 2530435
+      }
+    },
+    {
+      "turn": 16,
+      "action": "correct",
+      "elapsed_ms": 1873.76,
+      "cpu_ms": 1843.75,
+      "storage": {
+        "objects": 1539672,
+        "publications": 95029,
+        "backup": 835584,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 34,
+        "bytes": 2636992
+      }
+    },
+    {
+      "turn": 17,
+      "action": "correct",
+      "elapsed_ms": 1797.737,
+      "cpu_ms": 1765.625,
+      "storage": {
+        "objects": 1633776,
+        "publications": 104154,
+        "backup": 835584,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 36,
+        "bytes": 2740221
+      }
+    },
+    {
+      "turn": 18,
+      "action": "correct",
+      "elapsed_ms": 1946.57,
+      "cpu_ms": 1859.375,
+      "storage": {
+        "objects": 1736476,
+        "publications": 113683,
+        "backup": 851968,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 38,
+        "bytes": 2868834
+      }
+    },
+    {
+      "turn": 19,
+      "action": "correct",
+      "elapsed_ms": 2120.593,
+      "cpu_ms": 2015.625,
+      "storage": {
+        "objects": 1839560,
+        "publications": 123596,
+        "backup": 868352,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 40,
+        "bytes": 2998215
+      }
+    },
+    {
+      "turn": 20,
+      "action": "correct",
+      "elapsed_ms": 2342.114,
+      "cpu_ms": 2281.25,
+      "storage": {
+        "objects": 1943028,
+        "publications": 133893,
+        "backup": 884736,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 42,
+        "bytes": 3128364
+      }
+    },
+    {
+      "turn": 21,
+      "action": "recall",
+      "elapsed_ms": 1500.312,
+      "cpu_ms": 1468.75,
+      "storage": {
+        "objects": 1943028,
+        "publications": 133893,
+        "backup": 884736,
+        "latest": 20480,
+        "other": 146227,
+        "version_dirs": 42,
+        "bytes": 3128364
+      }
+    },
+    {
+      "turn": 22,
+      "action": "forget",
+      "elapsed_ms": 1903.711,
+      "cpu_ms": 1828.125,
+      "storage": {
+        "objects": 2047012,
+        "publications": 144706,
+        "backup": 901120,
+        "latest": 20480,
+        "other": 154419,
+        "version_dirs": 44,
+        "bytes": 3267737
+      }
+    },
+    {
+      "turn": 23,
+      "action": "recall",
+      "elapsed_ms": 1416.76,
+      "cpu_ms": 1375,
+      "storage": {
+        "objects": 2047012,
+        "publications": 144706,
+        "backup": 901120,
+        "latest": 20480,
+        "other": 154419,
+        "version_dirs": 44,
+        "bytes": 3267737
+      }
+    }
+  ],
+  "script_sha256": "97420a10355e17524089fa1a741b88edc216dcb04d40937878f46acc0a5db1ab"
+}

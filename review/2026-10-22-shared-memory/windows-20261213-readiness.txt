@@ -1,0 +1,171 @@
+test_shared_delayed_correction_does_not_overwrite_newer_phone_update (test_shared_memory.SharedMemoryChecks.test_shared_delayed_correction_does_not_overwrite_newer_phone_update) ... ERROR
+test_shared_exact_retry_is_idempotent_and_changed_text_is_rejected (test_shared_memory.SharedMemoryChecks.test_shared_exact_retry_is_idempotent_and_changed_text_is_rejected) ... ERROR
+test_shared_interrupted_publication_keeps_native_request_and_blocks_other_writes (test_shared_memory.SharedMemoryChecks.test_shared_interrupted_publication_keeps_native_request_and_blocks_other_writes) ... ERROR
+test_shared_native_pinned_transport_and_control_binding_use_one_authority (test_shared_memory.SharedMemoryChecks.test_shared_native_pinned_transport_and_control_binding_use_one_authority) ... ERROR
+test_shared_owner_expiry_cancellation_binding_and_private_mode_fail_closed (test_shared_memory.SharedMemoryChecks.test_shared_owner_expiry_cancellation_binding_and_private_mode_fail_closed) ... ERROR
+test_shared_preparation_and_parser_refuse_unsafe_or_implicit_configuration (test_shared_memory.SharedMemoryChecks.test_shared_preparation_and_parser_refuse_unsafe_or_implicit_configuration) ... ERROR
+test_shared_two_clients_correct_restart_forget_and_no_public_model_history (test_shared_memory.SharedMemoryChecks.test_shared_two_clients_correct_restart_forget_and_no_public_model_history) ... ERROR
+test_shared_voice_rechecks_owner_before_delivery_and_disabled_route_never_infers (test_shared_memory.SharedMemoryChecks.test_shared_voice_rechecks_owner_before_delivery_and_disabled_route_never_infers) ... ERROR
+test_public_chat_context_is_bounded_ram_only_and_retries_do_not_repeat (test_mobile.MobileChecks.test_public_chat_context_is_bounded_ram_only_and_retries_do_not_repeat) ... ok
+test_stop_before_arrival_and_during_inference_and_no_stale_answer (test_mobile.MobileChecks.test_stop_before_arrival_and_during_inference_and_no_stale_answer) ... ok
+test_bounded_transcription_is_review_only_and_not_stored (test_mobile_voice.PhoneChecks.test_bounded_transcription_is_review_only_and_not_stored) ... ok
+test_same_voice_is_bounded_and_private_state_not_exposed (test_mobile_conversation.ConversationChecks.test_same_voice_is_bounded_and_private_state_not_exposed) ... ok
+test_verified_personal_context_never_reaches_cloud_callable (test_brain_workflow.BrainChecks.test_verified_personal_context_never_reaches_cloud_callable) ... ok
+test_saved_fact_answers_without_model_and_missing_fact_abstains (test_brain_workflow.BrainChecks.test_saved_fact_answers_without_model_and_missing_fact_abstains) ... ok
+
+======================================================================
+ERROR: test_shared_delayed_correction_does_not_overwrite_newer_phone_update (test_shared_memory.SharedMemoryChecks.test_shared_delayed_correction_does_not_overwrite_newer_phone_update)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\test_shared_memory.py", line 28, in setUp
+    self.config = prepare(self.home / 'state', self.f.binding, synthetic_only=True, approved=True, clock=lambda: self.f.now)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\tools\prepare_shared_memory.py", line 35, in prepare
+    anchor = authority.register(source, approved=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 211, in register
+    anchor,digest = self._publish(db,candidate,cancelled)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 184, in _publish
+    _publish(folder/'live.sqlite',lambda stage:shutil.copyfile(candidate.path,stage),cancelled)
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_recovery.py", line 83, in _publish
+    os.link(stage,path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-fe88uvrr\\state\\authority\\objects\\3851b45963cd44cd8e018b54908f9338\\.lya-fake-recovery-ikzrz05m\\staged' -> 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-fe88uvrr\\state\\authority\\objects\\3851b45963cd44cd8e018b54908f9338\\live.sqlite'
+
+======================================================================
+ERROR: test_shared_exact_retry_is_idempotent_and_changed_text_is_rejected (test_shared_memory.SharedMemoryChecks.test_shared_exact_retry_is_idempotent_and_changed_text_is_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\test_shared_memory.py", line 28, in setUp
+    self.config = prepare(self.home / 'state', self.f.binding, synthetic_only=True, approved=True, clock=lambda: self.f.now)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\tools\prepare_shared_memory.py", line 35, in prepare
+    anchor = authority.register(source, approved=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 211, in register
+    anchor,digest = self._publish(db,candidate,cancelled)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 184, in _publish
+    _publish(folder/'live.sqlite',lambda stage:shutil.copyfile(candidate.path,stage),cancelled)
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_recovery.py", line 83, in _publish
+    os.link(stage,path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-70b37k95\\state\\authority\\objects\\cabc1a8483d340199eb6a5a2d8c7e0b9\\.lya-fake-recovery-9sufzyi8\\staged' -> 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-70b37k95\\state\\authority\\objects\\cabc1a8483d340199eb6a5a2d8c7e0b9\\live.sqlite'
+
+======================================================================
+ERROR: test_shared_interrupted_publication_keeps_native_request_and_blocks_other_writes (test_shared_memory.SharedMemoryChecks.test_shared_interrupted_publication_keeps_native_request_and_blocks_other_writes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\test_shared_memory.py", line 28, in setUp
+    self.config = prepare(self.home / 'state', self.f.binding, synthetic_only=True, approved=True, clock=lambda: self.f.now)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\tools\prepare_shared_memory.py", line 35, in prepare
+    anchor = authority.register(source, approved=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 211, in register
+    anchor,digest = self._publish(db,candidate,cancelled)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 184, in _publish
+    _publish(folder/'live.sqlite',lambda stage:shutil.copyfile(candidate.path,stage),cancelled)
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_recovery.py", line 83, in _publish
+    os.link(stage,path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-6mas9e11\\state\\authority\\objects\\000190c78b954fa8ba02703eb7bb7b4d\\.lya-fake-recovery-3bcy0s0r\\staged' -> 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-6mas9e11\\state\\authority\\objects\\000190c78b954fa8ba02703eb7bb7b4d\\live.sqlite'
+
+======================================================================
+ERROR: test_shared_native_pinned_transport_and_control_binding_use_one_authority (test_shared_memory.SharedMemoryChecks.test_shared_native_pinned_transport_and_control_binding_use_one_authority)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\test_shared_memory.py", line 28, in setUp
+    self.config = prepare(self.home / 'state', self.f.binding, synthetic_only=True, approved=True, clock=lambda: self.f.now)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\tools\prepare_shared_memory.py", line 35, in prepare
+    anchor = authority.register(source, approved=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 211, in register
+    anchor,digest = self._publish(db,candidate,cancelled)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 184, in _publish
+    _publish(folder/'live.sqlite',lambda stage:shutil.copyfile(candidate.path,stage),cancelled)
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_recovery.py", line 83, in _publish
+    os.link(stage,path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-nn56enef\\state\\authority\\objects\\7f6431eab2e8422eb7df51d2a4cd6b36\\.lya-fake-recovery-6dgvbatm\\staged' -> 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-nn56enef\\state\\authority\\objects\\7f6431eab2e8422eb7df51d2a4cd6b36\\live.sqlite'
+
+======================================================================
+ERROR: test_shared_owner_expiry_cancellation_binding_and_private_mode_fail_closed (test_shared_memory.SharedMemoryChecks.test_shared_owner_expiry_cancellation_binding_and_private_mode_fail_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\test_shared_memory.py", line 28, in setUp
+    self.config = prepare(self.home / 'state', self.f.binding, synthetic_only=True, approved=True, clock=lambda: self.f.now)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\tools\prepare_shared_memory.py", line 35, in prepare
+    anchor = authority.register(source, approved=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 211, in register
+    anchor,digest = self._publish(db,candidate,cancelled)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 184, in _publish
+    _publish(folder/'live.sqlite',lambda stage:shutil.copyfile(candidate.path,stage),cancelled)
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_recovery.py", line 83, in _publish
+    os.link(stage,path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-fntpx977\\state\\authority\\objects\\444fad4e0e1847e9accde19823d70428\\.lya-fake-recovery-262xiuck\\staged' -> 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-fntpx977\\state\\authority\\objects\\444fad4e0e1847e9accde19823d70428\\live.sqlite'
+
+======================================================================
+ERROR: test_shared_preparation_and_parser_refuse_unsafe_or_implicit_configuration (test_shared_memory.SharedMemoryChecks.test_shared_preparation_and_parser_refuse_unsafe_or_implicit_configuration)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\test_shared_memory.py", line 28, in setUp
+    self.config = prepare(self.home / 'state', self.f.binding, synthetic_only=True, approved=True, clock=lambda: self.f.now)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\tools\prepare_shared_memory.py", line 35, in prepare
+    anchor = authority.register(source, approved=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 211, in register
+    anchor,digest = self._publish(db,candidate,cancelled)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 184, in _publish
+    _publish(folder/'live.sqlite',lambda stage:shutil.copyfile(candidate.path,stage),cancelled)
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_recovery.py", line 83, in _publish
+    os.link(stage,path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-ru0811gs\\state\\authority\\objects\\94313e43ebce463f938a0c2bf70efcf3\\.lya-fake-recovery-we1xackj\\staged' -> 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-ru0811gs\\state\\authority\\objects\\94313e43ebce463f938a0c2bf70efcf3\\live.sqlite'
+
+======================================================================
+ERROR: test_shared_two_clients_correct_restart_forget_and_no_public_model_history (test_shared_memory.SharedMemoryChecks.test_shared_two_clients_correct_restart_forget_and_no_public_model_history)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\test_shared_memory.py", line 28, in setUp
+    self.config = prepare(self.home / 'state', self.f.binding, synthetic_only=True, approved=True, clock=lambda: self.f.now)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\tools\prepare_shared_memory.py", line 35, in prepare
+    anchor = authority.register(source, approved=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 211, in register
+    anchor,digest = self._publish(db,candidate,cancelled)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 184, in _publish
+    _publish(folder/'live.sqlite',lambda stage:shutil.copyfile(candidate.path,stage),cancelled)
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_recovery.py", line 83, in _publish
+    os.link(stage,path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-w6teg40r\\state\\authority\\objects\\1efa9addc217413fa8461dc81d57cfb8\\.lya-fake-recovery-cqxdqqc6\\staged' -> 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-w6teg40r\\state\\authority\\objects\\1efa9addc217413fa8461dc81d57cfb8\\live.sqlite'
+
+======================================================================
+ERROR: test_shared_voice_rechecks_owner_before_delivery_and_disabled_route_never_infers (test_shared_memory.SharedMemoryChecks.test_shared_voice_rechecks_owner_before_delivery_and_disabled_route_never_infers)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\test_shared_memory.py", line 28, in setUp
+    self.config = prepare(self.home / 'state', self.f.binding, synthetic_only=True, approved=True, clock=lambda: self.f.now)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\tools\prepare_shared_memory.py", line 35, in prepare
+    anchor = authority.register(source, approved=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 211, in register
+    anchor,digest = self._publish(db,candidate,cancelled)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_authority.py", line 184, in _publish
+    _publish(folder/'live.sqlite',lambda stage:shutil.copyfile(candidate.path,stage),cancelled)
+  File "C:\Users\kathirvel\Downloads\lya-main\lya-main\brain\memory_recovery.py", line 83, in _publish
+    os.link(stage,path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-n40e1sav\\state\\authority\\objects\\ac834ccbd81748078371ecc885756518\\.lya-fake-recovery-fpdso60c\\staged' -> 'C:\\Users\\kathirvel\\Downloads\\lya-main\\lya-main\\.sm-zdzpi9zk\\sm-n40e1sav\\state\\authority\\objects\\ac834ccbd81748078371ecc885756518\\live.sqlite'
+
+----------------------------------------------------------------------
+Ran 14 tests in 3.449s
+
+FAILED (errors=8)

@@ -1,0 +1,72 @@
+{
+  "fixtures": {
+    "foreground": "Please move the meeting to Friday afternoon.",
+    "background": "The blue bicycle is parked outside the station."
+  },
+  "cases": {
+    "steady_fan": {
+      "non_adaptive": {
+        "submitted_ms": null,
+        "active_at_end": true
+      },
+      "current_phone": {
+        "submitted_ms": null,
+        "active_at_end": false
+      }
+    },
+    "foreground_only": {
+      "non_adaptive": {
+        "began_ms": 2800,
+        "submitted_ms": 6720,
+        "trailing_wait_ms": 1360
+      },
+      "current_phone": {
+        "began_ms": 2800,
+        "submitted_ms": 6320,
+        "trailing_wait_ms": 1040
+      },
+      "current_whisper": {
+        "transcript": "Please move the meeting to Friday afternoon.",
+        "clip_ms": 4170,
+        "decode_ms": 3054
+      }
+    },
+    "nearby_speech_only": {
+      "non_adaptive": {
+        "submitted_ms": null,
+        "active_at_end": true
+      },
+      "current_phone": {
+        "began_ms": 2960,
+        "submitted_ms": 6240,
+        "trailing_wait_ms": 1040
+      },
+      "current_whisper": {
+        "transcript": "The blue bicycle is parked outside the station.",
+        "clip_ms": 3930,
+        "decode_ms": 3078
+      }
+    },
+    "overlap": {
+      "non_adaptive": {
+        "submitted_ms": null,
+        "active_at_end": true
+      },
+      "current_phone": {
+        "began_ms": 2960,
+        "submitted_ms": 6480,
+        "trailing_wait_ms": 1040
+      },
+      "current_whisper": {
+        "transcript": "Please move the meeting to Friday afternoon.",
+        "clip_ms": 4170,
+        "decode_ms": 3695
+      }
+    }
+  },
+  "amy": {
+    "first_pcm_ms": 226,
+    "full_pcm_ms": 813,
+    "chunks": 3
+  }
+}

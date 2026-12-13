@@ -91,12 +91,18 @@ class SharedMemoryService:
             # retry its original revision, rather than silently overwrite a later change.
             with self.authority._repository._db() as db:
                 self.authority._grant(db, self.grant)
-                link, head, _, _, _ = self.authority._link(db, self.grant.lineage)
-                if link['operation_id'] is not None:
-                    raise Conflict('Shared publication is pending; explicit reconciliation is required.')
+                # A 400 releases the phone's retry ID. Preserve it until both
+                # the source journal and the independent head agree on the outcome.
+                try:
+                    link, head, _, _, _ = self.authority._link(db, self.grant.lineage)
+                    pending = link['operation_id'] is not None
+                    if pending or self.authority._latest.head(self.grant.lineage) != head:
+                        raise Conflict('Unconfirmed publication.')
+                except (ValueError, OSError):
+                    raise SharedMemoryUncertain(
+                        'Shared publication is unconfirmed. Reconcile it before retrying the same request.'
+                    ) from None
                 _, anchor, memory, *_ = self.authority._entry(db, self.grant.lineage)
-                if self.authority._latest.head(self.grant.lineage) != head:
-                    raise Conflict('Shared latest state is uncertain; no local fallback is allowed.')
                 with memory._db() as source:
                     owner = memory._owner(source, turn, True)
                     if 'request_id' in packet:

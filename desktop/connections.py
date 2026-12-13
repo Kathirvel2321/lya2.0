@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QLabel, QLineEdi
 
 from cloud.desktop_connections import CHAT, CHAT_CHOICE, HEARING, LABELS, check_key
 from security import provider_credentials
+from desktop.secret_dialog import VAULT_STYLE
 
 
 class KeyCheck(QThread):
@@ -40,6 +41,7 @@ class ConnectionsDialog(QDialog):
         self.closing = False
         self.nvidia_model = nvidia_model
         self.setWindowTitle("LYA Connections")
+        self.setStyleSheet(VAULT_STYLE)
         self.setMinimumWidth(460)
         form = QFormLayout(self)
         self.provider = QComboBox()

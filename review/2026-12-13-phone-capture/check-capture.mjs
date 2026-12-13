@@ -1,0 +1,320 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const html = fs.readFileSync(new URL('../../cloud/mobile.html', import.meta.url), 'utf8');
+
+function sliceBetween(src, start, end) {
+  const i = src.indexOf(start);
+  const j = src.indexOf(end, i);
+  assert.ok(i !== -1, `Missing marker: ${start}`);
+  assert.ok(j !== -1, `Missing marker: ${end}`);
+  return src.slice(i, j);
+}
+
+const turnEndSrc = sliceBetween(html, 'class TurnEnd', 'async function beginConversation');
+const captureSrc = sliceBetween(html, 'async function startCapture', "$('presence').onclick=");
+
+function createHarness({ laptop = true, share = false, noisyRoom = false } = {}) {
+  let now = 1000;
+  let nextTimerId = 1;
+  const timers = new Map();
+  let rmsSource = () => 0;
+
+  const states = [];
+  const queuedTurns = [];
+  const fetchCalls = [];
+  const recorders = [];
+  let stoppedTracks = 0;
+
+  const elements = new Map();
+  const $ = id => {
+    if (!elements.has(id)) elements.set(id, {hidden: true, onclick: null, setAttribute() {}});
+    return elements.get(id);
+  };
+  const sendVoice = $('send-voice');
+
+  class StubMediaRecorder {
+    static isTypeSupported() { return true; }
+    constructor(stream, opts) {
+      this.stream = stream;
+      this.opts = opts;
+      this.state = 'inactive';
+      this.ondataavailable = null;
+      this.onstop = null;
+      this.onerror = null;
+      this.stopCalls = 0;
+    }
+    start() {
+      this.state = 'recording';
+      recorders.push(this);
+      ctx.recorder = this;
+    }
+    stop() {
+      this.stopCalls += 1;
+      if (this.state !== 'recording') return;
+      this.state = 'inactive';
+      queueMicrotask(() => {
+        this.ondataavailable?.({ data: new Blob(['audio']) });
+        this.onstop?.();
+      });
+    }
+  }
+
+  class StubAudioContext {
+    constructor() { this.state = 'running'; }
+    async resume() {}
+    async decodeAudioData() { return {duration: 1}; }
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+    createAnalyser() {
+      return {
+        fftSize: 64, disconnect() {},
+        smoothingTimeConstant: 0,
+        getFloatTimeDomainData(buf) { buf.fill(rmsSource(now)); },
+      };
+    }
+  }
+
+  const ctx = vm.createContext({
+    vadTimer: null, recordTimer: null,
+    Blob, AbortController,
+    crypto: { randomUUID: () => 'a'.repeat(32) },
+    playerContext: new StubAudioContext(),
+    OfflineAudioContext: class {
+      createBufferSource() { return {connect() {}, start() {}}; }
+      async startRendering() { return {getChannelData: () => new Float32Array(16000)}; }
+    },
+    wav: data => data,
+    document: {hidden: false}, request: null, opening: false, playerSource: null,
+    typing: false, conversation: true, noisyRoomButton: $('noisy-room'),
+    stopPhrase: () => false, submitQuestion(text) { assert.equal(text, 'Test question'); },
+    screenControls() {}, inputNote() {},
+    MediaRecorder: StubMediaRecorder,
+    AudioContext: StubAudioContext,
+    webkitAudioContext: StubAudioContext,
+    performance: { now: () => now },
+    navigator: {
+      mediaDevices: {
+        getUserMedia: async () => ({
+          getTracks: () => [{ stop() { stoppedTracks += 1; } }],
+        }),
+      },
+    },
+    fetch: async (...args) => {
+      fetchCalls.push(args);
+      return { ok: true, status: 200, json: async () => ({text: 'Test question'}), text: async () => '' };
+    },
+    setTimeout: (fn, ms = 0) => {
+      const id = nextTimerId++;
+      timers.set(id, { id, fn, at: now + Math.max(0, ms), interval: null });
+      return id;
+    },
+    clearTimeout: (id) => { timers.delete(id); },
+    setInterval: (fn, ms = 0) => {
+      const id = nextTimerId++;
+      const step = Math.max(1, ms);
+      timers.set(id, { id, fn, at: now + step, interval: step });
+      return id;
+    },
+    clearInterval: (id) => { timers.delete(id); },
+    $,
+    sendVoice,
+    laptop,
+    share,
+    noisyRoom,
+    live: false,
+    authenticating: false,
+    available: true,
+    generation: 0,
+    recorder: null,
+    stream: null,
+    audioCtx: null,
+
+    state(mode, message = '') {
+      states.push({ mode, message, at: now });
+      ctx.controls();
+    },
+    queueListen(turn) { queuedTurns.push(turn); },
+  });
+  const controls = sliceBetween(html, 'function controls()', '// Invalidate callbacks');
+  vm.runInContext(`${controls}\n${turnEndSrc}\n${captureSrc}`, ctx);
+  async function flush() { await new Promise(setImmediate); }
+
+  async function advanceBy(ms) {
+    const target = now + ms;
+    while (true) {
+      let next = null;
+      for (const t of timers.values()) {
+        if (t.at <= target && (!next || t.at < next.at)) next = t;
+      }
+      if (!next) break;
+      now = next.at;
+      if (next.interval != null) next.at += next.interval;
+      else timers.delete(next.id);
+      next.fn();
+      await flush();
+    }
+    now = target;
+    await flush();
+  }
+
+  const changingSound = () => {
+    if (now <= 1160) return .001;
+    return Math.floor(now / 80) % 2 === 0 ? .05 : .09;
+  };
+
+  return {
+    ctx,
+    sendVoice,
+    states,
+    queuedTurns,
+    fetchCalls,
+    recorders,
+    get stoppedTracks() { return stoppedTracks; },
+    setRms(fnOrNum) { rmsSource = typeof fnOrNum === 'function' ? fnOrNum : () => fnOrNum; },
+    changingSound,
+    flush,
+    advanceBy,
+    async start() {
+      ctx.conversation = true;
+      const p = ctx.startCapture(share ? {} : null);
+      await flush();
+      await p;
+      await flush();
+    },
+  };
+}
+
+test('active timeout discards without premature submit or re-arming', async () => {
+  const h = createHarness({ laptop: true });
+  h.setRms(h.changingSound);
+  await h.start();
+
+  await h.advanceBy(7500);
+  assert.equal(h.sendVoice.hidden, true);
+  assert.equal(h.sendVoice.onclick, null);
+
+  await h.advanceBy(1000);
+  assert.equal(h.sendVoice.hidden, false);
+  assert.equal(typeof h.sendVoice.onclick, 'function');
+
+  await h.advanceBy(111500);
+  assert.equal(h.recorders.length, 1);
+  assert.equal(h.recorders[0].state, 'inactive');
+  assert.equal(h.fetchCalls.length, 0);
+  assert.equal(h.queuedTurns.length, 0);
+  assert.equal(h.sendVoice.hidden, true);
+  assert.equal(h.sendVoice.onclick, null);
+
+  const last = h.states.at(-1);
+  assert.equal(last.mode, 'paused');
+  assert.equal(h.ctx.conversation, false);
+  assert.ok(h.stoppedTracks > 0);
+  assert.match(last.message, /noisy room/i);
+
+});
+
+test('manual finish via exposed Send voice button submits early', async () => {
+  const h = createHarness({ laptop: true });
+  h.setRms(h.changingSound);
+  await h.start();
+
+  await h.advanceBy(8500);
+  assert.equal(h.sendVoice.hidden, false);
+
+  h.sendVoice.onclick();
+  assert.equal(h.states.at(-1).mode, 'thinking');
+  assert.equal(h.sendVoice.hidden, true);
+  assert.equal(h.sendVoice.onclick, null);
+
+  await h.flush();
+  assert.equal(h.recorders[0].state, 'inactive');
+  assert.equal(h.recorders[0].stopCalls, 1);
+  assert.equal(h.queuedTurns.length, 0);
+  assert.deepEqual(h.fetchCalls.map(call => call[0]), ['/transcribe']);
+
+  await h.advanceBy(120000);
+  assert.equal(h.recorders[0].stopCalls, 1);
+  assert.equal(h.queuedTurns.length, 0);
+});
+
+test('natural finish on pause after sustained speech submits normally', async () => {
+  const h = createHarness({ laptop: true });
+  h.setRms(h.changingSound);
+  await h.start();
+
+  await h.advanceBy(9000);
+  assert.equal(h.sendVoice.hidden, false);
+
+  h.setRms(0);
+  await h.advanceBy(5000);
+
+  assert.equal(h.recorders[0].state, 'inactive');
+  assert.equal(h.sendVoice.hidden, true);
+  assert.equal(h.sendVoice.onclick, null);
+  assert.equal(h.queuedTurns.length, 0);
+  assert.deepEqual(h.fetchCalls.map(call => call[0]), ['/transcribe']);
+});
+
+test('silent rotation keeps hidden button and re-arms at 120s', async () => {
+  const h = createHarness({ laptop: true });
+  h.setRms(0);
+  await h.start();
+
+  await h.advanceBy(60000);
+  assert.equal(h.sendVoice.hidden, true);
+  assert.equal(h.sendVoice.onclick, null);
+
+  await h.advanceBy(60000);
+  assert.equal(h.recorders[0].state, 'inactive');
+  assert.equal(h.fetchCalls.length, 0);
+  assert.equal(h.queuedTurns.length, 1);
+  assert.equal(h.states.at(-1).mode, 'ready');
+  assert.equal(h.states.at(-1).message, 'Listening. Take your time.');
+});
+
+test('late-click cancellation ignores stale Send voice callbacks', async () => {
+  const h = createHarness({ laptop: true });
+  h.setRms(h.changingSound);
+  await h.start();
+
+  await h.advanceBy(8500);
+  const staleClick = h.sendVoice.onclick;
+  assert.equal(typeof staleClick, 'function');
+
+  await h.advanceBy(111500);
+  const stateCountAfterTimeout = h.states.length;
+  const fetchCountAfterTimeout = h.fetchCalls.length;
+  staleClick();
+  await h.flush();
+  assert.equal(h.states.length, stateCountAfterTimeout);
+  assert.equal(h.fetchCalls.length, fetchCountAfterTimeout);
+
+  await h.start();
+  assert.equal(h.recorders.length, 2);
+  assert.equal(h.recorders[1].state, 'recording');
+  const stateCountTurn2 = h.states.length;
+  staleClick();
+  await h.flush();
+  assert.equal(h.recorders[1].state, 'recording');
+  assert.equal(h.states.length, stateCountTurn2);
+  assert.equal(h.fetchCalls.length, fetchCountAfterTimeout);
+});
+test('manual recording, remote chat and screen commands keep their own controls', async () => {
+  const manual = createHarness({noisyRoom: true});
+  await manual.start();
+  assert.equal(manual.sendVoice.hidden, false);
+  manual.sendVoice.onclick();
+  await manual.flush();
+  assert.equal(manual.fetchCalls.length, 1);
+  for (const options of [{laptop: false}, {share: true}]) {
+    const h = createHarness(options);
+    h.setRms(h.changingSound);
+    await h.start();
+    await h.advanceBy(10000);
+    assert.equal(h.sendVoice.hidden, true);
+    assert.equal(h.sendVoice.onclick, null);
+    assert.equal(h.fetchCalls.length, 0);
+  }
+});

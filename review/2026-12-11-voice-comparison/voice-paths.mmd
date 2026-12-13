@@ -1,0 +1,13 @@
+flowchart TD
+    subgraph live["ChatGPT Live, public architecture"]
+        liveMic["Microphone audio stream"] --> liveModel["Live voice model"]
+        liveModel --> liveAudio["Spoken audio stream"]
+        liveModel <-->|"Delegate when needed"| liveTask["Task backend"]
+    end
+    subgraph phone["LYA Phone Chat, current source"]
+        phoneMic["iPhone mic and turn detector"] --> clip["Close turn and upload WAV"]
+        clip --> asr["Laptop Whisper transcript"]
+        asr --> inference["Wait for complete chat answer"]
+        inference --> tts["Amy starts synthesizing"]
+        tts --> phoneAudio["Play available audio segments"]
+    end

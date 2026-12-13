@@ -1,0 +1,2 @@
+# Optional attended Phone Chat video transport. The JPEG viewer works without it.
+aiortc==1.17.2

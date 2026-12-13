@@ -1,0 +1,11 @@
+{
+  "name": "lya-portable-notes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test check.mjs check_queue.mjs check_versions.mjs check_handoff.mjs check_transport.mjs"
+  },
+  "devDependencies": {
+    "@tgcloud/cli": "0.3.0"
+  }
+}
