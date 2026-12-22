@@ -3,22 +3,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {registerHooks} from 'node:module';
+import {key, enable, sent, values, task, setup, ask} from './offline_bot.mjs';
 import {once} from 'node:events';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {existsSync} from 'node:fs';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {existsSync, realpathSync} from 'node:fs';
+import {mkdir, mkdtemp, readFile, rm, unlink, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {makeTelegramSender} from './telegram_cli.mjs';
 import {openSampleSync} from './sync.mjs';
+import {deliverFromVault} from './vault_delivery.mjs';
+import {blockResponse, samplePage} from './offline_notion.mjs';
 import {notionParagraph, renderObsidianNote, sampleRevision} from './tgcloud/lib/sample.js';
 
 const approval = {approved: true, syntheticOnly: true};
 const binding = {...approval, appId: 'app123', token: 'app123:SYNTHETIC_ONLY'};
-const key = 'notes:harbor:revision';
-const enable = 'notes:harbor:enabled';
 const notion = {
   pageId: '11111111-1111-4111-8111-111111111111',
   blockId: '22222222-2222-4222-8222-222222222222',
@@ -26,69 +26,40 @@ const notion = {
 };
 const markdown = n => n === 3 ? null : renderObsidianNote(sampleRevision(n)).content;
 async function pilot(t, run) {
-  const root = await mkdtemp(join(tmpdir(), 'lya-bridge-'));
+  const root = await mkdtemp(join(realpathSync.native(tmpdir()), 'lya-bridge-'));
   const options = {...approval, directory: join(root, 'state'), notion, telegram: binding};
   const store = {value: notionParagraph(0), requests: [], now: 1000};
   const fetchImpl = async (url, request) => {
+    if (url === 'https://api.notion.com/v1/pages/' + notion.pageId) {
+      return Response.json(samplePage(notion.pageId));
+    }
     store.requests.push(request.method);
     if (store.rateLimited) return new Response(null, {status: 429, headers: {'Retry-After': '5'}});
     if (request.method === 'PATCH') {
       store.value = JSON.parse(request.body).paragraph.rich_text[0].text.content;
     }
-    return Response.json({
+    return blockResponse(request.method, {
       object: 'block', id: notion.blockId, parent: {type: 'page_id', page_id: notion.pageId},
       type: 'paragraph', has_children: false, in_trash: false,
       paragraph: {rich_text: [{type: 'text', text: {content: store.value}}]},
     });
   };
-  const open = extra => openSampleSync({...options, ...extra}, {fetchImpl, run, clock: () => store.now});
-  store.sync = open({create: true});
-  store.open = open;
   t.after(async () => {
-    store.sync.close();
+    store.sync?.close();
     await rm(root, {recursive: true, maxRetries: 3});
   });
+  const transport = {fetchImpl, run, clock: () => store.now};
+  store.open = extra => openSampleSync({...options, ...extra}, transport);
+  store.deliver = async revision => {
+    const vault = join(root, 'vault');
+    const file = join(vault, 'Projects', 'harbor.md');
+    if (revision === 1) await mkdir(join(vault, 'Projects'), {recursive: true});
+    if (revision === 3) await unlink(file);
+    else await writeFile(file, markdown(revision));
+    return deliverFromVault({...options, telegram: {appId: binding.appId, token: binding.token},
+      vault, revision, create: revision === 1, resume: false}, transport);
+  };
   return store;
-}
-const values = new Map();
-const sent = [];
-const sdk = {
-  kv: {
-    async get(name, options) {
-      assert.deepEqual(options, {consistent: true});
-      return values.get(name);
-    },
-    async compareAndSwap(name, expected, next) {
-      const ok = values.get(name) === expected;
-      if (ok) values.set(name, next);
-      return {ok, value: values.get(name)};
-    },
-  },
-  api: {async sendMessage(payload) {sent.push(payload);}},
-};
-
-globalThis.testSDK = sdk;
-const hooks = registerHooks({
-  resolve(specifier, context, next) {
-    if (specifier !== 'sdk') return next(specifier, context);
-    return {shortCircuit: true, url: 'data:text/javascript,export const {kv,api}=globalThis.testSDK;'};
-  },
-});
-const {default: task} = await import('./tgcloud/tasks/publishSample.js');
-const {default: handler} = await import('./tgcloud/handlers/message.js');
-hooks.deregister();
-delete globalThis.testSDK;
-
-function setup() {
-  sent.length = 0;
-  values.clear();
-  values.set('owner_id', 41);
-  values.set(key, 0);
-  values.set(enable, true);
-}
-
-function ask(id = 41) {
-  return handler({from: {id}, chat: {type: 'private', id}, text: '/note harbor'});
 }
 
 test('only an enabled bot with an existing owner and a closed input can advance', async () => {
@@ -169,10 +140,10 @@ test('official CLI serializes only the approved modules and a number, and the bo
     return promisify(execFile)(file, args, {...options, env: {...options.env, TG_CLOUD_API_URL: loopback}});
   });
   for (const n of [1, 2, 3]) {
-    store.sync.stage(n, markdown(n), true);
-    const receipt = await store.sync.sync();
+    const receipt = await store.deliver(n);
     if (errors.length) throw errors[0];
-    assert.equal(receipt, 'confirmed');
+    assert.equal(receipt.state, 'confirmed');
+    assert.equal(receipt.notionConfirmed, n);
     assert.equal(store.value, notionParagraph(n));
     await ask(99);
     await ask();
@@ -193,6 +164,7 @@ test('restart binds both destinations, rechecks Notion and preserves provider de
     if (++attempts === 1) throw Error('lost bot reply');
     return {stdout: '< ' + result + '  4ms'};
   });
+  store.sync = store.open({create: true});
   store.sync.stage(1, markdown(1), true);
   assert.equal(await store.sync.sync(), 'retry');
   assert.equal(store.sync.notionStatus().state, 'confirmed');

@@ -1,0 +1,10 @@
+.build/
+.swiftpm/
+.xtool-tmp/
+xtool/
+/.xtool-download.AppImage
+/.swift-download.tar.gz
+/.swift-download.tar.gz.sig
+/.swift-keyring.asc
+/.swift-toolchain/
+/.verify-swift.sh

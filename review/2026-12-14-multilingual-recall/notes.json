@@ -1,0 +1,94 @@
+[
+  [
+    "Malar North",
+    [
+      "Malar",
+      "மலர் வடக்கு",
+      "மலர்",
+      "Malar Vadakku"
+    ],
+    [
+      "2026-04-14 | Colour | Orange",
+      "2026-09-20 | Colour | Indigo",
+      "2026-08-01 | Location | Atrium"
+    ]
+  ],
+  [
+    "Malar South",
+    [
+      "Malar",
+      "மலர் தெற்கு",
+      "மலர்",
+      "Malar Therku"
+    ],
+    [
+      "2026-03-15 | Colour | Silver",
+      "2026-05-12 | Location | Courtyard"
+    ]
+  ],
+  [
+    "Kadal",
+    [
+      "கடல்"
+    ],
+    [
+      "2026-05-01 | Location | Bay 4",
+      "2026-07-17 | Location | Bay 9",
+      "2026-08-30 | Count | 47"
+    ]
+  ],
+  [
+    "Kadal Lab",
+    [
+      "கடல் ஆய்வகம்",
+      "Kadal Aayvagam"
+    ],
+    [
+      "2026-09-18 | Location | Bay 2",
+      "2026-10-12 | Count | 68"
+    ]
+  ],
+  [
+    "Thendral",
+    [
+      "தென்றல்",
+      "Thentral"
+    ],
+    [
+      "2026-01-02 | Count | 32",
+      "2026-09-03 | Count | 58",
+      "2026-09-12 | Lead | Juniper"
+    ]
+  ],
+  [
+    "Nila",
+    [
+      "நிலா"
+    ],
+    [
+      "2026-01-06 | Lead | Birch",
+      "2026-04-21 | Lead | Maple",
+      "2026-05-22 | Colour | Amber"
+    ]
+  ],
+  [
+    "Nilam",
+    [
+      "நிலம்"
+    ],
+    [
+      "2026-02-16 | Lead | Willow",
+      "2026-03-21 | Colour | Violet"
+    ]
+  ],
+  [
+    "Kottai",
+    [
+      "கோட்டை"
+    ],
+    [
+      "2026-07-13 | Lead | Cypress",
+      "2026-09-09 | Location | Hall 8"
+    ]
+  ]
+]

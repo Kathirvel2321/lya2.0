@@ -11,6 +11,7 @@ venv/
 # --- SECRETS: never commit. DPAPI-wrapped key, API keys, auth tokens/hashes.
 security/.lya_key
 *.lya-notes
+*.lya-vault
 .lya-backup-*.tmp
 *.key
 *.pem

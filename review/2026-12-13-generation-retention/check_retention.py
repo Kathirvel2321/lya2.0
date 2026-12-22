@@ -72,6 +72,18 @@ class MaintenanceChecks(unittest.TestCase):
         self.assertEqual(len(list((self.pub / 'pack').iterdir())), 3)
         self.assertEqual(self.current(), pin)
 
+    def test_damaged_previous_copy_prevents_removing_an_older_one(self):
+        request(self.service, 1, 'remember permanent fixture = SYNTHETIC_BLUE')
+        previous, = [item for item in self.obj.parent.iterdir() if item != self.obj]
+        request(self.service, 2, 'correct fixture = SYNTHETIC_GREEN')
+        pin = self.current()
+        (previous / 'live.sqlite').write_bytes(b'broken synthetic copy')
+        with self.assertRaises(Conflict):
+            retire_generation(self.service, pin, self.old, **FLAGS)
+        self.assertEqual(len(list(self.obj.iterdir())), 3)
+        self.assertEqual(len(list((self.pub / 'pack').iterdir())), 3)
+        self.assertEqual(self.current(), pin)
+
     def test_restart_after_partial_retirement_and_repeated_call(self):
         self.advance()
         pin = self.current()

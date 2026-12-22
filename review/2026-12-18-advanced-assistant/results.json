@@ -1,0 +1,419 @@
+{
+  "synthetic": true,
+  "as_of": "2026-12-14",
+  "questions.json": {
+    "search": {
+      "all": {
+        "questions": 42,
+        "correct": 3,
+        "errors": 0,
+        "facts": 27,
+        "top1": 25,
+        "hit3": 25,
+        "evidence": 12,
+        "conflicts": 19
+      },
+      "en": {
+        "questions": 14,
+        "correct": 1,
+        "errors": 0,
+        "facts": 9,
+        "top1": 9,
+        "hit3": 9,
+        "evidence": 5,
+        "conflicts": 7
+      },
+      "ta": {
+        "questions": 14,
+        "correct": 2,
+        "errors": 0,
+        "facts": 9,
+        "top1": 7,
+        "hit3": 7,
+        "evidence": 3,
+        "conflicts": 4
+      },
+      "latin": {
+        "questions": 14,
+        "correct": 0,
+        "errors": 0,
+        "facts": 9,
+        "top1": 9,
+        "hit3": 9,
+        "evidence": 4,
+        "conflicts": 8
+      },
+      "current": {
+        "questions": 15,
+        "correct": 0,
+        "errors": 0,
+        "facts": 15,
+        "top1": 13,
+        "hit3": 13,
+        "evidence": 1,
+        "conflicts": 8
+      },
+      "dated": {
+        "questions": 12,
+        "correct": 1,
+        "errors": 0,
+        "facts": 12,
+        "top1": 12,
+        "hit3": 12,
+        "evidence": 11,
+        "conflicts": 11
+      },
+      "ambiguous": {
+        "questions": 6,
+        "correct": 0,
+        "errors": 0,
+        "facts": 0,
+        "top1": 0,
+        "hit3": 0,
+        "evidence": 0,
+        "conflicts": 0
+      },
+      "unknown": {
+        "questions": 9,
+        "correct": 2,
+        "errors": 0,
+        "facts": 0,
+        "top1": 0,
+        "hit3": 0,
+        "evidence": 0,
+        "conflicts": 0
+      },
+      "misses": [
+        "en-01",
+        "en-02",
+        "en-03",
+        "en-04",
+        "en-05",
+        "en-06",
+        "en-08",
+        "en-09",
+        "en-10",
+        "en-11",
+        "en-12",
+        "en-13",
+        "en-14",
+        "ta-01",
+        "ta-02",
+        "ta-03",
+        "ta-04",
+        "ta-05",
+        "ta-06",
+        "ta-07",
+        "ta-08",
+        "ta-09",
+        "ta-10",
+        "ta-11",
+        "ta-13",
+        "latin-01",
+        "latin-02",
+        "latin-03",
+        "latin-04",
+        "latin-05",
+        "latin-06",
+        "latin-07",
+        "latin-08",
+        "latin-09",
+        "latin-10",
+        "latin-11",
+        "latin-12",
+        "latin-13",
+        "latin-14"
+      ]
+    },
+    "dated": {
+      "all": {
+        "questions": 42,
+        "correct": 42,
+        "errors": 0,
+        "facts": 27,
+        "top1": 27,
+        "hit3": 27,
+        "evidence": 27,
+        "conflicts": 0
+      },
+      "en": {
+        "questions": 14,
+        "correct": 14,
+        "errors": 0,
+        "facts": 9,
+        "top1": 9,
+        "hit3": 9,
+        "evidence": 9,
+        "conflicts": 0
+      },
+      "ta": {
+        "questions": 14,
+        "correct": 14,
+        "errors": 0,
+        "facts": 9,
+        "top1": 9,
+        "hit3": 9,
+        "evidence": 9,
+        "conflicts": 0
+      },
+      "latin": {
+        "questions": 14,
+        "correct": 14,
+        "errors": 0,
+        "facts": 9,
+        "top1": 9,
+        "hit3": 9,
+        "evidence": 9,
+        "conflicts": 0
+      },
+      "current": {
+        "questions": 15,
+        "correct": 15,
+        "errors": 0,
+        "facts": 15,
+        "top1": 15,
+        "hit3": 15,
+        "evidence": 15,
+        "conflicts": 0
+      },
+      "dated": {
+        "questions": 12,
+        "correct": 12,
+        "errors": 0,
+        "facts": 12,
+        "top1": 12,
+        "hit3": 12,
+        "evidence": 12,
+        "conflicts": 0
+      },
+      "ambiguous": {
+        "questions": 6,
+        "correct": 6,
+        "errors": 0,
+        "facts": 0,
+        "top1": 0,
+        "hit3": 0,
+        "evidence": 0,
+        "conflicts": 0
+      },
+      "unknown": {
+        "questions": 9,
+        "correct": 9,
+        "errors": 0,
+        "facts": 0,
+        "top1": 0,
+        "hit3": 0,
+        "evidence": 0,
+        "conflicts": 0
+      },
+      "misses": []
+    }
+  },
+  "validation.json": {
+    "search": {
+      "all": {
+        "questions": 42,
+        "correct": 4,
+        "errors": 0,
+        "facts": 27,
+        "top1": 24,
+        "hit3": 26,
+        "evidence": 10,
+        "conflicts": 12
+      },
+      "en": {
+        "questions": 14,
+        "correct": 0,
+        "errors": 0,
+        "facts": 9,
+        "top1": 9,
+        "hit3": 9,
+        "evidence": 4,
+        "conflicts": 6
+      },
+      "ta": {
+        "questions": 14,
+        "correct": 2,
+        "errors": 0,
+        "facts": 9,
+        "top1": 6,
+        "hit3": 8,
+        "evidence": 3,
+        "conflicts": 3
+      },
+      "latin": {
+        "questions": 14,
+        "correct": 2,
+        "errors": 0,
+        "facts": 9,
+        "top1": 9,
+        "hit3": 9,
+        "evidence": 3,
+        "conflicts": 3
+      },
+      "current": {
+        "questions": 15,
+        "correct": 0,
+        "errors": 0,
+        "facts": 15,
+        "top1": 13,
+        "hit3": 14,
+        "evidence": 1,
+        "conflicts": 2
+      },
+      "dated": {
+        "questions": 12,
+        "correct": 2,
+        "errors": 0,
+        "facts": 12,
+        "top1": 11,
+        "hit3": 12,
+        "evidence": 9,
+        "conflicts": 10
+      },
+      "ambiguous": {
+        "questions": 6,
+        "correct": 0,
+        "errors": 0,
+        "facts": 0,
+        "top1": 0,
+        "hit3": 0,
+        "evidence": 0,
+        "conflicts": 0
+      },
+      "unknown": {
+        "questions": 9,
+        "correct": 2,
+        "errors": 0,
+        "facts": 0,
+        "top1": 0,
+        "hit3": 0,
+        "evidence": 0,
+        "conflicts": 0
+      },
+      "misses": [
+        "en-01",
+        "en-02",
+        "en-03",
+        "en-04",
+        "en-05",
+        "en-06",
+        "en-07",
+        "en-08",
+        "en-09",
+        "en-10",
+        "en-11",
+        "en-12",
+        "en-13",
+        "en-14",
+        "ta-01",
+        "ta-02",
+        "ta-03",
+        "ta-04",
+        "ta-05",
+        "ta-06",
+        "ta-08",
+        "ta-09",
+        "ta-10",
+        "ta-11",
+        "ta-12",
+        "ta-13",
+        "latin-01",
+        "latin-02",
+        "latin-03",
+        "latin-04",
+        "latin-05",
+        "latin-06",
+        "latin-08",
+        "latin-09",
+        "latin-10",
+        "latin-11",
+        "latin-12",
+        "latin-13"
+      ]
+    },
+    "dated": {
+      "all": {
+        "questions": 42,
+        "correct": 42,
+        "errors": 0,
+        "facts": 27,
+        "top1": 27,
+        "hit3": 27,
+        "evidence": 27,
+        "conflicts": 0
+      },
+      "en": {
+        "questions": 14,
+        "correct": 14,
+        "errors": 0,
+        "facts": 9,
+        "top1": 9,
+        "hit3": 9,
+        "evidence": 9,
+        "conflicts": 0
+      },
+      "ta": {
+        "questions": 14,
+        "correct": 14,
+        "errors": 0,
+        "facts": 9,
+        "top1": 9,
+        "hit3": 9,
+        "evidence": 9,
+        "conflicts": 0
+      },
+      "latin": {
+        "questions": 14,
+        "correct": 14,
+        "errors": 0,
+        "facts": 9,
+        "top1": 9,
+        "hit3": 9,
+        "evidence": 9,
+        "conflicts": 0
+      },
+      "current": {
+        "questions": 15,
+        "correct": 15,
+        "errors": 0,
+        "facts": 15,
+        "top1": 15,
+        "hit3": 15,
+        "evidence": 15,
+        "conflicts": 0
+      },
+      "dated": {
+        "questions": 12,
+        "correct": 12,
+        "errors": 0,
+        "facts": 12,
+        "top1": 12,
+        "hit3": 12,
+        "evidence": 12,
+        "conflicts": 0
+      },
+      "ambiguous": {
+        "questions": 6,
+        "correct": 6,
+        "errors": 0,
+        "facts": 0,
+        "top1": 0,
+        "hit3": 0,
+        "evidence": 0,
+        "conflicts": 0
+      },
+      "unknown": {
+        "questions": 9,
+        "correct": 9,
+        "errors": 0,
+        "facts": 0,
+        "top1": 0,
+        "hit3": 0,
+        "evidence": 0,
+        "conflicts": 0
+      },
+      "misses": []
+    }
+  }
+}

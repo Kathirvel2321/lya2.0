@@ -51,6 +51,16 @@ The first file contains two slots for encrypted recovery envelopes. The second s
 
 The [separate fingerprint drill](../../review/2026-12-13-recovery-drill/README.md) adds an optional check for rollback of both files. Save a fresh fingerprint after confirmed publication and protect it separately. Never reconstruct lost trust from the backup pair during recovery. The drill exercises key retrieval and quarantine across processes on one machine. Live custody and separate hardware remain unverified.
 
+### Recovery without the project installation
+
+The [offline Windows recovery package](../../review/2026-12-14-catalogue-host/README.md) uses a separate interpreter and a code-only ZIP application to recover the two-slot synthetic catalogue. Verify the package digest independently before running it. Work on consistent offline copies, supply the retained fingerprint first and only release the generated unlock over a protected pipe after the verified application asks for it. Leave the result in quarantine. This procedure covers neither the desktop database nor the Obsidian vault.
+
+### Optional retirement in an exclusive test directory
+
+The [two-generation maintenance drill](../../review/2026-12-13-generation-retention/README.md) verifies current and previous versions before retiring a specific older pair of folders. Only an approved synthetic service that captured a sealed receipt while that version was current can use this procedure. Preserve receipts across interruptions. Unknown directories must remain untouched. There is no automatic cleanup or desktop rollout.
+
+For synthetic trials that must survive a worker exit, the [durable receipt procedure](../../review/2026-12-14-maintenance-restart/README.md) explicitly initializes a small encrypted queue alongside the catalogue slots. Record each confirmed version before the next write. At three receipts, an approved retirement can release the oldest one. After a worker exit, retry with a fresh fingerprint. Do not initialize over missing or damaged recovery state.
+
 ## Interrupted writes and retries
 
 The service stores a bounded resolution journal in the fake authority catalogue: principal, request ID, command hash and resolved target ID/revision. It stores no command text, values or grant there. Before dispatch, this pins the original correction/forget target. The existing authority provides durable mutation receipts and waits for publication before acknowledgement. A later edit cannot silently change an interrupted request's target revision.

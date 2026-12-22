@@ -4,6 +4,8 @@ For ordinary project conversation that saves to LYA’s encrypted store, use [au
 
 Use a dedicated local Obsidian vault for project knowledge. LYA reads UTF-8 Markdown in `Projects`, `Decisions`, and `Known Fixes`, including their visible subfolders. Use ordinary local files. Linked folders, hidden files, Windows reparse points and notes larger than 64 KiB are skipped. Keep the three folders within the 512-entry search budget.
 
+Markdown is plain text. The desktop selected-note backup excludes these files. The [synthetic restore rehearsal](../../review/2026-12-14-local-notes/README.md) uses a disposable folder and leaves the configured vault alone. See [Obsidian's backup guidance](https://obsidian.md/help/backup).
+
 Create the vault in Obsidian, then start LYA from PowerShell in the LYA checkout with the actual local folder path.
 
 ```powershell
@@ -24,6 +26,24 @@ The sample push provider accepted the request. Display on the sample phone is st
 
 Next step: Open the Owner app during an active approval request.
 ```
+
+## Desktop snapshots and changes
+
+After owner verification, use the exact note title, filename without the extension, or a unique alias. For example, a local `Projects/Harbor Lab.md` note could contain these rows.
+
+```text
+# Harbor Lab
+Aliases: Port / துறைமுகம்
+2026-02-28 | Status | Prototype
+2026-03-01 | Status | Testing
+2026-03-01 | Blocker | Replace cable
+```
+
+* **Obsidian snapshot Port as of 2026-02-28** returns the last recorded value of each dated field through that day. Omit the date for today's snapshot.
+* **What changed in Obsidian for Harbor Lab since 2026-02-28?** shows the status moving from Prototype to Testing and flags the new blocker.
+* **Obsidian changes Port since yesterday** compares yesterday's values with today's. You can also use **a week ago**, **7 days ago**, **2 weeks ago** or an ISO date. The laptop's local date sets the cutoff.
+
+Reports read one note and cite its path and entry dates. They cover status, decision, deadline, blocker, fix, next step, lead, location, colour and count. Multiple entries for a field represent successive values. A comparison shows net changes, so a change that was reversed disappears from the comparison. Use **Obsidian timeline Port status** to inspect intermediate entries. Use **Ask Obsidian** to search prose. Duplicate names or conflicting values at a comparison boundary require clarification or a note correction.
 
 ## Phone approval troubleshooting
 

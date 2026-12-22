@@ -1,0 +1,54 @@
+[
+  {
+    "stage": "encode",
+    "case": 0,
+    "stop_ms": 8.274,
+    "until_stop_ms": 85,
+    "stage_remaining_ms": 4693.225,
+    "until_cancelled_response_ms": 5706.843,
+    "original_status": 409,
+    "immediate_speech_status": 403,
+    "immediate_text_status": 403,
+    "session_verified": true,
+    "after_completion_status": 200
+  },
+  {
+    "stage": "generate_with_fallback",
+    "case": 1,
+    "stop_ms": 9.245,
+    "until_stop_ms": 4705.057,
+    "stage_remaining_ms": 955.028,
+    "until_cancelled_response_ms": 960.959,
+    "original_status": 409,
+    "immediate_speech_status": 403,
+    "immediate_text_status": 403,
+    "session_verified": true,
+    "after_completion_status": 200
+  },
+  {
+    "stage": "generate_with_fallback",
+    "case": 2,
+    "stop_ms": 8.782,
+    "until_stop_ms": 4727.45,
+    "stage_remaining_ms": 921.001,
+    "until_cancelled_response_ms": 926.753,
+    "original_status": 409,
+    "immediate_speech_status": 403,
+    "immediate_text_status": 403,
+    "session_verified": true,
+    "after_completion_status": 200
+  },
+  {
+    "stage": "encode",
+    "case": 3,
+    "stop_ms": 7.647,
+    "until_stop_ms": 78.611,
+    "stage_remaining_ms": 4466.954,
+    "until_cancelled_response_ms": 5402.618,
+    "original_status": 409,
+    "immediate_speech_status": 403,
+    "immediate_text_status": 403,
+    "session_verified": true,
+    "after_completion_status": 200
+  }
+]

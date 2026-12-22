@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-16",
+  "platform": "Windows",
+  "python_passed": [
+    "test_mobile_stop.StopChecks.test_expiry_during_transcription_denies_stop_and_late_response.test_expiry_during_transcription_denies_stop_and_late_response",
+    "test_mobile_stop.StopChecks.test_invalid_token_stop_rejected.test_invalid_token_stop_rejected",
+    "test_mobile_stop.StopChecks.test_stop_before_arrival_prevents_replay.test_stop_before_arrival_prevents_replay",
+    "test_mobile_stop.StopChecks.test_stop_wrong_id_overlap_and_late_cancel.test_stop_wrong_id_overlap_and_late_cancel",
+    "test_mobile_timing.TimingChecks.test_failures_cancellation_and_voice_fallback_are_measured.test_failures_cancellation_and_voice_fallback_are_measured",
+    "test_mobile_timing.TimingChecks.test_laptop_voice_stream_delivers_first_clip_while_synthesis_is_still_running.test_laptop_voice_stream_delivers_first_clip_while_synthesis_is_still_running",
+    "test_mobile_timing.TimingChecks.test_laptop_voice_stream_rechecks_cancellation_before_each_clip.test_laptop_voice_stream_rechecks_cancellation_before_each_clip",
+    "test_mobile_timing.TimingChecks.test_spoken_stages_and_content_free_header.test_spoken_stages_and_content_free_header",
+    "test_mobile_timing.TimingChecks.test_timers_are_thread_local_and_monotonic.test_timers_are_thread_local_and_monotonic",
+    "test_mobile_timing.TimingChecks.test_transcription_and_auth_rejection_do_not_reuse_other_stage_timings.test_transcription_and_auth_rejection_do_not_reuse_other_stage_timings"
+  ],
+  "node_passed": [
+    "recorded immediate retry responses trigger sign-in despite verified session",
+    "hypothetical conflict keeps the composer open without resending",
+    "genuine sign-in failures still lock, and a successful response stays in chat"
+  ],
+  "typed_retry_loopback": {
+    "statuses": [
+      [
+        "/stop",
+        200
+      ],
+      [
+        "/chat",
+        403
+      ],
+      [
+        "/stop",
+        200
+      ]
+    ],
+    "ui": {
+      "state": "locked",
+      "authShown": true,
+      "chatHidden": true,
+      "composerHidden": true,
+      "signIn": true
+    },
+    "verified_during_retry": true,
+    "cancelled_status": 409,
+    "new_chat_after_completion": 200
+  }
+}

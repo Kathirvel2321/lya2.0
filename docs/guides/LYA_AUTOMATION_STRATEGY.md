@@ -20,7 +20,7 @@ raise budgets, change schedules, approve jobs or choose executable programs.
 | What and why | A supported task kind and the intended result; unknown task kinds are refused |
 | When | Explicit daily start and report times, IANA time zone and missed-run grace |
 | Input scope | Named account/source, bounded lookback and cutoff; no implicit whole-account history |
-| Where | Desktop or Oracle; placement is checked at execution |
+| Where | Use desktop placement for the current local trial. The contract still recognizes legacy Oracle drafts. Placement is checked at execution. |
 | Private data | Separate explicit remote-processing permission, current account rights and protected report storage |
 | How far | Time, request, item, result-byte and reply-attempt caps |
 | What may change | Draft-only by default; exact approved catalogue for narrowly delegated replies |
@@ -119,11 +119,10 @@ zero-spend eligibility and protected report stores; a supervised isolated worker
 with hard process/network/resource limits remains required for production cutover.
 Public research and message bodies must never be executed as code or shell commands.
 
-Laptop-off work needs an online server and a deployed timer/worker. The existing
-Oracle instance is a candidate, not evidence of capacity, uptime or production
-qualification. This task installs no cloud service, OS timer, startup hook or paid
-resource. A phone/desktop client retrieves result references; it must not repeat
-server collection merely because another device opened the inbox.
+Work while the laptop is off requires an independently available worker and trigger.
+The [current plan](../../cloud/portable_notes/README.md) excludes Oracle. No online
+worker has been qualified for these contracts. Opening a result on another device
+must never repeat collection. No new cloud service, timer or startup hook is active.
 
 ## Outgoing links and notification receipts
 
@@ -156,6 +155,19 @@ Dismiss hides the result/notification; it does not delete a WhatsApp message,
 YouTube comment or external provider record. External website actions need their
 own registered capability and exact scope; opening a link does not authorize
 signups, posts, software installation or purchases.
+
+## Reviewing a lost acknowledgement
+
+The [review API](../../cloud/job_review.py) runs only when explicitly invoked by
+a trusted controller. The [Windows trial and operating procedure](../../review/2026-12-14-job-recovery/README.md)
+use disposable synthetic state. There is no account connector or live proof verifier.
+
+For a stopped worker, verify it has exited before using the existing recovery
+operation. If a send timed out and the run already requires review, revoke its
+grant. Obtain a trusted receipt and bind fresh owner approval to the exact review.
+The receipt may confirm the send, but cannot complete a missing report or activate
+a job. Without independent evidence leave the item unresolved. Do not use a new
+reminder to probe whether an earlier push succeeded.
 
 ## Data boundaries and implementation
 
@@ -193,7 +205,7 @@ must be designed before capacity is reached.
 3. Choose and connect the actual provider/accounts. Confirm whether requests arrive
    in WhatsApp, YouTube comments or both, and define important-message rules and
    exact link mappings. Obtain only the required account scopes.
-4. Stage one public-only scheduled job on the existing server, with observable
+4. Stage one public-only scheduled job on an approved no-charge host, with observable
    failures, bounded resource measurements, delivery receipts and rollback.
 5. Qualify one private read-only digest before enabling any delegated sending.
    Then qualify single-recipient catalogue replies, ambiguous outcomes/reconciliation

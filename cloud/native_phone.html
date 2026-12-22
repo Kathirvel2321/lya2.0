@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LYA iPhone sign-in</title>
+<style nonce="__NONCE__">
+:root{color-scheme:light dark;font:110% system-ui}
+main{max-width:28rem;margin:12vh auto;padding:1.5rem}button{font:inherit;padding:.65rem 1rem}
+</style>
+<main>
+<h1>LYA laptop access</h1>
+<p id="status" role="status">Loading passkey options…</p>
+<button id="verify" disabled>Continue with passkey</button>
+</main>
+<script nonce="__NONCE__">
+const button = document.querySelector('#verify');
+const status = document.querySelector('#status');
+const flow = location.hash.slice(1);
+history.replaceState(null, '', location.pathname);
+let options;
+const decode = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const encode = value => btoa(String.fromCharCode(...new Uint8Array(value)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function post(operation, data) {
+    const reply = await fetch('/native/' + operation, {
+        method: 'POST', credentials: 'omit', cache: 'no-store',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({flow, ...data})
+    });
+    if (!reply.ok) throw Error('Sign-in failed. Return to LYA and try again.');
+    return reply.json();
+}
+
+function prompt(next, message) {
+    options = next;
+    status.textContent = message;
+    button.disabled = false;
+}
+
+button.onclick = async () => {
+    button.disabled = true;
+    try {
+        const key = structuredClone(options.publicKey);
+        key.challenge = decode(key.challenge);
+        key.allowCredentials = key.allowCredentials.map(item => ({...item, id: decode(item.id)}));
+        const credential = await navigator.credentials.get({publicKey: key});
+        if (!credential) throw new DOMException('Cancelled', 'NotAllowedError');
+        const result = credential.response;
+        const response = {clientDataJSON: encode(result.clientDataJSON)};
+        response.authenticatorData = encode(result.authenticatorData);
+        response.signature = encode(result.signature);
+        response.userHandle = result.userHandle ? encode(result.userHandle) : null;
+        const next = await post('prove', {response: {
+            id: credential.id, rawId: encode(credential.rawId), type: credential.type, response,
+            clientExtensionResults: credential.getClientExtensionResults()
+        }});
+        if (next.ready) {
+            status.textContent = 'Returning to LYA…';
+            location.href = 'lya-laptop://verified?flow=' + encodeURIComponent(flow);
+        } else {
+            prompt(next, 'Use your passkey again to request laptop screen sharing.');
+        }
+    } catch (error) {
+        if (error.name === 'NotAllowedError') {
+            status.textContent = 'Passkey prompt cancelled. Continue to try again.';
+            button.disabled = false;
+        } else {
+            status.textContent = 'Sign-in failed. Return to LYA and try again.';
+        }
+    }
+};
+
+if (window.isSecureContext && navigator.credentials && /^[A-Za-z0-9_-]{43}$/.test(flow)) {
+    post('options', {}).then(next => prompt(next, 'Sign in with the passkey paired to this laptop.'))
+        .catch(error => status.textContent = error.message);
+} else {
+    status.textContent = 'Return to LYA and open a new sign-in session.';
+}
+</script>

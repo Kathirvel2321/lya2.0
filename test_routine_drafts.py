@@ -1,4 +1,5 @@
 """Routine review fixtures: disposable metadata, real offscreen Qt, no accounts."""
+from contextlib import closing
 import ast
 from dataclasses import replace
 import json
@@ -77,7 +78,7 @@ class StorageChecks(unittest.TestCase):
         key = self.store.save(Settings())
         self.assertEqual(self.store.save(Settings()), key)
         self.assertEqual(DraftStore(self.path).list(), [(key, Settings())])
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             tables = db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         self.assertEqual(tables, [('drafts',)])
         self.store.delete(key); self.assertEqual(self.store.list(), [])
@@ -89,19 +90,26 @@ class StorageChecks(unittest.TestCase):
         self.assertEqual(len(self.store.list()), MAX_DRAFTS)
 
     def test_unrelated_schema_and_tampered_settings_fail_closed(self):
-        with sqlite3.connect(self.path) as db: db.execute('CREATE TABLE valuable(data)')
+        with closing(sqlite3.connect(self.path)) as db, db: db.execute('CREATE TABLE valuable(data)')
         with self.assertRaises(ValueError): self.store.list()
         self.path.unlink()
         self.store.save(Settings())
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('UPDATE drafts SET settings=?', (Settings(start='16:00').canonical(),))
         with self.assertRaises(ValueError): self.store.list()
 
-    def test_links_and_invalid_delete_references_are_refused(self):
+    def test_link_is_refused(self):
         target = Path(self.temp.name) / 'actual.sqlite'; target.touch()
-        self.path.symlink_to(target)
+        try:
+            self.path.symlink_to(target)
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) == 1314:
+                self.skipTest('Windows denied file symlink creation')
+            raise
         with self.assertRaises(ValueError): self.store.save(Settings())
         self.assertEqual(target.read_bytes(), b'')
+
+    def test_invalid_delete_reference_is_refused(self):
         with self.assertRaises(ValueError): self.store.delete('arbitrary')
 
 

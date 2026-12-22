@@ -1,0 +1,86 @@
+{
+  "date": "2026-12-16",
+  "environment": "Windows, temporary vault, simulated providers",
+  "liveServices": false,
+  "node": {
+    "command": "node --test cloud/portable_notes/check_read_task.mjs cloud/portable_notes/check_verify_handoff.mjs cloud/portable_notes/check_operator_transport.mjs cloud/portable_notes/check_operator_pipe.mjs",
+    "passed": 27,
+    "failed": 0,
+    "skipped": 0,
+    "ms": 8498.2498,
+    "tests": [
+      "typed pipe matches pinned CLI requests without echoing identifiers, logs or failed responses",
+      "absent mode, duplicate fields, operation mismatch, bad encoding or oversize stop before fetch",
+      "changed operator source stops before fetch",
+      "sends single POST with exact URL, headers, redirect error, AbortSignal, and JSON body",
+      "enforces operation-specific allowed result states",
+      "rejects invalid input and missing fetchImpl before fetch with blocked",
+      "accepts boundary appId, token, and MAX_SAFE_INTEGER ownerId",
+      "maps HTTP statuses, redirects, and transport errors without retrying",
+      "aborts request after 10s timeout via AbortSignal and returns retry",
+      "bounds stream <=16 KiB before parsing and enforces strict UTF-8 JSON receipt",
+      "uncertain activation and revocation reconcile through inspection without replaying writes",
+      "returns revision-0..3 on success and rechecks owner then enabled last",
+      "accepts null-prototype plain record",
+      "blocks malformed inputs without reading store",
+      "blocks malformed store values including -0 revision",
+      "returns retry on store read failures across all steps",
+      "blocks on owner change during read",
+      "blocks on revocation during read",
+      "does not read revision on wrong identity or disabled",
+      "verified reads leave both stores, the queue and outbox untouched on all revisions",
+      "invalid approval, route, credentials or sample stops before any provider",
+      "an uncertain or pending receipt stays offline and is never repaired by readback",
+      "changed page, replaced text, stale paragraph or throttling prevents Telegram access",
+      "detects stale Telegram revision, wrong owner, revoked access and invalid receipt",
+      "a vault change during any request prevents a match or further requests",
+      "a new receipt even for the same revision invalidates the in-flight read",
+      "pipe uses the pinned CLI request shape and rejects ambiguous input without disclosure"
+    ]
+  },
+  "python": {
+    "file": "cloud/portable_notes/check_vault.py",
+    "passed": 1
+  },
+  "phoneDemo": {
+    "mode": "offline",
+    "liveServices": false,
+    "steps": [
+      {
+        "revision": 1,
+        "localReadback": "The sample garden uses blue planters.",
+        "simulatedNotion": "confirmed",
+        "simulatedTelegram": "/note harbor — Harbor garden (rev 1)\nThe sample garden uses blue planters.\nNext step — Label the seedlings."
+      },
+      {
+        "revision": 2,
+        "localReadback": "The sample garden uses green planters.",
+        "simulatedNotion": "confirmed",
+        "simulatedTelegram": "/note harbor — Harbor garden (rev 2)\nThe sample garden uses green planters.\nNext step — Water the seedlings."
+      },
+      {
+        "revision": 3,
+        "localReadback": "Removed",
+        "simulatedNotion": "confirmed",
+        "simulatedTelegram": "This sample note was removed."
+      }
+    ],
+    "finalAccess": "revoked",
+    "suggestions": [
+      {
+        "base": 1,
+        "target": 2,
+        "declinedFirst": true,
+        "acceptedLocally": true,
+        "publishedBeforeDelivery": 1
+      },
+      {
+        "base": 2,
+        "target": 3,
+        "declinedFirst": true,
+        "acceptedLocally": true,
+        "publishedBeforeDelivery": 2
+      }
+    ]
+  }
+}

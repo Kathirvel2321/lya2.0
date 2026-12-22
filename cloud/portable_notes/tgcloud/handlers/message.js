@@ -5,8 +5,8 @@ import { readRevision } from '../lib/revisions.js';
 export default async function message(update) {
   return receive(update, {
     owner: async () => {
-      if (await kv.get('notes:harbor:enabled', {consistent: true}) !== true) return null;
-      return kv.get('owner_id', {consistent: true});
+      const id = await kv.get('owner_id', {consistent: true});
+      return await kv.get('notes:harbor:enabled', {consistent: true}) === true ? id : null;
     },
     revision: () => readRevision(kv),
     send: payload => api.sendMessage(payload),

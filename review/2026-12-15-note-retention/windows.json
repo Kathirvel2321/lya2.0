@@ -1,0 +1,25 @@
+{
+  "liveServices": false,
+  "runs": [
+    {
+      "phoneChanges": false,
+      "retainedKeys": 3,
+      "ownerIdRetained": true,
+      "revision": 3,
+      "access": "revoked",
+      "proposalCount": 0,
+      "earlierNoteRepliesInFakeOutbox": 2,
+      "newRepliesAfterRevocation": 0
+    },
+    {
+      "phoneChanges": true,
+      "retainedKeys": 5,
+      "ownerIdRetained": true,
+      "revision": 3,
+      "access": "revoked",
+      "proposalCount": 2,
+      "earlierNoteRepliesInFakeOutbox": 2,
+      "newRepliesAfterRevocation": 0
+    }
+  ]
+}

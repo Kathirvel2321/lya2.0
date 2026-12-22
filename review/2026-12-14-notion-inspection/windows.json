@@ -1,0 +1,128 @@
+{
+  "date": "2026-12-14",
+  "platform": "Windows",
+  "node": "22.23.2",
+  "apiVersion": "2026-12-01",
+  "syntheticOnly": true,
+  "liveServices": false,
+  "readinessChange": false,
+  "publishedPageFixture": {
+    "before": [
+      "GET blocks",
+      "PATCH blocks",
+      "GET blocks"
+    ],
+    "after": [
+      "GET pages"
+    ]
+  },
+  "nodeRun": {
+    "command": "npm --prefix cloud/portable_notes test",
+    "exitCode": 0,
+    "passed": [
+      "SAMPLE_NOTE is frozen and matches the exact synthetic fixture",
+      "renderObsidianNote builds Projects/harbor.md with Next step and revision",
+      "renderNotionDraftPayload builds a private draft payload with plain Markdown and no links",
+      "renderTelegramReply builds the /note harbor plain text reply",
+      "rejects extra user fields, altered contents, and invalid shapes",
+      "only an exact configured owner can see the fixed sample in private chat",
+      "untrusted accessors are rejected without evaluating them",
+      "owner revocation or replacement during lookup prevents a reply",
+      "owner revocation remains terminal after an earlier enable loses the race",
+      "only the first operator can bind an empty store, even with concurrent setup",
+      "failed readback never claims success, safe retry preserves the committed revision",
+      "lost setup responses reconcile by consistent reads without repeating an insert",
+      "rejects malformed, extra, non-safe-int, and accessor inputs",
+      "inspect never writes and reports state accurately",
+      "prepare initializes empty, resumes partial, preserves revision",
+      "enable updates only prepared rev 0 and replays idempotently",
+      "revoke is terminal even with damaged revision and blocks reactivation",
+      "revoke wins even if a simultaneous activation commits first",
+      "prepared and partial states never authorize lookup or publication",
+      "approval, exact content, separate paths and explicit deletion precede all writes",
+      "a different empty vault cannot remove a note from an existing queue",
+      "file changes during inspection or provider write prevent subsequent requests",
+      "a changed paragraph needs review and explicit resume, which cannot override a conflict",
+      "operator CLI rejects extra flags, malformed and oversized input without echoing it",
+      "default command rehearses the three phases with the active reader and no live connections",
+      "requires both approved and syntheticOnly flags to be strictly true",
+      "delivers revisions 1, 2, 3 when deliver and status agree and send confirms exactly",
+      "does not send for non-confirmed or non-matching queue states",
+      "does not send when deliver and status disagree on confirmed revision",
+      "handles send exact match suffixes and rejects mismatched confirmation strings",
+      "checks queue status again after await and reflects post-send changes",
+      "handles queue and send errors safely without throwing",
+      "re-sends current confirmed revision on repeated invocation for idempotent retry",
+      "read-only inspection accepts only known revisions and returns no remote data",
+      "published, renamed, moved to a database or ambiguous destinations stop before write reservation",
+      "read-only checks bound page and list responses, suppress errors and respect service delays",
+      "publication detected after PATCH blocks Telegram until explicit review and fresh readback",
+      "inspection CLI takes only the authorized Notion input and omits IDs, text and token",
+      "matchesSamplePage accepts valid workspace and page_id parents",
+      "matchesSamplePage rejects invalid metadata, parent, title, and shapes",
+      "onlyChild returns single block or null on invalid payloads",
+      "staged projects are separate, pinned and never overlaid",
+      "cold owner lookup follows delivered changes with no desktop files, operator code or credentials",
+      "creation, correction and removal are ordered and verified on the same paragraph",
+      "lost reply and restart reconcile without a second mutation",
+      "429 waits across restart and never forwards an obsolete queued version",
+      "removal during a slow GET prevents sending the old note, independent worker stays idle",
+      "removal after an uncertain PATCH does not republish an intermediate revision",
+      "different destination, hand edit, foreign block, child, link and oversized data cannot be overwritten",
+      "repeated transient failures are finite, manual retry still honors the provider wait",
+      "Telegram lookup reads only an explicit current revision and fails closed when missing",
+      "a stale readback cannot confirm a patch or trigger a duplicate write on recovery",
+      "authorization, redirects and permanent failures block before any write",
+      "verified Notion revisions drive matching synthetic Telegram replies through removal",
+      "reads valid revision 1 LF and revision 2 CRLF as canonical LF",
+      "revision 3 returns null only when file is absent in valid parent",
+      "rejects invalid revisions, traversal, unknown content, utf8, size, types",
+      "rejects vault directory aliases",
+      "rejects a file hard link",
+      "only an enabled bot with an existing owner and a closed input can advance",
+      "transport requires a matching app and refuses ambiguous, stale or missing receipts",
+      "official CLI serializes only the approved modules and a number, and the bot reads the latest revision",
+      "restart binds both destinations, rechecks Notion and preserves provider delay on bot retry",
+      "readRevision validates values and fails closed",
+      "advanceRevision blocks invalid flags, targets, and corrupt/missing state",
+      "advanceRevision enforces monotone skips, replays, and terminal 3",
+      "advanceRevision resolves CAS races and uncertain writes by readback without loops",
+      "a successful update overtaken by a removal is never reported current"
+    ],
+    "skipped": [
+      "rejects a file symlink # SKIP Link creation denied"
+    ],
+    "failures": 0
+  },
+  "pythonRun": {
+    "command": ".\\.venv-ui\\Scripts\\python.exe -I -B cloud/portable_notes/check_vault.py -v",
+    "passed": [
+      "test_same_synthetic_revision_across_all_renderers"
+    ]
+  },
+  "demo": {
+    "mode": "offline",
+    "liveServices": false,
+    "steps": [
+      {
+        "revision": 1,
+        "localReadback": "The sample garden uses blue planters.",
+        "simulatedNotion": "confirmed",
+        "simulatedTelegram": "/note harbor — Harbor garden (rev 1)\nThe sample garden uses blue planters.\nNext step — Label the seedlings."
+      },
+      {
+        "revision": 2,
+        "localReadback": "The sample garden uses green planters.",
+        "simulatedNotion": "confirmed",
+        "simulatedTelegram": "/note harbor — Harbor garden (rev 2)\nThe sample garden uses green planters.\nNext step — Water the seedlings."
+      },
+      {
+        "revision": 3,
+        "localReadback": "Removed",
+        "simulatedNotion": "confirmed",
+        "simulatedTelegram": "This sample note was removed."
+      }
+    ],
+    "finalAccess": "revoked"
+  }
+}

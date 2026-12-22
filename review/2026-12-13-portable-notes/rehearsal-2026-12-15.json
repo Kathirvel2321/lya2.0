@@ -1,0 +1,25 @@
+{
+  "mode": "offline",
+  "liveServices": false,
+  "steps": [
+    {
+      "revision": 1,
+      "localReadback": "The sample garden uses blue planters.",
+      "simulatedNotion": "confirmed",
+      "simulatedTelegram": "/note harbor — Harbor garden (rev 1)\nThe sample garden uses blue planters.\nNext step — Label the seedlings."
+    },
+    {
+      "revision": 2,
+      "localReadback": "The sample garden uses green planters.",
+      "simulatedNotion": "confirmed",
+      "simulatedTelegram": "/note harbor — Harbor garden (rev 2)\nThe sample garden uses green planters.\nNext step — Water the seedlings."
+    },
+    {
+      "revision": 3,
+      "localReadback": "Removed",
+      "simulatedNotion": "confirmed",
+      "simulatedTelegram": "This sample note was removed."
+    }
+  ],
+  "finalAccess": "revoked"
+}

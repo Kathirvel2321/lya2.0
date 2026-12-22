@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test check.mjs check_queue.mjs check_versions.mjs check_handoff.mjs check_transport.mjs"
+    "demo": "node pilot.mjs",
+    "demo:phone": "node demo_phone.mjs",
+    "test": "node --test check.mjs check_queue.mjs check_versions.mjs check_handoff.mjs check_transport.mjs check_source.mjs check_delivery.mjs check_control.mjs check_phone.mjs check_notion_target.mjs check_inspection.mjs check_operator_transport.mjs check_operator_pipe.mjs check_paired_receipt.mjs check_restart.mjs check_proposal.mjs check_phone_review.mjs check_read_task.mjs check_verify_handoff.mjs"
   },
   "devDependencies": {
     "@tgcloud/cli": "0.3.0"

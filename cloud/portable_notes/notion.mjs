@@ -1,9 +1,9 @@
 // Only the finite, synthetic revision sequence can leave this adapter.
 import { createHash } from 'node:crypto';
-import { notionParagraph } from './tgcloud/lib/sample.js';
+import { notionParagraph, renderSyncDraftPayload } from './tgcloud/lib/sample.js';
+import { matchesSamplePage, onlyChild, singlePlainText, isUuid } from './notion_target.mjs';
 
 export const NOTION_VERSION = '2026-12-01';
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const BLOCKED = Object.freeze({status: 'blocked'});
 
@@ -36,13 +36,13 @@ function extractPlainParagraphText(payload, expectedBlockId, expectedPageId) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
   if (payload.object !== 'block') return null;
 
-  if (typeof payload.id !== 'string' || !UUID_RE.test(payload.id)) return null;
+  if (!isUuid(payload.id)) return null;
   if (payload.id.toLowerCase() !== expectedBlockId) return null;
 
   const parent = payload.parent;
   if (!parent || typeof parent !== 'object' || Array.isArray(parent)) return null;
   if (parent.type !== 'page_id') return null;
-  if (typeof parent.page_id !== 'string' || !UUID_RE.test(parent.page_id)) return null;
+  if (!isUuid(parent.page_id)) return null;
   if (parent.page_id.toLowerCase() !== expectedPageId) return null;
 
   if (payload.type !== 'paragraph') return null;
@@ -53,45 +53,31 @@ function extractPlainParagraphText(payload, expectedBlockId, expectedPageId) {
   const paragraph = payload.paragraph;
   if (!paragraph || typeof paragraph !== 'object' || Array.isArray(paragraph)) return null;
 
-  const richText = paragraph.rich_text;
-  if (!Array.isArray(richText) || richText.length !== 1) return null;
-
-  const span = richText[0];
-  if (!span || typeof span !== 'object' || Array.isArray(span)) return null;
-  if (span.type !== 'text') return null;
-  if (span.href !== undefined && span.href !== null) return null;
-  if (span.mention !== undefined || span.equation !== undefined) return null;
-
-  const textObj = span.text;
-  if (!textObj || typeof textObj !== 'object' || Array.isArray(textObj)) return null;
-  if (textObj.link !== undefined && textObj.link !== null) return null;
-  if (typeof textObj.content !== 'string') return null;
-  if (span.plain_text !== undefined && span.plain_text !== textObj.content) return null;
-
-  if (span.annotations !== undefined) {
-    const a = span.annotations;
-    if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
-    if (a.bold || a.italic || a.strikethrough || a.underline || a.code) return null;
-    if (a.color !== undefined && a.color !== 'default') return null;
-  }
-
   if (paragraph.color !== undefined && paragraph.color !== 'default') return null;
-  return textObj.content;
+  return singlePlainText(paragraph.rich_text);
+}
+
+export function notionDestination(pageId, blockId) {
+  if (!isUuid(pageId) || !isUuid(blockId) || blockId.toLowerCase() === pageId.toLowerCase()) {
+    throw Error('Invalid sample destination.');
+  }
+  return createHash('sha256').update(pageId.toLowerCase() + '/' + blockId.toLowerCase()).digest('hex');
 }
 
 export function makeNotionAdapter({blockId, pageId, token, fetchImpl, approved, syntheticOnly} = {}) {
   if (approved !== true || syntheticOnly !== true || typeof fetchImpl !== 'function' ||
       typeof token !== 'string' || !/^[!-~]{1,4096}$/.test(token) ||
-      ![blockId, pageId].every(id => typeof id === 'string' && UUID_RE.test(id)) ||
+      ![blockId, pageId].every(isUuid) ||
       blockId.toLowerCase() === pageId.toLowerCase()) {
     throw new Error('Explicit synthetic authorization and one configured Notion block are required.');
   }
   blockId = blockId.toLowerCase();
   pageId = pageId.toLowerCase();
-  const destination = createHash('sha256').update(pageId + '/' + blockId).digest('hex');
-  const url = 'https://api.notion.com/v1/blocks/' + blockId;
+  const destination = notionDestination(pageId, blockId);
+  const api = 'https://api.notion.com/v1/';
+  const title = renderSyncDraftPayload().pages[0].properties.title;
 
-  async function request(method, content) {
+  async function request(method, path, content) {
     const headers = {Authorization: 'Bearer ' + token, 'Notion-Version': NOTION_VERSION};
     const options = {method, headers, redirect: 'error', signal: AbortSignal.timeout(10000)};
     if (method === 'PATCH') {
@@ -100,7 +86,7 @@ export function makeNotionAdapter({blockId, pageId, token, fetchImpl, approved, 
     }
     let response;
     try {
-      response = await fetchImpl(url, options);
+      response = await fetchImpl(api + path, options);
       if (response.redirected || response.status !== 200) {
         await response.body?.cancel().catch(() => {});
         if (!response.redirected && ([408, 409, 429].includes(response.status) || response.status >= 500)) {
@@ -108,13 +94,25 @@ export function makeNotionAdapter({blockId, pageId, token, fetchImpl, approved, 
         }
         throw BLOCKED;
       }
-      const data = await boundedBody(response);
-      const text = extractPlainParagraphText(data, blockId, pageId);
-      if (text === null) throw BLOCKED;
-      return text;
+      return await boundedBody(response);
     } catch (error) {
       if (error === BLOCKED || error?.status === 'retry') throw error;
       throw retry();
+    }
+  }
+
+  // The page check can detect web publication. Sharing and inherited permissions
+  // still need separate review. Never scan further pages or return remote text.
+  async function inspect() {
+    try {
+      const page = await request('GET', 'pages/' + pageId);
+      if (!matchesSamplePage(page, pageId, title)) return BLOCKED;
+      const list = await request('GET', 'blocks/' + pageId + '/children?page_size=2');
+      const text = extractPlainParagraphText(onlyChild(list), blockId, pageId);
+      const revision = [0, 1, 2, 3].find(n => notionParagraph(n) === text);
+      return revision === undefined ? BLOCKED : {status: 'matched', revision};
+    } catch (error) {
+      return error?.status === 'retry' ? retry(String(error.retryAfter)) : BLOCKED;
     }
   }
 
@@ -122,23 +120,26 @@ export function makeNotionAdapter({blockId, pageId, token, fetchImpl, approved, 
     if (![1, 2, 3].includes(desired) || !Number.isInteger(confirmed) || confirmed < 0 ||
         confirmed > desired || !Number.isInteger(attempted) || typeof beforePatch !== 'function') return BLOCKED;
     try {
-      const current = await request('GET');
-      const target = notionParagraph(desired);
-      if (current === target) return {status: 'confirmed'};
+      const current = await inspect();
+      if (current.status !== 'matched') return current;
+      const {revision} = current;
+      if (revision === desired) return {status: 'confirmed'};
       // Replaying a completed export must never repair or overwrite a remote edit.
       if (confirmed === desired) return BLOCKED;
-      const revision = [0, 1, 2, 3].find(n => notionParagraph(n) === current);
-      if (revision === undefined || revision < confirmed || revision >= desired ||
+      if (revision < confirmed || revision >= desired ||
           (revision !== confirmed && !(attempted & (1 << revision)))) return BLOCKED;
-      if (!beforePatch()) return {status: 'superseded'};
-      await request('PATCH', target);
-      const verified = await request('GET');
-      if (verified === target) return {status: 'confirmed'};
-      return verified === current ? retry() : BLOCKED;
+      if (beforePatch() !== true) return {status: 'superseded'};
+      const target = notionParagraph(desired);
+      const written = await request('PATCH', 'blocks/' + blockId, target);
+      if (extractPlainParagraphText(written, blockId, pageId) !== target) return BLOCKED;
+      const verified = await inspect();
+      if (verified.status !== 'matched') return verified;
+      if (verified.revision === desired) return {status: 'confirmed'};
+      return verified.revision === revision ? retry() : BLOCKED;
     } catch (error) {
       return error?.status === 'retry' ? retry(String(error.retryAfter)) : BLOCKED;
     }
   }
 
-  return Object.freeze({destination, publish});
+  return Object.freeze({destination, inspect, publish});
 }

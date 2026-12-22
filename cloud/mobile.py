@@ -131,6 +131,7 @@ class Connection:
     laptop_hosted = False
     lock_workstation = None
     screen_share = None
+    native_phone = None
     website_opener = None
     website_researcher = None
     stream_speaker = None
@@ -200,7 +201,7 @@ class Connection:
                                         session_token=session_token if session_bound else None)
             return dict(ticket=ticket,phase='create' if mode=='pair' else 'get',**dict(options))
 
-    def complete(self,ticket,response,*,lock_session=None,screen_session=None):
+    def complete(self,ticket,response,*,lock_session=None,screen_session=None,attended_screen=False):
         with self.lock:
             c=self.ceremonies.pop(ticket,None)
             if not c or self.clock()>=c['until']:raise PermissionError('Passkey attempt expired; retry.')
@@ -257,7 +258,7 @@ class Connection:
             if c['mode'] == 'share-screen':
                 s = self.session(screen_session)
                 return {'share': self.screen_share.request(screen_session, s['until'] - self.clock(),
-                                                           owner_stamp=s['stamp'])}, None
+                                                           owner_stamp=None if attended_screen else s['stamp'])}, None
             if c['mode']=='link':
                 self.links.approve(c['token'],c['record']['stamp'])
                 return {'linked':True},None
@@ -646,6 +647,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.boundary()
             laptop = self.server.app.laptop_hosted
+            if (self.path == '/native/authorize' and self.server.app.native_phone is not None
+                    and self.server.app.screen_share is not None):
+                page = Path(__file__).with_name('native_phone.html').read_text(encoding='utf-8')
+                return self.send(200, page, 'text/html; charset=utf-8')
             if self.path=='/':
                 page = Path(__file__).with_name('mobile.html').read_text(encoding='utf-8')
                 if laptop:
@@ -691,6 +696,11 @@ class Handler(BaseHTTPRequestHandler):
             data=json.loads(raw,object_pairs_hook=unique)
             if type(data) is not dict:raise ValueError('Invalid request.')
             app=self.server.app
+            if self.path in ('/native/start', '/native/options', '/native/prove', '/native/exchange'):
+                if app.native_phone is None:
+                    raise PermissionError('Native screen sharing is unavailable.')
+                body,cookie=app.native_phone.request(self.path.removeprefix('/native/'),data)
+                return self.send(200,body,cookie=cookie)
             if self.path=='/auth/begin' and set(data)<= {'mode','token'} and 'mode' in data:
                 session = self.token() if data['mode'] in ('owner', 'lock-laptop', 'share-screen') else None
                 return self.send(200,app.begin(data['mode'],data.get('token'),session))

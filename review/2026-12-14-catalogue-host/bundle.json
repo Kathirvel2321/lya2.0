@@ -1,0 +1,22 @@
+{
+  "synthetic_only": true,
+  "bytes": 145257,
+  "sha256": "7f5d117627e03f7f82be6eb53f6bf13cec08019272a8d0ee6894d3d06bcfd667",
+  "members": {
+    "__main__.py": "07fa6569d22c4272af1e1b1272961faf8ca1ca8d5f2205210bcfd0cb672c14f8",
+    "brain/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "brain/catalogue_pin.py": "287ab3eb3f553af5c604a0803ab9d22e4790e4288ac03d7766ec1af6ce6aa918",
+    "brain/conversation.py": "2b9f3381fc6af93013409eff2bbfe0f62692d130ba349b0a7d4c24e9388e6a2e",
+    "brain/memory_authority.py": "a8764e9dbc2ae0d2043c5e28af5d5273181e6f800a0c2bfedc5e7b715aa4c656",
+    "brain/memory_authority_transfer.py": "912a2a05e91b10e41d6296f80376ca9ef4bad2db41e976cb73d469eef82e966e",
+    "brain/memory_catalogue_backup.py": "82b1662c934d092ded273f5ada6716de65455a40cde2594c50c6799ac9007ff7",
+    "brain/memory_custody.py": "683434589c80e4157b0e0d5936b154940243c3e42f00105c5a0222b2fb8f88f5",
+    "brain/memory_prototype.py": "4603af22320cbec471e517b15385eaa5ba6f72ab41fada4759bbb54cfd16efd8",
+    "brain/memory_publication_authority.py": "fc98a4fd0fc16faba10171811ff128c9f1cb20b22bbb64b7451602d03891e821",
+    "brain/memory_recovery.py": "a19c9d7e176c47207ca7ad20a9cb9e8ff92f68d0588e903f3606097a70ff8ed9",
+    "brain/memory_recovery_latest.py": "33f3c96c57583701531d8bbe272ac139c3ec2b1e7cd708ada508dbdac5e8d117",
+    "brain/memory_recovery_pack.py": "728d9d632d8d4d27f204a401338606056461d11625c01c63aff0c14b00ae07e9",
+    "brain/memory_recovery_trust.py": "346fcb8dc4f25cfdfe152891f43b3788f5a3aaf26d5b7c0806f3ba40da6bb9bd",
+    "brain/memory_repository.py": "6b729701b15417941b75e237ddf2d265320a9d435cc4c450bbe306a35be4f9c2"
+  }
+}

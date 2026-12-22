@@ -1,4 +1,5 @@
 """Task-governance lab: fake owner proof/accounts, temporary metadata and in-memory private reports."""
+from contextlib import closing
 from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
@@ -135,10 +136,10 @@ class EngineChecks(unittest.TestCase):
         self.assertIn(result['report'],self.reports.values)
         self.assertEqual(result['started'],START);self.assertEqual(result['finished'],START)
         self.assertEqual(result['usage']['items'],1)
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             self.assertEqual(db.execute('SELECT digest FROM contracts').fetchone()[0],self.job.digest())
         self.assertNotIn(b'PRIVATE_FAKE_MESSAGE_CANARY',self.path.read_bytes())
-        with sqlite3.connect(self.path) as db:self.assertEqual(db.execute('SELECT state FROM outbox').fetchone()[0],'pending')
+        with closing(sqlite3.connect(self.path)) as db, db:self.assertEqual(db.execute('SELECT state FROM outbox').fetchone()[0],'pending')
 
     def test_restart_and_second_worker_cannot_repeat_same_slot(self):
         self.enable();first=self.execute_fixture();second=self.execute_fixture()
@@ -234,7 +235,7 @@ class EngineChecks(unittest.TestCase):
         def send(*args):self.store.revoke(job,self.proof);return 'c'*64
         self.connector.send_approved_link=send
         self.assertEqual(self.execute_fixture(job)['state'],'blocked')
-        with sqlite3.connect(self.path) as db:self.assertEqual(db.execute('SELECT state FROM actions').fetchone()[0],'sent')
+        with closing(sqlite3.connect(self.path)) as db, db:self.assertEqual(db.execute('SELECT state FROM actions').fetchone()[0],'sent')
 
     def test_commit_checks_revocation_atomically_after_report_write(self):
         self.enable();old=self.reports.write
@@ -242,7 +243,7 @@ class EngineChecks(unittest.TestCase):
             reference=old(*args);self.store.revoke(self.job,self.proof);return reference
         self.reports.write=write
         self.assertEqual(self.execute_fixture()['state'],'blocked')
-        with sqlite3.connect(self.path) as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM outbox').fetchone()[0],0)
+        with closing(sqlite3.connect(self.path)) as db, db:self.assertEqual(db.execute('SELECT COUNT(*) FROM outbox').fetchone()[0],0)
 
     def test_exception_details_do_not_leak_private_messages_into_ledger(self):
         self.enable()
@@ -256,12 +257,12 @@ class EngineChecks(unittest.TestCase):
             job=replace(self.job,id='filter_'+str(index),notification_filter=mode);self.enable(job)
             self.connector.important,self.connector.uncertain=important,uncertain
             run=self.execute_fixture(job)
-            with sqlite3.connect(self.path) as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM outbox WHERE run=?',(run['id'],)).fetchone()[0],expected)
+            with closing(sqlite3.connect(self.path)) as db, db:self.assertEqual(db.execute('SELECT COUNT(*) FROM outbox WHERE run=?',(run['id'],)).fetchone()[0],expected)
 
     def test_partial_collection_is_labelled_partial_and_queues_a_report(self):
         self.enable();self.connector.partial=True;self.connector.important=0
         self.assertEqual(self.execute_fixture()['state'],'partial')
-        with sqlite3.connect(self.path) as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM outbox').fetchone()[0],1)
+        with closing(sqlite3.connect(self.path)) as db, db:self.assertEqual(db.execute('SELECT COUNT(*) FROM outbox').fetchone()[0],1)
 
     def test_notification_waits_until_seven_and_requests_once(self):
         self.enable();run=self.execute_fixture();notifier=Mock();notifier.zero_spend=True;notifier.preflight.return_value=True;notifier.notify_owner.return_value='d'*64
@@ -286,10 +287,10 @@ class EngineChecks(unittest.TestCase):
         self.enable();run=self.execute_fixture()
         with self.assertRaises(PermissionError):self.store.inbox_decision(self.job,run['id'],'dismiss','no proof',self.now)
         self.store.inbox_decision(self.job,run['id'],'later',self.proof,self.now,until=NOTIFY+3600)
-        with sqlite3.connect(self.path) as db:self.assertEqual(db.execute('SELECT due FROM outbox').fetchone()[0],NOTIFY+3600)
+        with closing(sqlite3.connect(self.path)) as db, db:self.assertEqual(db.execute('SELECT due FROM outbox').fetchone()[0],NOTIFY+3600)
         self.store.inbox_decision(self.job,run['id'],'keep',self.proof,self.now)
         self.store.inbox_decision(self.job,run['id'],'dismiss',self.proof,self.now)
-        with sqlite3.connect(self.path) as db:self.assertEqual(db.execute('SELECT state FROM outbox').fetchone()[0],'dismissed')
+        with closing(sqlite3.connect(self.path)) as db, db:self.assertEqual(db.execute('SELECT state FROM outbox').fetchone()[0],'dismissed')
         with self.assertRaises(ValueError):self.store.inbox_decision(self.job,run['id'],'later',self.proof,self.now,until=self.now+25*3600)
 
     def test_recovery_fences_old_worker_and_never_replays_inflight_run(self):
@@ -340,10 +341,10 @@ class EngineChecks(unittest.TestCase):
         self.assertEqual(sink.purge(self.now+3601),1)
 
     def test_public_report_sink_refuses_an_unrelated_existing_database(self):
-        with sqlite3.connect(self.path) as db:db.execute('CREATE TABLE other_data(value TEXT)')
+        with closing(sqlite3.connect(self.path)) as db, db:db.execute('CREATE TABLE other_data(value TEXT)')
         public=Job('public_fixture',1,'technology_updates','oracle','public','18:00','19:00',owner='owner_fake')
         with self.assertRaises(ValueError):PublicReports(self.path).write(public,'a'*64,b'public',self.now+100)
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             self.assertEqual(db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall(),[('other_data',)])
 
     def test_public_news_adapter_runs_under_same_daily_contract_without_models(self):

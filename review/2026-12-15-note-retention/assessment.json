@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "as_of": "2026-12-15",
+  "max_age_days": 30,
+  "status": "blocked",
+  "checks": [
+    {
+      "id": "synthetic_scope",
+      "status": "verified",
+      "observed_on": "2026-12-13"
+    },
+    {
+      "id": "obsidian_local_readback",
+      "status": "verified",
+      "observed_on": "2026-12-13"
+    },
+    {
+      "id": "notion_free_workspace",
+      "status": "partial",
+      "observed_on": "2026-12-13"
+    },
+    {
+      "id": "notion_private_block_readback",
+      "status": "partial",
+      "observed_on": "2026-12-13"
+    },
+    {
+      "id": "telegram_no_charge_access",
+      "status": "blocked",
+      "observed_on": "2026-12-13"
+    },
+    {
+      "id": "telegram_owner_binding",
+      "status": "partial",
+      "observed_on": "2026-12-13"
+    },
+    {
+      "id": "provider_handoff",
+      "status": "partial",
+      "observed_on": "2026-12-13"
+    },
+    {
+      "id": "laptop_off_recall",
+      "status": "blocked",
+      "observed_on": "2026-12-13"
+    },
+    {
+      "id": "backup_cost_and_destination",
+      "status": "partial",
+      "observed_on": "2026-12-13"
+    },
+    {
+      "id": "independent_latest_state",
+      "status": "partial",
+      "observed_on": "2026-12-13"
+    },
+    {
+      "id": "separate_key_custody",
+      "status": "partial",
+      "observed_on": "2026-12-13"
+    },
+    {
+      "id": "clean_host_restore",
+      "status": "partial",
+      "observed_on": "2026-12-13"
+    }
+  ],
+  "profile": "portable-notes"
+}

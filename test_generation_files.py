@@ -174,6 +174,35 @@ class InspectGenerationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 inspect_generation(obj_dir, pub_dir)
 
+    @unittest.skipUnless(os.name == "nt", "Windows directory junction")
+    def test_junction_in_ancestor_rejected(self) -> None:
+        import _winapi
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = root / "real"
+            base.mkdir()
+            obj, pub = _create_valid_fixture(base)
+            link = root / "alias"
+            _winapi.CreateJunction(str(base), str(link))
+            try:
+                self.assertTrue(link.is_junction())
+                with self.assertRaises(ValueError):
+                    inspect_generation(link / "object", pub)
+                self.assertEqual((obj / "live.sqlite").read_bytes(), b"sqlite-payload")
+            finally:
+                link.rmdir()
+
+    def test_same_bytes_but_different_file_identity_refused(self) -> None:
+        with TemporaryDirectory() as tmp:
+            obj, pub = _create_valid_fixture(Path(tmp))
+            manifest = inspect_generation(obj, pub)
+            path = obj / "live.sqlite"
+            old = Path(tmp) / "original"
+            path.rename(old)
+            path.write_bytes(old.read_bytes())
+            with self.assertRaises(ValueError):
+                inspect_generation(obj, pub, expected=manifest)
+
     def test_symlink_file_and_ancestor_rejected(self) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

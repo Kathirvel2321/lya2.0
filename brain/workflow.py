@@ -227,6 +227,77 @@ class Brain:
             command = re.sub(r'^lya[ ,]+', '', low.strip(' .!?'))
             from brain.phone_intent import phone_intent
             from brain import project_memory
+            # Explicit local commands stay out of phone intents, model prompts and chat history.
+            request = re.sub(r'^(?:private:\s*)?(?:(?:hey\s+)?(?:lya|buddy)[, ]+)?(?:please\s+)?'
+                             r'(?:(?:can|could|would) you )?(?:please )?', '', ' '.join(text.split()), flags=re.I)
+            advanced = re.fullmatch(r'(obsidian answer|obsidian timeline|obsidian changes|obsidian snapshot|'
+                                    r'what changed in obsidian for|brief me on project|plan my day|'
+                                    r'plan a session for project)'
+                                    r'\b[: ]*(.*)', request, re.I | re.S)
+            if advanced:
+                private_request = True
+                operation = advanced[1].casefold()
+                argument = advanced[2].strip().rstrip('.?!').strip()
+                stages.append('authorize')
+                owner_id = self._authorize('tasks' if operation == 'plan my day' else 'memory_read', text)
+                check()
+                from storage import store
+                if operation == 'plan my day':
+                    from brain import day_plan, tasks
+                    budget, default = day_plan.limits(argument.casefold())
+                    stages.extend(['read_open_tasks', 'plan_day'])
+                    rows = tasks.list_tasks(owner_id, db_path=self.db_path)
+                    body = day_plan.render(rows, budget, default, check)
+                    route = 'local-tasks'
+                elif operation in ('brief me on project', 'plan a session for project'):
+                    if not project_memory.enabled():
+                        return result('Project memory is turned off on this desktop.', 'blocked')
+                    planning = operation == 'plan a session for project'
+                    if planning:
+                        from brain import day_plan, tasks
+                        scope, budget, default = day_plan.session_request(argument)
+                        if self._authorize('tasks', text) != owner_id:
+                            raise PermissionError('Owner access changed. Verify again.')
+                        check()
+                    else:
+                        if not re.fullmatch(project_memory.NAME, argument, re.I | re.ASCII):
+                            return result('Name one project, for example “Brief me on project Atlas”.', 'project-memory')
+                        scope = argument.casefold().replace(' ', '-')
+                    stages.append('gather_project_notes')
+                    body = project_memory.briefing(owner_id, scope, db_path=self.db_path, now=now, check=check)
+                    if planning:
+                        check()
+                        stages.extend(['read_open_tasks', 'plan_project_session'])
+                        rows = tasks.list_tasks(owner_id, db_path=self.db_path)
+                        body += '\n\n' + day_plan.render(rows, budget, default, check, project=scope)
+                    route = 'project-memory'
+                else:
+                    from brain.dated_recall import lookup, report
+                    stages.append('retrieve_dated_facts')
+                    today = datetime.fromtimestamp(now).date()
+                    try:
+                        if operation in ('obsidian changes', 'what changed in obsidian for', 'obsidian snapshot'):
+                            reply = report(argument, today=today, changes=operation != 'obsidian snapshot',
+                                           check=check)
+                        else:
+                            reply = lookup(argument, today=today, timeline=operation == 'obsidian timeline',
+                                           check=check)
+                    except InterruptedError:
+                        raise
+                    except OSError:
+                        return result('I could not read the local Obsidian vault.', 'blocked')
+                    body, route = reply.text, 'obsidian'
+                    stages.append('dated_' + reply.state)
+                check()
+                owner = store.get_person(owner_id, db_path=self.db_path)
+                if not owner or not owner['active'] or owner['role'] != 'admin':
+                    raise PermissionError('Owner access changed. Verify again.')
+                if request_session.owner_binding:
+                    from security.owner_push import binding
+                    key = store.get_owner_passkey(self.db_path)
+                    if not key or request_session.owner_binding != binding(key):
+                        raise PermissionError('The verified phone changed. Verify again.')
+                return result(body, route)
             auto_memory = project_memory.enabled()
             if auto_memory and self.session.owner_binding and not self.project_focus_loaded:
                 owner_id = self._authorize('memory_read', 'resume selected project')

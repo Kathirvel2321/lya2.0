@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, rmdirSync, unlinkSync} from 'node:fs';
-import {join, resolve} from 'node:path';
+import {mkdtempSync, readFileSync, realpathSync, rmdirSync, unlinkSync} from 'node:fs';
+import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {makeNotionAdapter, NOTION_VERSION} from './notion.mjs';
+import {blockResponse, samplePage} from './offline_notion.mjs';
 import {openExport} from './export_queue.mjs';
 import {renderObsidianNote, sampleRevision, notionParagraph} from './tgcloud/lib/sample.js';
 import {receive} from './tgcloud/lib/receive.js';
@@ -24,15 +25,20 @@ function paragraph(content) {
 }
 
 function fixture(t) {
-  const directory = mkdtempSync(join(resolve(tmpdir()), 'lya-export-'));
+  const directory = mkdtempSync(join(realpathSync.native(tmpdir()), 'lya-export-'));
   const state = {now: 10000, remote: notionParagraph(0), calls: [], patches: [], intercept: null};
   const transport = async (url, req) => {
-    state.calls.push(req.method);
-    assert.equal(url, 'https://api.notion.com/v1/blocks/' + blockId);
     assert.equal(req.redirect, 'error');
     assert.equal(req.headers.Authorization, 'Bearer ' + token);
     assert.equal(req.headers['Notion-Version'], NOTION_VERSION);
     assert.ok(req.signal instanceof AbortSignal);
+    if (url === 'https://api.notion.com/v1/pages/' + pageId) {
+      assert.equal(req.method, 'GET');
+      return Response.json(samplePage(pageId));
+    }
+    state.calls.push(req.method);
+    assert.equal(url, 'https://api.notion.com/v1/blocks/' +
+      (req.method === 'PATCH' ? blockId : pageId + '/children?page_size=2'));
     if (req.method === 'PATCH') {
       const body = JSON.parse(req.body);
       const content = body.paragraph.rich_text[0].text.content;
@@ -41,7 +47,7 @@ function fixture(t) {
       state.remote = content;
     }
     const injected = await state.intercept?.(req.method);
-    return injected ?? Response.json(paragraph(state.remote));
+    return injected ?? blockResponse(req.method, paragraph(state.remote));
   };
   const fetchImpl = async (...args) => {
     try {
@@ -169,7 +175,7 @@ test('different destination, hand edit, foreign block, child, link and oversized
   db.stage(1, markdown(1), true);
   for (const value of [foreign, linked, nested, paragraph('HAND_EDIT'), paragraph('X'.repeat(70000)),
                        paragraph(notionParagraph(3)), {object: 'block'}]) {
-    state.intercept = () => Response.json(value);
+    state.intercept = () => blockResponse('GET', value);
     assert.equal((await db.deliver()).state, 'blocked');
     assert.throws(() => db.resume(false));
     db.resume(true);
@@ -206,7 +212,7 @@ test('Telegram lookup reads only an explicit current revision and fails closed w
 test('a stale readback cannot confirm a patch or trigger a duplicate write on recovery', async t => {
   const {db, state} = fixture(t);
   db.stage(1, markdown(1), true);
-  state.intercept = () => state.calls.length === 3 ? Response.json(paragraph(notionParagraph(0))) : null;
+  state.intercept = () => state.calls.length === 3 ? blockResponse('GET', paragraph(notionParagraph(0))) : null;
   const waiting = await db.deliver();
   assert.equal(waiting.state, 'waiting');
   assert.equal(waiting.confirmed, 0);

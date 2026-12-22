@@ -1,0 +1,423 @@
+{
+  "synthetic_only": true,
+  "network": false,
+  "maintained": true,
+  "simulated_identity": true,
+  "setup": {
+    "objects": 86808,
+    "publications": 1829,
+    "backup": 274432,
+    "latest": 20480,
+    "other": 146221,
+    "version_dirs": 2,
+    "bytes": 529770
+  },
+  "write_ms": {
+    "count": 21,
+    "p50": 2752.222,
+    "p95": 2987.984
+  },
+  "maintenance_ms": {
+    "count": 21,
+    "p50": 667.041,
+    "p95": 838.615
+  },
+  "peak_rss_bytes": 167747584,
+  "confirmed": 23,
+  "rows": [
+    {
+      "turn": 1,
+      "action": "remember",
+      "elapsed_ms": 3551.731,
+      "maintenance_ms": 335.148,
+      "retired_bytes": 0,
+      "receipt_bytes": 3568,
+      "storage": {
+        "objects": 174704,
+        "publications": 4746,
+        "backup": 540672,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 886823
+      }
+    },
+    {
+      "turn": 2,
+      "action": "correct",
+      "elapsed_ms": 2929.488,
+      "maintenance_ms": 713.65,
+      "retired_bytes": 88637,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 176176,
+        "publications": 6218,
+        "backup": 798720,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1147815
+      }
+    },
+    {
+      "turn": 3,
+      "action": "correct",
+      "elapsed_ms": 2824.501,
+      "maintenance_ms": 667.041,
+      "retired_bytes": 90813,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 176944,
+        "publications": 6986,
+        "backup": 802816,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1153447
+      }
+    },
+    {
+      "turn": 4,
+      "action": "correct",
+      "elapsed_ms": 2657.272,
+      "maintenance_ms": 648.879,
+      "retired_bytes": 91581,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 177712,
+        "publications": 7754,
+        "backup": 806912,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1159079
+      }
+    },
+    {
+      "turn": 5,
+      "action": "correct",
+      "elapsed_ms": 2987.984,
+      "maintenance_ms": 913.595,
+      "retired_bytes": 92349,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 178480,
+        "publications": 8522,
+        "backup": 811008,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1164711
+      }
+    },
+    {
+      "turn": 6,
+      "action": "correct",
+      "elapsed_ms": 2928.706,
+      "maintenance_ms": 672.808,
+      "retired_bytes": 93117,
+      "receipt_bytes": 3568,
+      "storage": {
+        "objects": 179268,
+        "publications": 9310,
+        "backup": 811008,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1166287
+      }
+    },
+    {
+      "turn": 7,
+      "action": "correct",
+      "elapsed_ms": 2710.106,
+      "maintenance_ms": 745.72,
+      "retired_bytes": 93885,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 180056,
+        "publications": 10098,
+        "backup": 811008,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1167863
+      }
+    },
+    {
+      "turn": 8,
+      "action": "correct",
+      "elapsed_ms": 2943.648,
+      "maintenance_ms": 625.254,
+      "retired_bytes": 94693,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 180824,
+        "publications": 10866,
+        "backup": 811008,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1169399
+      }
+    },
+    {
+      "turn": 9,
+      "action": "correct",
+      "elapsed_ms": 2626.252,
+      "maintenance_ms": 616.556,
+      "retired_bytes": 95461,
+      "receipt_bytes": 3568,
+      "storage": {
+        "objects": 181592,
+        "publications": 11634,
+        "backup": 815104,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1175031
+      }
+    },
+    {
+      "turn": 10,
+      "action": "correct",
+      "elapsed_ms": 2703.599,
+      "maintenance_ms": 669.68,
+      "retired_bytes": 96229,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 182384,
+        "publications": 12426,
+        "backup": 819200,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1180711
+      }
+    },
+    {
+      "turn": 11,
+      "action": "correct",
+      "elapsed_ms": 2800.57,
+      "maintenance_ms": 676.983,
+      "retired_bytes": 96997,
+      "receipt_bytes": 3608,
+      "storage": {
+        "objects": 183176,
+        "publications": 13218,
+        "backup": 823296,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1186391
+      }
+    },
+    {
+      "turn": 12,
+      "action": "correct",
+      "elapsed_ms": 2767.464,
+      "maintenance_ms": 838.615,
+      "retired_bytes": 97813,
+      "receipt_bytes": 3608,
+      "storage": {
+        "objects": 183944,
+        "publications": 13986,
+        "backup": 823296,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1187927
+      }
+    },
+    {
+      "turn": 13,
+      "action": "correct",
+      "elapsed_ms": 2581.749,
+      "maintenance_ms": 653.665,
+      "retired_bytes": 98581,
+      "receipt_bytes": 3608,
+      "storage": {
+        "objects": 184712,
+        "publications": 14754,
+        "backup": 823296,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1189463
+      }
+    },
+    {
+      "turn": 14,
+      "action": "correct",
+      "elapsed_ms": 2615.247,
+      "maintenance_ms": 612.035,
+      "retired_bytes": 99349,
+      "receipt_bytes": 3608,
+      "storage": {
+        "objects": 185500,
+        "publications": 15542,
+        "backup": 827392,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1195135
+      }
+    },
+    {
+      "turn": 15,
+      "action": "correct",
+      "elapsed_ms": 2654.902,
+      "maintenance_ms": 696.932,
+      "retired_bytes": 100117,
+      "receipt_bytes": 3608,
+      "storage": {
+        "objects": 186288,
+        "publications": 16330,
+        "backup": 831488,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1200807
+      }
+    },
+    {
+      "turn": 16,
+      "action": "correct",
+      "elapsed_ms": 2837.455,
+      "maintenance_ms": 682.659,
+      "retired_bytes": 100925,
+      "receipt_bytes": 3608,
+      "storage": {
+        "objects": 187056,
+        "publications": 17098,
+        "backup": 835584,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1206439
+      }
+    },
+    {
+      "turn": 17,
+      "action": "correct",
+      "elapsed_ms": 2857.641,
+      "maintenance_ms": 637.469,
+      "retired_bytes": 101693,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 187824,
+        "publications": 17866,
+        "backup": 835584,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1207975
+      }
+    },
+    {
+      "turn": 18,
+      "action": "correct",
+      "elapsed_ms": 2604.943,
+      "maintenance_ms": 587.656,
+      "retired_bytes": 102461,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 196804,
+        "publications": 18654,
+        "backup": 851968,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1234127
+      }
+    },
+    {
+      "turn": 19,
+      "action": "correct",
+      "elapsed_ms": 2752.222,
+      "maintenance_ms": 637.719,
+      "retired_bytes": 103229,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 205784,
+        "publications": 19442,
+        "backup": 868352,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1260279
+      }
+    },
+    {
+      "turn": 20,
+      "action": "correct",
+      "elapsed_ms": 2724.528,
+      "maintenance_ms": 701.203,
+      "retired_bytes": 112229,
+      "receipt_bytes": 3568,
+      "storage": {
+        "objects": 206552,
+        "publications": 20210,
+        "backup": 884736,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1278199
+      }
+    },
+    {
+      "turn": 21,
+      "action": "recall",
+      "elapsed_ms": 2102.768,
+      "maintenance_ms": 0.011,
+      "retired_bytes": 0,
+      "receipt_bytes": 3568,
+      "storage": {
+        "objects": 206552,
+        "publications": 20210,
+        "backup": 884736,
+        "latest": 20480,
+        "other": 146221,
+        "version_dirs": 4,
+        "bytes": 1278199
+      }
+    },
+    {
+      "turn": 22,
+      "action": "forget",
+      "elapsed_ms": 2583.213,
+      "maintenance_ms": 561.54,
+      "retired_bytes": 112997,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 207452,
+        "publications": 21110,
+        "backup": 901120,
+        "latest": 20480,
+        "other": 154413,
+        "version_dirs": 4,
+        "bytes": 1304575
+      }
+    },
+    {
+      "turn": 23,
+      "action": "recall",
+      "elapsed_ms": 2022.645,
+      "maintenance_ms": 0.005,
+      "retired_bytes": 0,
+      "receipt_bytes": 3588,
+      "storage": {
+        "objects": 207452,
+        "publications": 21110,
+        "backup": 901120,
+        "latest": 20480,
+        "other": 154413,
+        "version_dirs": 4,
+        "bytes": 1304575
+      }
+    }
+  ],
+  "quarantined_after_run": true,
+  "bytes_removed": 1963156,
+  "script_sha256": "42175d454a20b8bab5eafa8fb251cddaccfbc31b83ae9771df73b9421b15b7f6"
+}

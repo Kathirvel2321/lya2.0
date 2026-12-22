@@ -2,7 +2,6 @@
 import base64
 import hashlib
 import io
-import json
 import os
 import unittest
 import wave
@@ -111,11 +110,9 @@ class LocalPhoneChecks(unittest.TestCase):
         host = 'device.example.ts.net'
         good = {'TCP': {'8443': {'HTTPS': True}}, 'Web': {host + ':8443': {
             'Handlers': {'/': {'Proxy': 'http://127.0.0.1:8768'}}}}, 'AllowFunnel': {}}
-        with patch('cloud.mobile_local.check_phone_proxy'), patch('cloud.mobile_local.subprocess.run') as run:
-            run.return_value.stdout = json.dumps(good).encode()
+        with patch('cloud.mobile_local.check_phone_proxy', return_value=good):
             check_chat_proxy('https://' + host)
             good['AllowFunnel'][host + ':8443'] = True
-            run.return_value.stdout = json.dumps(good).encode()
             with self.assertRaises(PermissionError):
                 check_chat_proxy('https://' + host)
 

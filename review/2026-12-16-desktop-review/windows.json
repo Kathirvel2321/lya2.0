@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-16",
+  "scope": "Windows, generated records, simulated verifier and providers, local subprocess",
+  "liveProviders": false,
+  "privateData": false,
+  "python": {
+    "version": "3.12.14",
+    "command": ".\\.venv-ui\\Scripts\\python.exe -I -B -X utf8 -c \"import sys,unittest;sys.path.insert(0,'.');unittest.main(module=None,argv=['run','test_review_decision','test_desktop_review'],verbosity=2)\"",
+    "exitCode": 0,
+    "passed": [
+      "test_review_decision.TestReviewDecision.test_clock_lifetime_and_monotonicity",
+      "test_review_decision.TestReviewDecision.test_denials_and_exceptions_close",
+      "test_review_decision.TestReviewDecision.test_input_validation_and_mutation",
+      "test_review_decision.TestReviewDecision.test_ordering_replay_and_mismatch",
+      "test_review_decision.TestReviewDecision.test_reentrancy_and_concurrency",
+      "test_review_decision.TestReviewDecision.test_success_write_and_forget",
+      "test_desktop_review.DesktopReview.test_approved_correction_is_local_only",
+      "test_desktop_review.DesktopReview.test_boolean_stale_challenge_and_invalidated_challenge_are_not_proof",
+      "test_desktop_review.DesktopReview.test_changed_remote_state_or_failed_second_read_stops_edit",
+      "test_desktop_review.DesktopReview.test_denies_before_launch",
+      "test_desktop_review.DesktopReview.test_lost_acknowledgement_never_reports_success_or_retries",
+      "test_desktop_review.DesktopReview.test_removal_uses_forget_gate",
+      "test_desktop_review.DesktopReview.test_session_expiry_cancellation_or_replacement_at_commit"
+    ]
+  },
+  "node": {
+    "version": "22.23.2",
+    "command": "node --test --test-reporter=tap cloud/portable_notes/check_phone_review.mjs cloud/portable_notes/check_verify_handoff.mjs cloud/portable_notes/check_read_task.mjs",
+    "exitCode": 0,
+    "passed": [
+      "staged phone correction and removal complete separate local and paired approvals",
+      "mistyped target, wrong owner, incorrect app and absent consent cannot update the note",
+      "revocation or changed suggestion during desktop approval stops the local edit",
+      "new send attempt or concurrent local edit invalidates an open review",
+      "final confirmation binds the frozen preview and rechecks the note after the callback",
+      "approved direct removal from revision one stays local pending explicit delivery",
+      "returns revision-0..3 on success and rechecks owner then enabled last",
+      "accepts null-prototype plain record",
+      "blocks malformed inputs without reading store",
+      "blocks malformed store values including -0 revision",
+      "returns retry on store read failures across all steps",
+      "blocks on owner change during read",
+      "blocks on revocation during read",
+      "does not read revision on wrong identity or disabled",
+      "verified reads leave both stores, the queue and outbox untouched on all revisions",
+      "invalid approval, route, credentials or sample stops before any provider",
+      "an uncertain or pending receipt stays offline and is never repaired by readback",
+      "changed page, replaced text, stale paragraph or throttling prevents Telegram access",
+      "detects stale Telegram revision, wrong owner, revoked access and invalid receipt",
+      "a vault change during any request prevents a match or further requests",
+      "a new receipt even for the same revision invalidates the in-flight read",
+      "pipe uses the pinned CLI request shape and rejects ambiguous input without disclosure"
+    ]
+  }
+}

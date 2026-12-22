@@ -1,19 +1,33 @@
 // One durable, coalescing export queue per explicitly initialized synthetic block.
 import {DatabaseSync} from 'node:sqlite';
+import {initReceipt, beginReceipt, finishReceipt, snapshot} from './paired_receipt.mjs';
 import {lstatSync, mkdirSync, realpathSync} from 'node:fs';
 import {join, relative, resolve} from 'node:path';
 import {sampleRevision, renderObsidianNote} from './tgcloud/lib/sample.js';
 
 const LIMIT = 6;
 
-function database(path, create) {
+function database(path, create, readOnly = false) {
   if (!create) {
     const file = lstatSync(path);
     if (!file.isFile() || file.nlink !== 1) throw Error('Unexpected export state file.');
   }
-  const db = new DatabaseSync(path);
-  db.exec('PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL; PRAGMA busy_timeout=1000');
+  const db = new DatabaseSync(path, {readOnly});
+  db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=1000');
+  if (!readOnly) db.exec('PRAGMA synchronous=FULL');
   return db;
+}
+
+export function readPairedStatus(directory, destination) {
+  const db = database(join(directory, 'status.sqlite'), false, true);
+  try {
+    db.exec('BEGIN');
+    const binding = db.prepare('SELECT destination FROM progress WHERE id=1').get();
+    if (binding?.destination !== destination) throw Error('Export destination mismatch.');
+    return snapshot(db);
+  } finally {
+    db.close();
+  }
 }
 
 function transaction(db, update) {
@@ -54,6 +68,7 @@ export function openExport({directory, adapter, approved, syntheticOnly, create 
       db.prepare('INSERT INTO progress(id, destination) VALUES(1, ?)').run(adapter.destination);
     }
     if (row()?.destination !== adapter.destination) throw Error('Export destination mismatch.');
+    if (adapter.paired === true) transaction(db, () => initReceipt(db));
   } catch (error) {
     db.close();
     throw error;
@@ -133,5 +148,10 @@ export function openExport({directory, adapter, approved, syntheticOnly, create 
     return status();
   }
 
-  return {status, stage, deliver, resume, close: () => db.close()};
+  const api = {status, stage, deliver, resume, close: () => db.close()};
+  if (adapter.paired === true) {
+    api.beginReceipt = revision => beginReceipt(db, revision);
+    api.finishReceipt = (revision, attempt, state) => finishReceipt(db, revision, attempt, state);
+  }
+  return api;
 }

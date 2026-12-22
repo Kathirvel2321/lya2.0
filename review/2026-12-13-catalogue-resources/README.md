@@ -17,6 +17,8 @@ The repeat followed removal of an unused experimental command-line switch from t
 
 The two-slot backup bounds its own entries. Older immutable source and publication directories still accumulate. The final read refused the forgotten value, but that does not establish physical erasure from old ciphertext. Do not automatically delete these directories. A retention policy must protect current and pending recovery material, verify ownership and handle interruptions. Work on retention was deferred when the owner redirected the storage work toward the [Oracle-free note route](../../cloud/portable_notes/README.md).
 
+On 14 December the [opt-in retention comparison](../2026-12-13-generation-retention/README.md) repeated the workload on newly generated data. The historical measurements above remain the unmaintained baseline.
+
 Run with the existing SQLCipher test driver and a filesystem that permits temporary hard links.
 
 ```powershell

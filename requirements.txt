@@ -15,6 +15,7 @@
 cryptography>=42.0        # security/vault.py — Fernet AES-256
 pywin32>=306              # win32crypt — Windows DPAPI key protection  [Windows only]
 numpy>=1.26               # vision/identity.py cosine math, audio buffers
+tzdata==2026.6; sys_platform == "win32"  # IANA zones for daily jobs and routine drafts
 
 # ---------------------------------------------------------------- voice
 # Required for `python main.py` (voice mode). Not needed for build/text mode.

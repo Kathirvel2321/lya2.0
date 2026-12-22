@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-14",
+  "platform": "Windows x64",
+  "interpreter": "CPython 3.12.14",
+  "uv": "0.12.13",
+  "separate_python_installation": true,
+  "physical_machines": 1,
+  "offline_restore": true,
+  "synthetic_only": true,
+  "physical_separation_verified": false,
+  "independent_key_custody_verified": false,
+  "production_enabled": false,
+  "bundle_sha256": "7f5d117627e03f7f82be6eb53f6bf13cec08019272a8d0ee6894d3d06bcfd667",
+  "archive_members": 15,
+  "archive_bytes": 145257,
+  "test_command": ".\\.venv-ui\\Scripts\\python.exe -I -B review/2026-12-14-catalogue-host/check_host.py -v",
+  "elapsed_seconds": 37.712,
+  "passed": [
+    "test_corrected",
+    "test_corrupt_ciphertext_never_requests_key",
+    "test_deleted",
+    "test_fingerprint_and_builder_guards",
+    "test_invalid_envelopes_and_approval",
+    "test_linked_and_unfinished_copies",
+    "test_missing_dependency_and_loose_execution",
+    "test_newer_witness_arrives_during_unlock",
+    "test_paired_rollback_and_crossed_stores_never_ask_for_unlock",
+    "test_wrong_key_or_bad_second_record"
+  ],
+  "errors": 0,
+  "skipped": 0,
+  "failed": 0
+}

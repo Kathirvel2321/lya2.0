@@ -12,6 +12,7 @@ import time
 from audio import local_whisper
 from cloud.desktop_connections import CHAT, CHAT_CHOICE, PublicModel
 from cloud.mobile import Connection, PrivateHTTP
+from cloud.native_phone import NativePhone
 from cloud.mobile_tts import as_wav, load_voice, pcm_chunks, synthesize
 from security import provider_credentials
 from security.owner_push import binding
@@ -110,6 +111,7 @@ def create_app(origin, provider, db_path=None, *, voice=False):
 
     app = LaptopPhone(f'{origin}:{HTTPS_PORT}', ExistingOwner(origin, db_path), infer,
                       transcribe=transcribe if voice else None, speak=speak if voice else None)
+    app.native_phone = NativePhone(app)
     if voice:
         app.stream_speaker = stream_speech
     return app

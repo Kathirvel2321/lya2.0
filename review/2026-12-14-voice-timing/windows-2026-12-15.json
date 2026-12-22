@@ -1,0 +1,1164 @@
+{
+  "mode": "generated_loopback_fixed_answers",
+  "physical_device": false,
+  "chat_provider": false,
+  "python": "3.12.14",
+  "dependencies": {
+    "piper-tts": "1.8.0",
+    "onnxruntime": "1.30.0",
+    "faster-whisper": "1.2.1",
+    "scipy": "1.18.1"
+  },
+  "runs": [
+    {
+      "preloaded": {
+        "imports_ms": 887.208,
+        "load_asr_ms": 5177.311,
+        "load_tts_ms": 9650.238,
+        "peak_mib": 701.84
+      },
+      "first": {
+        "case": 1,
+        "mode": "stream",
+        "input_ms": 2078.188,
+        "asr_ms": 9834.629,
+        "transcript_ms": 9853.321,
+        "match": "exact",
+        "reference_words": 7,
+        "heard_words": 7,
+        "word_errors": 0,
+        "text_ms": 16.8,
+        "first_audio_ms": 961.597,
+        "last_audio_ms": 1551.612,
+        "total_ms": 1556.307,
+        "clips": 2,
+        "audio_ms": 3981.1337868480728,
+        "stall_ms": 0.0,
+        "simulated_end_ms": 4942.730786848073,
+        "clipped_samples": 0,
+        "pcm_bytes": 175568,
+        "stub_ms": 0.008,
+        "turn_to_audio_ms": 10815.183,
+        "turn_to_eof_ms": 11409.893,
+        "process_cpu_ms": 23984.375,
+        "peak_mib": 701.84
+      },
+      "warm": [
+        {
+          "case": 0,
+          "mode": "stream",
+          "input_ms": 1996.938,
+          "asr_ms": 6815.67,
+          "transcript_ms": 6849.436,
+          "match": "alternate_spelling",
+          "reference_words": 6,
+          "heard_words": 6,
+          "word_errors": 1,
+          "failed": "unrecognized"
+        },
+        {
+          "case": 0,
+          "mode": "buffered",
+          "input_ms": 1996.938,
+          "asr_ms": 6802.26,
+          "transcript_ms": 6817.779,
+          "match": "alternate_spelling",
+          "reference_words": 6,
+          "heard_words": 6,
+          "word_errors": 1,
+          "failed": "unrecognized"
+        },
+        {
+          "case": 1,
+          "mode": "buffered",
+          "input_ms": 2078.188,
+          "asr_ms": 6917.225,
+          "transcript_ms": 6934.869,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 1246.784,
+          "first_audio_ms": 1246.784,
+          "last_audio_ms": 1246.784,
+          "total_ms": 1246.784,
+          "clips": 1,
+          "audio_ms": 3981.1337868480728,
+          "stall_ms": 0,
+          "simulated_end_ms": 5227.917786848073,
+          "clipped_samples": 0,
+          "pcm_bytes": 175568,
+          "stub_ms": 0.007,
+          "turn_to_audio_ms": 8181.783,
+          "turn_to_eof_ms": 8181.783,
+          "process_cpu_ms": 21390.625,
+          "peak_mib": 701.84
+        },
+        {
+          "case": 1,
+          "mode": "stream",
+          "input_ms": 2078.188,
+          "asr_ms": 9499.899,
+          "transcript_ms": 9518.456,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 16.197,
+          "first_audio_ms": 615.565,
+          "last_audio_ms": 1327.173,
+          "total_ms": 1330.92,
+          "clips": 2,
+          "audio_ms": 3992.7437641723354,
+          "stall_ms": 0.0,
+          "simulated_end_ms": 4608.308764172336,
+          "clipped_samples": 0,
+          "pcm_bytes": 176080,
+          "stub_ms": 0.006,
+          "turn_to_audio_ms": 10134.094,
+          "turn_to_eof_ms": 10849.449,
+          "process_cpu_ms": 24546.875,
+          "peak_mib": 701.84
+        },
+        {
+          "case": 2,
+          "mode": "stream",
+          "input_ms": 2240.75,
+          "asr_ms": 10804.711,
+          "transcript_ms": 10827.057,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 12.846,
+          "first_audio_ms": 1207.574,
+          "last_audio_ms": 3142.842,
+          "total_ms": 3146.87,
+          "clips": 3,
+          "audio_ms": 7103.1292517006805,
+          "stall_ms": 0.0,
+          "simulated_end_ms": 8310.703251700681,
+          "clipped_samples": 0,
+          "pcm_bytes": 313248,
+          "stub_ms": 0.007,
+          "turn_to_audio_ms": 12034.686,
+          "turn_to_eof_ms": 13973.982,
+          "process_cpu_ms": 26906.25,
+          "peak_mib": 701.84
+        },
+        {
+          "case": 2,
+          "mode": "buffered",
+          "input_ms": 2240.75,
+          "asr_ms": 7386.327,
+          "transcript_ms": 7404.294,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 2162.722,
+          "first_audio_ms": 2162.722,
+          "last_audio_ms": 2162.722,
+          "total_ms": 2162.722,
+          "clips": 1,
+          "audio_ms": 7079.909297052154,
+          "stall_ms": 0,
+          "simulated_end_ms": 9242.631297052154,
+          "clipped_samples": 0,
+          "pcm_bytes": 312224,
+          "stub_ms": 0.007,
+          "turn_to_audio_ms": 9567.129,
+          "turn_to_eof_ms": 9567.129,
+          "process_cpu_ms": 23609.375,
+          "peak_mib": 701.84
+        },
+        {
+          "case": 0,
+          "mode": "buffered",
+          "input_ms": 1996.938,
+          "asr_ms": 6954.792,
+          "transcript_ms": 6972.397,
+          "match": "alternate_spelling",
+          "reference_words": 6,
+          "heard_words": 6,
+          "word_errors": 1,
+          "failed": "unrecognized"
+        },
+        {
+          "case": 0,
+          "mode": "stream",
+          "input_ms": 1996.938,
+          "asr_ms": 7152.979,
+          "transcript_ms": 7169.015,
+          "match": "alternate_spelling",
+          "reference_words": 6,
+          "heard_words": 6,
+          "word_errors": 1,
+          "failed": "unrecognized"
+        },
+        {
+          "case": 1,
+          "mode": "stream",
+          "input_ms": 2078.188,
+          "asr_ms": 7420.265,
+          "transcript_ms": 7435.699,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 14.711,
+          "first_audio_ms": 575.375,
+          "last_audio_ms": 1203.407,
+          "total_ms": 1210.043,
+          "clips": 2,
+          "audio_ms": 3981.1337868480728,
+          "stall_ms": 0.0,
+          "simulated_end_ms": 4556.508786848073,
+          "clipped_samples": 0,
+          "pcm_bytes": 175568,
+          "stub_ms": 0.006,
+          "turn_to_audio_ms": 8011.127,
+          "turn_to_eof_ms": 8645.795,
+          "process_cpu_ms": 22281.25,
+          "peak_mib": 701.84
+        },
+        {
+          "case": 1,
+          "mode": "buffered",
+          "input_ms": 2078.188,
+          "asr_ms": 6922.193,
+          "transcript_ms": 6937.846,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 1185.203,
+          "first_audio_ms": 1185.203,
+          "last_audio_ms": 1185.203,
+          "total_ms": 1185.203,
+          "clips": 1,
+          "audio_ms": 4074.013605442177,
+          "stall_ms": 0,
+          "simulated_end_ms": 5259.216605442177,
+          "clipped_samples": 0,
+          "pcm_bytes": 179664,
+          "stub_ms": 0.005,
+          "turn_to_audio_ms": 8123.147,
+          "turn_to_eof_ms": 8123.147,
+          "process_cpu_ms": 21609.375,
+          "peak_mib": 701.84
+        },
+        {
+          "case": 2,
+          "mode": "buffered",
+          "input_ms": 2240.75,
+          "asr_ms": 6944.905,
+          "transcript_ms": 6964.243,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 2195.049,
+          "first_audio_ms": 2195.049,
+          "last_audio_ms": 2195.049,
+          "total_ms": 2195.049,
+          "clips": 1,
+          "audio_ms": 7056.689342403628,
+          "stall_ms": 0,
+          "simulated_end_ms": 9251.738342403627,
+          "clipped_samples": 0,
+          "pcm_bytes": 311200,
+          "stub_ms": 0.006,
+          "turn_to_audio_ms": 9159.444,
+          "turn_to_eof_ms": 9159.444,
+          "process_cpu_ms": 23062.5,
+          "peak_mib": 701.84
+        },
+        {
+          "case": 2,
+          "mode": "stream",
+          "input_ms": 2240.75,
+          "asr_ms": 7435.273,
+          "transcript_ms": 7459.321,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 16.536,
+          "first_audio_ms": 1017.807,
+          "last_audio_ms": 2153.952,
+          "total_ms": 2160.471,
+          "clips": 3,
+          "audio_ms": 7161.179138321995,
+          "stall_ms": 0.0,
+          "simulated_end_ms": 8178.986138321996,
+          "clipped_samples": 0,
+          "pcm_bytes": 315808,
+          "stub_ms": 0.006,
+          "turn_to_audio_ms": 8477.184,
+          "turn_to_eof_ms": 9619.847,
+          "process_cpu_ms": 22828.125,
+          "peak_mib": 701.84
+        }
+      ],
+      "child_wall_ms": 134484.307
+    },
+    {
+      "preloaded": {
+        "imports_ms": 871.605,
+        "load_asr_ms": 5915.241,
+        "load_tts_ms": 7947.968,
+        "peak_mib": 701.93
+      },
+      "first": {
+        "case": 1,
+        "mode": "buffered",
+        "input_ms": 2078.188,
+        "asr_ms": 8513.907,
+        "transcript_ms": 8540.458,
+        "match": "exact",
+        "reference_words": 7,
+        "heard_words": 7,
+        "word_errors": 0,
+        "text_ms": 1971.869,
+        "first_audio_ms": 1971.869,
+        "last_audio_ms": 1971.869,
+        "total_ms": 1971.869,
+        "clips": 1,
+        "audio_ms": 3957.9138321995465,
+        "stall_ms": 0,
+        "simulated_end_ms": 5929.782832199547,
+        "clipped_samples": 0,
+        "pcm_bytes": 174544,
+        "stub_ms": 0.01,
+        "turn_to_audio_ms": 10512.549,
+        "turn_to_eof_ms": 10512.549,
+        "process_cpu_ms": 25500.0,
+        "peak_mib": 701.93
+      },
+      "warm": [
+        {
+          "case": 0,
+          "mode": "buffered",
+          "input_ms": 1996.938,
+          "asr_ms": 6848.155,
+          "transcript_ms": 6864.538,
+          "match": "alternate_spelling",
+          "reference_words": 6,
+          "heard_words": 6,
+          "word_errors": 1,
+          "failed": "unrecognized"
+        },
+        {
+          "case": 0,
+          "mode": "stream",
+          "input_ms": 1996.938,
+          "asr_ms": 6846.538,
+          "transcript_ms": 6862.291,
+          "match": "alternate_spelling",
+          "reference_words": 6,
+          "heard_words": 6,
+          "word_errors": 1,
+          "failed": "unrecognized"
+        },
+        {
+          "case": 1,
+          "mode": "stream",
+          "input_ms": 2078.188,
+          "asr_ms": 7246.616,
+          "transcript_ms": 7263.3,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 17.082,
+          "first_audio_ms": 607.29,
+          "last_audio_ms": 1358.215,
+          "total_ms": 1362.949,
+          "clips": 2,
+          "audio_ms": 4039.183673469388,
+          "stall_ms": 0.0,
+          "simulated_end_ms": 4646.473673469387,
+          "clipped_samples": 0,
+          "pcm_bytes": 178128,
+          "stub_ms": 0.006,
+          "turn_to_audio_ms": 7870.679,
+          "turn_to_eof_ms": 8626.338,
+          "process_cpu_ms": 22125.0,
+          "peak_mib": 701.93
+        },
+        {
+          "case": 1,
+          "mode": "buffered",
+          "input_ms": 2078.188,
+          "asr_ms": 7626.133,
+          "transcript_ms": 7646.565,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 1627.865,
+          "first_audio_ms": 1627.865,
+          "last_audio_ms": 1627.865,
+          "total_ms": 1627.865,
+          "clips": 1,
+          "audio_ms": 4062.4036281179137,
+          "stall_ms": 0,
+          "simulated_end_ms": 5690.268628117914,
+          "clipped_samples": 0,
+          "pcm_bytes": 179152,
+          "stub_ms": 0.007,
+          "turn_to_audio_ms": 9274.547,
+          "turn_to_eof_ms": 9274.547,
+          "process_cpu_ms": 23531.25,
+          "peak_mib": 701.93
+        },
+        {
+          "case": 2,
+          "mode": "buffered",
+          "input_ms": 2240.75,
+          "asr_ms": 9274.195,
+          "transcript_ms": 9308.613,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 3046.981,
+          "first_audio_ms": 3046.981,
+          "last_audio_ms": 3046.981,
+          "total_ms": 3046.981,
+          "clips": 1,
+          "audio_ms": 7033.469387755102,
+          "stall_ms": 0,
+          "simulated_end_ms": 10080.450387755101,
+          "clipped_samples": 0,
+          "pcm_bytes": 310176,
+          "stub_ms": 0.006,
+          "turn_to_audio_ms": 12355.725,
+          "turn_to_eof_ms": 12355.725,
+          "process_cpu_ms": 29281.25,
+          "peak_mib": 701.93
+        },
+        {
+          "case": 2,
+          "mode": "stream",
+          "input_ms": 2240.75,
+          "asr_ms": 7003.807,
+          "transcript_ms": 7020.804,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 11.596,
+          "first_audio_ms": 864.854,
+          "last_audio_ms": 2096.511,
+          "total_ms": 2102.381,
+          "clips": 3,
+          "audio_ms": 7045.079365079365,
+          "stall_ms": 0.0,
+          "simulated_end_ms": 7909.933365079366,
+          "clipped_samples": 0,
+          "pcm_bytes": 310688,
+          "stub_ms": 0.006,
+          "turn_to_audio_ms": 7885.785,
+          "turn_to_eof_ms": 9123.312,
+          "process_cpu_ms": 23125.0,
+          "peak_mib": 701.93
+        },
+        {
+          "case": 0,
+          "mode": "stream",
+          "input_ms": 1996.938,
+          "asr_ms": 6877.428,
+          "transcript_ms": 6913.736,
+          "match": "alternate_spelling",
+          "reference_words": 6,
+          "heard_words": 6,
+          "word_errors": 1,
+          "failed": "unrecognized"
+        },
+        {
+          "case": 0,
+          "mode": "buffered",
+          "input_ms": 1996.938,
+          "asr_ms": 6802.724,
+          "transcript_ms": 6818.484,
+          "match": "alternate_spelling",
+          "reference_words": 6,
+          "heard_words": 6,
+          "word_errors": 1,
+          "failed": "unrecognized"
+        },
+        {
+          "case": 1,
+          "mode": "buffered",
+          "input_ms": 2078.188,
+          "asr_ms": 6967.486,
+          "transcript_ms": 6982.931,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 1192.432,
+          "first_audio_ms": 1192.432,
+          "last_audio_ms": 1192.432,
+          "total_ms": 1192.432,
+          "clips": 1,
+          "audio_ms": 4015.9637188208617,
+          "stall_ms": 0,
+          "simulated_end_ms": 5208.3957188208615,
+          "clipped_samples": 0,
+          "pcm_bytes": 177104,
+          "stub_ms": 0.006,
+          "turn_to_audio_ms": 8175.503,
+          "turn_to_eof_ms": 8175.503,
+          "process_cpu_ms": 21578.125,
+          "peak_mib": 701.93
+        },
+        {
+          "case": 1,
+          "mode": "stream",
+          "input_ms": 2078.188,
+          "asr_ms": 6889.374,
+          "transcript_ms": 6908.282,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 11.731,
+          "first_audio_ms": 559.917,
+          "last_audio_ms": 1172.423,
+          "total_ms": 1177.231,
+          "clips": 2,
+          "audio_ms": 3934.6938775510203,
+          "stall_ms": 0.0,
+          "simulated_end_ms": 4494.61087755102,
+          "clipped_samples": 0,
+          "pcm_bytes": 173520,
+          "stub_ms": 0.006,
+          "turn_to_audio_ms": 7468.288,
+          "turn_to_eof_ms": 8085.602,
+          "process_cpu_ms": 20953.125,
+          "peak_mib": 701.93
+        },
+        {
+          "case": 2,
+          "mode": "stream",
+          "input_ms": 2240.75,
+          "asr_ms": 6831.189,
+          "transcript_ms": 6846.053,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 24.248,
+          "first_audio_ms": 848.696,
+          "last_audio_ms": 2087.315,
+          "total_ms": 2093.249,
+          "clips": 3,
+          "audio_ms": 7114.739229024944,
+          "stall_ms": 0.0,
+          "simulated_end_ms": 7963.435229024943,
+          "clipped_samples": 0,
+          "pcm_bytes": 313760,
+          "stub_ms": 0.006,
+          "turn_to_audio_ms": 7694.859,
+          "turn_to_eof_ms": 8939.412,
+          "process_cpu_ms": 23078.125,
+          "peak_mib": 701.93
+        },
+        {
+          "case": 2,
+          "mode": "buffered",
+          "input_ms": 2240.75,
+          "asr_ms": 7999.495,
+          "transcript_ms": 8034.228,
+          "match": "exact",
+          "reference_words": 7,
+          "heard_words": 7,
+          "word_errors": 0,
+          "text_ms": 2517.757,
+          "first_audio_ms": 2517.757,
+          "last_audio_ms": 2517.757,
+          "total_ms": 2517.757,
+          "clips": 1,
+          "audio_ms": 7219.229024943311,
+          "stall_ms": 0,
+          "simulated_end_ms": 9736.986024943311,
+          "clipped_samples": 0,
+          "pcm_bytes": 318368,
+          "stub_ms": 0.008,
+          "turn_to_audio_ms": 10552.184,
+          "turn_to_eof_ms": 10552.184,
+          "process_cpu_ms": 22546.875,
+          "peak_mib": 701.93
+        }
+      ],
+      "child_wall_ms": 128982.968
+    }
+  ],
+  "warm": {
+    "stream": {
+      "attempts": 12,
+      "recognized": 8,
+      "input_ms": {
+        "median": 2159.469,
+        "p95": 2240.75
+      },
+      "asr_ms": {
+        "median": 7333.441,
+        "p95": 10804.711
+      },
+      "transcript_ms": {
+        "median": 7349.499,
+        "p95": 10827.057
+      },
+      "reference_words": {
+        "median": 7.0,
+        "p95": 7
+      },
+      "heard_words": {
+        "median": 7.0,
+        "p95": 7
+      },
+      "word_errors": {
+        "median": 0.0,
+        "p95": 0
+      },
+      "text_ms": {
+        "median": 15.454,
+        "p95": 24.248
+      },
+      "first_audio_ms": {
+        "median": 732.13,
+        "p95": 1207.574
+      },
+      "last_audio_ms": {
+        "median": 1722.765,
+        "p95": 3142.842
+      },
+      "total_ms": {
+        "median": 1728.099,
+        "p95": 3146.87
+      },
+      "clips": {
+        "median": 2.5,
+        "p95": 3
+      },
+      "audio_ms": {
+        "median": 5542.132,
+        "p95": 7161.179138321995
+      },
+      "stall_ms": {
+        "median": 0.0,
+        "p95": 0.0
+      },
+      "simulated_end_ms": {
+        "median": 6278.204,
+        "p95": 8310.703251700681
+      },
+      "clipped_samples": {
+        "median": 0.0,
+        "p95": 0
+      },
+      "pcm_bytes": {
+        "median": 244408.0,
+        "p95": 315808
+      },
+      "stub_ms": {
+        "median": 0.006,
+        "p95": 0.007
+      },
+      "turn_to_audio_ms": {
+        "median": 7948.456,
+        "p95": 12034.686
+      },
+      "turn_to_eof_ms": {
+        "median": 9031.362,
+        "p95": 13973.982
+      },
+      "process_cpu_ms": {
+        "median": 22953.125,
+        "p95": 26906.25
+      },
+      "peak_mib": {
+        "median": 701.885,
+        "p95": 701.93
+      }
+    },
+    "buffered": {
+      "attempts": 12,
+      "recognized": 8,
+      "input_ms": {
+        "median": 2159.469,
+        "p95": 2240.75
+      },
+      "asr_ms": {
+        "median": 7176.907,
+        "p95": 9274.195
+      },
+      "transcript_ms": {
+        "median": 7193.612,
+        "p95": 9308.613
+      },
+      "reference_words": {
+        "median": 7.0,
+        "p95": 7
+      },
+      "heard_words": {
+        "median": 7.0,
+        "p95": 7
+      },
+      "word_errors": {
+        "median": 0.0,
+        "p95": 0
+      },
+      "text_ms": {
+        "median": 1895.294,
+        "p95": 3046.981
+      },
+      "first_audio_ms": {
+        "median": 1895.294,
+        "p95": 3046.981
+      },
+      "last_audio_ms": {
+        "median": 1895.294,
+        "p95": 3046.981
+      },
+      "total_ms": {
+        "median": 1895.294,
+        "p95": 3046.981
+      },
+      "clips": {
+        "median": 1.0,
+        "p95": 1
+      },
+      "audio_ms": {
+        "median": 5553.741,
+        "p95": 7219.229024943311
+      },
+      "stall_ms": {
+        "median": 0.0,
+        "p95": 0
+      },
+      "simulated_end_ms": {
+        "median": 7466.45,
+        "p95": 10080.450387755101
+      },
+      "clipped_samples": {
+        "median": 0.0,
+        "p95": 0
+      },
+      "pcm_bytes": {
+        "median": 244920.0,
+        "p95": 318368
+      },
+      "stub_ms": {
+        "median": 0.007,
+        "p95": 0.008
+      },
+      "turn_to_audio_ms": {
+        "median": 9216.996,
+        "p95": 12355.725
+      },
+      "turn_to_eof_ms": {
+        "median": 9216.996,
+        "p95": 12355.725
+      },
+      "process_cpu_ms": {
+        "median": 22804.688,
+        "p95": 29281.25
+      },
+      "peak_mib": {
+        "median": 701.885,
+        "p95": 701.93
+      }
+    }
+  },
+  "all_warm_hearing": {
+    "attempts": 24,
+    "asr_ms": {
+      "median": 6961.139,
+      "p95": 9499.899
+    },
+    "transcript_ms": {
+      "median": 6977.664,
+      "p95": 9518.456
+    },
+    "input_ms": {
+      "median": 2078.188,
+      "p95": 2240.75
+    },
+    "matched": 16,
+    "word_errors": 8,
+    "reference_words": 160
+  },
+  "by_case": {
+    "0": {
+      "stream": {
+        "attempts": 4,
+        "recognized": 0
+      },
+      "buffered": {
+        "attempts": 4,
+        "recognized": 0
+      }
+    },
+    "1": {
+      "stream": {
+        "attempts": 4,
+        "recognized": 4,
+        "input_ms": {
+          "median": 2078.188,
+          "p95": 2078.188
+        },
+        "asr_ms": {
+          "median": 7333.441,
+          "p95": 9499.899
+        },
+        "transcript_ms": {
+          "median": 7349.499,
+          "p95": 9518.456
+        },
+        "reference_words": {
+          "median": 7.0,
+          "p95": 7
+        },
+        "heard_words": {
+          "median": 7.0,
+          "p95": 7
+        },
+        "word_errors": {
+          "median": 0.0,
+          "p95": 0
+        },
+        "text_ms": {
+          "median": 15.454,
+          "p95": 17.082
+        },
+        "first_audio_ms": {
+          "median": 591.332,
+          "p95": 615.565
+        },
+        "last_audio_ms": {
+          "median": 1265.29,
+          "p95": 1358.215
+        },
+        "total_ms": {
+          "median": 1270.481,
+          "p95": 1362.949
+        },
+        "clips": {
+          "median": 2.0,
+          "p95": 2
+        },
+        "audio_ms": {
+          "median": 3986.939,
+          "p95": 4039.183673469388
+        },
+        "stall_ms": {
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "simulated_end_ms": {
+          "median": 4582.409,
+          "p95": 4646.473673469387
+        },
+        "clipped_samples": {
+          "median": 0.0,
+          "p95": 0
+        },
+        "pcm_bytes": {
+          "median": 175824.0,
+          "p95": 178128
+        },
+        "stub_ms": {
+          "median": 0.006,
+          "p95": 0.006
+        },
+        "turn_to_audio_ms": {
+          "median": 7940.903,
+          "p95": 10134.094
+        },
+        "turn_to_eof_ms": {
+          "median": 8636.067,
+          "p95": 10849.449
+        },
+        "process_cpu_ms": {
+          "median": 22203.125,
+          "p95": 24546.875
+        },
+        "peak_mib": {
+          "median": 701.885,
+          "p95": 701.93
+        }
+      },
+      "buffered": {
+        "attempts": 4,
+        "recognized": 4,
+        "input_ms": {
+          "median": 2078.188,
+          "p95": 2078.188
+        },
+        "asr_ms": {
+          "median": 6944.84,
+          "p95": 7626.133
+        },
+        "transcript_ms": {
+          "median": 6960.388,
+          "p95": 7646.565
+        },
+        "reference_words": {
+          "median": 7.0,
+          "p95": 7
+        },
+        "heard_words": {
+          "median": 7.0,
+          "p95": 7
+        },
+        "word_errors": {
+          "median": 0.0,
+          "p95": 0
+        },
+        "text_ms": {
+          "median": 1219.608,
+          "p95": 1627.865
+        },
+        "first_audio_ms": {
+          "median": 1219.608,
+          "p95": 1627.865
+        },
+        "last_audio_ms": {
+          "median": 1219.608,
+          "p95": 1627.865
+        },
+        "total_ms": {
+          "median": 1219.608,
+          "p95": 1627.865
+        },
+        "clips": {
+          "median": 1.0,
+          "p95": 1
+        },
+        "audio_ms": {
+          "median": 4039.184,
+          "p95": 4074.013605442177
+        },
+        "stall_ms": {
+          "median": 0.0,
+          "p95": 0
+        },
+        "simulated_end_ms": {
+          "median": 5243.567,
+          "p95": 5690.268628117914
+        },
+        "clipped_samples": {
+          "median": 0.0,
+          "p95": 0
+        },
+        "pcm_bytes": {
+          "median": 178128.0,
+          "p95": 179664
+        },
+        "stub_ms": {
+          "median": 0.007,
+          "p95": 0.007
+        },
+        "turn_to_audio_ms": {
+          "median": 8178.643,
+          "p95": 9274.547
+        },
+        "turn_to_eof_ms": {
+          "median": 8178.643,
+          "p95": 9274.547
+        },
+        "process_cpu_ms": {
+          "median": 21593.75,
+          "p95": 23531.25
+        },
+        "peak_mib": {
+          "median": 701.885,
+          "p95": 701.93
+        }
+      }
+    },
+    "2": {
+      "stream": {
+        "attempts": 4,
+        "recognized": 4,
+        "input_ms": {
+          "median": 2240.75,
+          "p95": 2240.75
+        },
+        "asr_ms": {
+          "median": 7219.54,
+          "p95": 10804.711
+        },
+        "transcript_ms": {
+          "median": 7240.062,
+          "p95": 10827.057
+        },
+        "reference_words": {
+          "median": 7.0,
+          "p95": 7
+        },
+        "heard_words": {
+          "median": 7.0,
+          "p95": 7
+        },
+        "word_errors": {
+          "median": 0.0,
+          "p95": 0
+        },
+        "text_ms": {
+          "median": 14.691,
+          "p95": 24.248
+        },
+        "first_audio_ms": {
+          "median": 941.331,
+          "p95": 1207.574
+        },
+        "last_audio_ms": {
+          "median": 2125.231,
+          "p95": 3142.842
+        },
+        "total_ms": {
+          "median": 2131.426,
+          "p95": 3146.87
+        },
+        "clips": {
+          "median": 3.0,
+          "p95": 3
+        },
+        "audio_ms": {
+          "median": 7108.934,
+          "p95": 7161.179138321995
+        },
+        "stall_ms": {
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "simulated_end_ms": {
+          "median": 8071.211,
+          "p95": 8310.703251700681
+        },
+        "clipped_samples": {
+          "median": 0.0,
+          "p95": 0
+        },
+        "pcm_bytes": {
+          "median": 313504.0,
+          "p95": 315808
+        },
+        "stub_ms": {
+          "median": 0.006,
+          "p95": 0.007
+        },
+        "turn_to_audio_ms": {
+          "median": 8181.484,
+          "p95": 12034.686
+        },
+        "turn_to_eof_ms": {
+          "median": 9371.579,
+          "p95": 13973.982
+        },
+        "process_cpu_ms": {
+          "median": 23101.562,
+          "p95": 26906.25
+        },
+        "peak_mib": {
+          "median": 701.885,
+          "p95": 701.93
+        }
+      },
+      "buffered": {
+        "attempts": 4,
+        "recognized": 4,
+        "input_ms": {
+          "median": 2240.75,
+          "p95": 2240.75
+        },
+        "asr_ms": {
+          "median": 7692.911,
+          "p95": 9274.195
+        },
+        "transcript_ms": {
+          "median": 7719.261,
+          "p95": 9308.613
+        },
+        "reference_words": {
+          "median": 7.0,
+          "p95": 7
+        },
+        "heard_words": {
+          "median": 7.0,
+          "p95": 7
+        },
+        "word_errors": {
+          "median": 0.0,
+          "p95": 0
+        },
+        "text_ms": {
+          "median": 2356.403,
+          "p95": 3046.981
+        },
+        "first_audio_ms": {
+          "median": 2356.403,
+          "p95": 3046.981
+        },
+        "last_audio_ms": {
+          "median": 2356.403,
+          "p95": 3046.981
+        },
+        "total_ms": {
+          "median": 2356.403,
+          "p95": 3046.981
+        },
+        "clips": {
+          "median": 1.0,
+          "p95": 1
+        },
+        "audio_ms": {
+          "median": 7068.299,
+          "p95": 7219.229024943311
+        },
+        "stall_ms": {
+          "median": 0.0,
+          "p95": 0
+        },
+        "simulated_end_ms": {
+          "median": 9494.362,
+          "p95": 10080.450387755101
+        },
+        "clipped_samples": {
+          "median": 0.0,
+          "p95": 0
+        },
+        "pcm_bytes": {
+          "median": 311712.0,
+          "p95": 318368
+        },
+        "stub_ms": {
+          "median": 0.007,
+          "p95": 0.008
+        },
+        "turn_to_audio_ms": {
+          "median": 10059.657,
+          "p95": 12355.725
+        },
+        "turn_to_eof_ms": {
+          "median": 10059.657,
+          "p95": 12355.725
+        },
+        "process_cpu_ms": {
+          "median": 23335.938,
+          "p95": 29281.25
+        },
+        "peak_mib": {
+          "median": 701.885,
+          "p95": 701.93
+        }
+      }
+    }
+  }
+}

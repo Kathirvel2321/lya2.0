@@ -4,8 +4,16 @@ Read [the current project brain](../lya-project-brain.md) and [owner requirement
 
 | Area | Documents |
 | --- | --- |
-| Current storage direction | [Obsidian, Notion and Telegram without Oracle](../cloud/portable_notes/README.md) and [local catalogue cost measurements](../review/2026-12-13-catalogue-resources/README.md) |
-| Synthetic recovery | [Automatic encrypted catalogue backup, source loss and abrupt writer exits](../review/2026-12-13-catalogue-publication/README.md) |
+| Native iPhone laptop viewer | [xtool build, pairing and physical device test](../native/ios/README.md) |
+| Local planning and dated answers | [Desktop commands, research, synthetic evidence and delivery plan](../review/2026-12-18-advanced-assistant/README.md) |
+| Local voice timing | [Generated questions, Whisper recognition, streamed and buffered Piper replies](../review/2026-12-14-voice-timing/README.md) and [recognition stage timings](../review/2026-12-15-recognition/README.md) and [CPU thread comparison](../review/2026-12-15-cpu-threads/README.md) |
+| Phone Stop | [Cancellation, quick retries and the sign-in prompt](../review/2026-12-16-stop/README.md) |
+| Multilingual project recall | [Desktop evidence and offline dated-note comparison](../review/2026-12-14-multilingual-recall/README.md) |
+| Current storage direction | [Obsidian, Notion and Telegram without Oracle](../cloud/portable_notes/README.md), [what remains after removal](../review/2026-12-15-note-retention/README.md), [initial catalogue measurements](../review/2026-12-13-catalogue-resources/README.md) and [synthetic retention results](../review/2026-12-13-generation-retention/README.md) |
+| Cross-device note verification | [Comparing a recorded handoff with both providers](../review/2026-12-16-provider-readback/README.md) |
+| Desktop approval of a phone suggestion | [One local change to a generated note](../review/2026-12-16-desktop-review/README.md) |
+| Local recovery | [Individual desktop and Markdown archives](../review/2026-12-14-local-notes/README.md) and [joint restore with a latest-version check](../review/2026-12-15-paired-recovery/README.md) and [recovery after loss of the version database](../review/2026-12-16-offline-pair/README.md) using generated notes |
+| Synthetic recovery | [Automatic encrypted catalogue backup, source loss and abrupt writer exits](../review/2026-12-13-catalogue-publication/README.md) and [standalone Windows recovery package](../review/2026-12-14-catalogue-host/README.md) |
 | 13 December qualification | [Roadmap review, synthetic test instructions and remaining acceptance work](../review/2026-12-13-project-review/README.md) |
 | Architecture | [System map](architecture/LYA_ARCHITECTURE.md), [brain workflow](architecture/LYA_BRAIN_WORKFLOW.md) |
 | Plans | [Delivery roadmap](plans/LYA_TASK_ROADMAP.md), [implementation checklist](plans/LYA_IMPLEMENTATION_CHECKLIST.md), [advanced brain](plans/LYA_ADVANCED_BRAIN_PLAN.md), [model strategy](plans/LYA_MODEL_STRATEGY.md), [storage/security](plans/LYA_STORAGE_SECURITY_PLAN.md), [camera/voice decisions](plans/LYA_CAMERA_VOICE_DECISION.md) |
@@ -28,7 +36,7 @@ Read [the current project brain](../lya-project-brain.md) and [owner requirement
 
 `review/` holds newer work and still-referenced fixtures/helpers. Historical reviews through 2026-10-09 moved into the archive, except `2026-10-03-voice-conversation` (an existing speech-check fixture location) and `2026-10-05-conversation-design` (the supported design-renderer's output location). Their age alone does not make them unused.
 
-The [routine setup guide](guides/LYA_ROUTINE_SETUP.md) covers the desktop draft review window, explicit commands, saved proposals and activation boundaries.
+The [routine setup guide](guides/LYA_ROUTINE_SETUP.md) covers the desktop draft review window, explicit commands, saved proposals and activation boundaries. [Receipt recovery](../review/2026-12-14-job-recovery/README.md) covers interrupted tasks, owner approval and verified acknowledgements.
 
 The [desktop Connections guide](guides/LYA_CONNECTIONS.md) covers one time provider setup and automatic credential reuse on Windows.
 

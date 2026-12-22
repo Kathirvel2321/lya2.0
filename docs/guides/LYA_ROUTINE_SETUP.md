@@ -1,5 +1,11 @@
 # Routine setup and review
 
+Windows uses the [project dependency manifest](../../requirements.txt) for IANA
+zone data. An older environment missing the package can install the pinned version
+with `.\.venv-ui\Scripts\python.exe -m pip install tzdata==2026.6`. The current
+qualification uses desktop placement. Oracle remains a legacy option in older
+templates. See the [offline restart checks](../../review/2026-12-14-job-recovery/README.md).
+
 The desktop tray menu **Routine drafts**, or the spoken/typed command **routine
 drafts**, **show routine drafts**, **plan a routine** or **new routine**, opens the
 manual setup window. These explicit commands use the existing desktop command

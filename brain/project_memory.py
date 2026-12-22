@@ -200,3 +200,19 @@ def format_notes(records):
         label = record['key'].split(' · ', 1)[0]
         lines.append(f"{label}: {record['value']} (saved note #{record['id']})")
     return '\n'.join(lines)
+
+
+def briefing(person_id, project, *, db_path, now, check):
+    """Gather each category separately so newer decisions cannot hide the open step."""
+    from brain import notes
+
+    sections = []
+    for label, limit in (('Next step', 1), ('Decision', 3), ('Fix', 2)):
+        check()
+        rows = notes.retrieve(person_id, db_path=db_path, now=now, limit=limit, project_id=project,
+                              label_prefix=label + ' · ', current_only=True)
+        if rows:
+            sections.append(format_notes(rows))
+        elif label == 'Next step':
+            sections.append('No open next step. What should happen next?')
+    return '\n\n'.join([f'Project briefing · {project}', *sections])

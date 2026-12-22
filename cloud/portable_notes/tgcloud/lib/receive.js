@@ -25,5 +25,14 @@ export async function receive(message, {owner, revision, send}) {
       return;
     }
   }
+  // A consistent read before lookup does not cover a revocation during lookup.
+  // Keep this last check next to the send. Already submitted sends cannot be recalled.
+  if (command === '/note harbor') {
+    try {
+      if (await owner() !== id) return;
+    } catch {
+      return;
+    }
+  }
   await send({chat_id: id, text, protect_content: true});
 }

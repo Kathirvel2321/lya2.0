@@ -1,0 +1,68 @@
+{
+  "speech": {
+    "total": 10,
+    "clean": 8,
+    "noisy": 2,
+    "same_word_count": 10,
+    "by_threads": {
+      "4": {
+        "strict_exact": 9,
+        "uncertain": 0,
+        "total_edits": 2
+      },
+      "6": {
+        "strict_exact": 9,
+        "uncertain": 0,
+        "total_edits": 2
+      }
+    }
+  },
+  "controls_by_case": {
+    "10": {
+      "kind": "partial",
+      "4": "returned",
+      "6": "returned"
+    },
+    "11": {
+      "kind": "silence",
+      "4": "rejected",
+      "6": "rejected"
+    },
+    "12": {
+      "kind": "noise",
+      "4": "rejected",
+      "6": "rejected"
+    }
+  },
+  "speed": {
+    "matched_exact_count": 9,
+    "by_threads_ms": {
+      "4": {
+        "total_ms": 6698.6599,
+        "encode_ms": 5223.4567,
+        "decode_ms": 1162.3684,
+        "cpu_ms": 20343.75
+      },
+      "6": {
+        "total_ms": 6393.6213,
+        "encode_ms": 4763.4308,
+        "decode_ms": 1179.4726,
+        "cpu_ms": 20437.5
+      }
+    },
+    "median_saving_ms": 392.1325,
+    "six_faster_count": 7,
+    "by_first": {
+      "4": {
+        "matched_count": 4,
+        "six_faster_count": 4,
+        "median_saving_ms": 700.2743
+      },
+      "6": {
+        "matched_count": 5,
+        "six_faster_count": 3,
+        "median_saving_ms": 230.4358
+      }
+    }
+  }
+}

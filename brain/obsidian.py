@@ -96,13 +96,8 @@ def record_phone_observation(shown: bool, now: float, check: Callable[[], None])
             raise ValueError('LYA could not save to its phone approval note.') from None
 
 
-def recall(query: str, check: Callable[[], None]) -> list[Match]:
-    root = _vault_root()
-    terms = set(_words(query[:500]))
-    if not terms:
-        raise ValueError('Include a project or problem to look up in Obsidian.')
-
-    matches = []
+def read_notes(root: Path, check: Callable[[], None]) -> Iterator[tuple[str, list[str], float]]:
+    """Share the same bounded vault traversal across both local readers."""
     for path in _markdown_files(root, check):
         relative = path.relative_to(root).as_posix()
         try:
@@ -116,6 +111,17 @@ def recall(query: str, check: Callable[[], None]) -> list[Match]:
             lines = [line.strip() for line in raw.decode('utf-8-sig').splitlines() if line.strip()]
         except (FileNotFoundError, UnicodeDecodeError):
             continue
+        yield relative, lines, modified
+
+
+def recall(query: str, check: Callable[[], None]) -> list[Match]:
+    root = _vault_root()
+    terms = set(_words(query[:500]))
+    if not terms:
+        raise ValueError('Include a project or problem to look up in Obsidian.')
+
+    matches = []
+    for relative, lines, modified in read_notes(root, check):
         title_score = len(terms.intersection(_words(relative)))
         hits = {word for line in lines for word in _words(line) if word in terms}
         if not title_score and not hits:
