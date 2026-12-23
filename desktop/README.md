@@ -176,6 +176,7 @@ and 1 GB of memory while running):
 .\.venv-ui\Scripts\python.exe tools\setup_fast_hearing.py
 ```
 
+Skip this on a laptop with little free memory. An 8 GB laptop may slow down.
 Restart LYA Phone Chat to use it there. On the desktop, choose **Command recognition (local)**,
 then **Fast hearing (Parakeet)**, or start with `--command-asr parakeet`. The normal launcher
 still sends questions to NVIDIA. See the [measurements and limits](../review/2026-12-23-body-voice-memory/README.md).

@@ -332,6 +332,86 @@ class HearingIntegrationTests(unittest.TestCase):
             voice.wake_loop(lambda *a: None, stop_event=stopped,
                             offline_required=lambda: private[0], cloud_provider='nvidia')
 
+    def run_early(self, activity_blocks, recognize, private=lambda: False, on_provider=None):
+        """Drive the real recorder and wake loop with a fake microphone and recognizer."""
+        from audio import voice
+        import numpy as np
+        stopped, heard, calls, retries = threading.Event(), [], [], []
+        blocks = iter([np.full(320, 900 if active else 0, np.int16).tobytes() for active in activity_blocks])
+        stream = MagicMock()
+        stream.__enter__.return_value = stream
+        stream.read.side_effect = lambda _: (next(blocks), False)
+        activity = MagicMock()
+        activity.feed.side_effect = list(activity_blocks)
+
+        def decode(data, **kwargs):
+            calls.append((len(data), kwargs))
+            return recognize(len(calls), kwargs)
+
+        def callback(text, quiet):
+            heard.append(text)
+            if len(heard) > 1:
+                stopped.set()
+
+        def retry(*args):
+            retries.append(args)
+            stopped.set()
+
+        with tempfile.TemporaryDirectory() as folder, \
+             patch.dict(os.environ, {'LYA_VOSK_MODEL': folder, 'LYA_COMMAND_ASR': 'vosk'}), \
+             patch.object(voice, '_local', object()), patch.object(voice, '_wait_for_wake', return_value=True), \
+             patch('sounddevice.RawInputStream', return_value=stream), \
+             patch.object(voice, '_input_device_name', return_value='Synthetic mic'), \
+             patch.object(voice, 'SpeechActivity', return_value=activity), \
+             patch.object(voice, 'transcribe', side_effect=decode):
+            voice.wake_loop(callback, stop_event=stopped, offline_required=private, cloud_provider='nvidia',
+                            on_retry=retry, on_provider=on_provider)
+        return heard, calls, retries
+
+    def test_recognition_starts_in_the_closing_pause_and_is_not_repeated(self):
+        used = []
+
+        def recognize(number, kwargs):
+            kwargs['on_provider']('Parakeet TDT v2', False)
+            return 'Synthetic question'
+
+        heard, calls, _ = self.run_early([True] * 25 + [False] * 100, recognize,
+                                         on_provider=lambda *args: used.append(args))
+        self.assertEqual(heard, ['wake up lya', 'Synthetic question'])
+        self.assertEqual(len(calls), 1)
+        self.assertLess(calls[0][0], (25 + 40) * 640)  # Sent before the two-second pause ended.
+        self.assertEqual(used, [('Parakeet TDT v2', False)])
+
+    def test_resumed_speech_discards_the_early_words(self):
+        heard, calls, _ = self.run_early(
+            [True] * 25 + [False] * 60 + [True] * 25 + [False] * 150,
+            lambda number, kwargs: 'Synthetic half' if number == 1 else 'Synthetic whole question')
+        self.assertEqual(heard[1:], ['Synthetic whole question'])
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(calls[0][1]['cancelled'].is_set())
+        self.assertGreater(calls[1][0], (25 + 60 + 25) * 640)
+
+    def test_early_failure_is_reported_once(self):
+        from audio.voice import RecognitionUncertain
+
+        def recognize(number, kwargs):
+            raise RecognitionUncertain('Synthetic noise')
+
+        heard, calls, retries = self.run_early([True] * 25 + [False] * 100, recognize)
+        self.assertEqual((heard, len(calls), len(retries)), (['wake up lya'], 1, 1))
+
+    def test_private_mode_during_the_pause_ignores_the_online_words(self):
+        private = threading.Event()
+
+        def recognize(number, kwargs):
+            if kwargs['offline_required'] is True:
+                return 'Local words'
+            private.set()
+            return 'Online words'
+
+        heard, calls, _ = self.run_early([True] * 25 + [False] * 100, recognize, private=private.is_set)
+        self.assertEqual(heard[1:], ['Local words'])
+
     def test_wake_and_full_nvidia_question_route(self):
         from audio import voice
         stopped = threading.Event()

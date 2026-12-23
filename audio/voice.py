@@ -404,8 +404,61 @@ def _wav(pcm):
     return buf
 
 
+class EarlyRecognition:
+    """Recognize during the closing pause, without ending the question sooner.
+
+    Resumed speech discards the early result. Only the recognition delay is
+    saved, so a thoughtful pause can never cut a sentence short.
+    """
+    PAUSE_BLOCKS = 35  # 0.7 seconds of quiet in 20 ms blocks.
+    LIMIT = 4  # Bound repeated provider requests in one hesitant question.
+
+    def __init__(self, recognize):
+        self.recognize = recognize
+        self.requests = 0
+        self.current = None
+
+    def start(self, wav):
+        self.discard()
+        if self.requests >= self.LIMIT:
+            return
+        self.requests += 1
+        cancelled, outcome = threading.Event(), {}
+
+        def run():
+            try:
+                outcome['text'] = self.recognize(wav, cancelled,
+                                                 lambda *used: outcome.setdefault('providers', []).append(used))
+            except Exception as error:
+                outcome['error'] = error  # Raised only if this was the whole question.
+
+        worker = threading.Thread(target=run, daemon=True)
+        self.current = worker, cancelled, outcome
+        worker.start()
+
+    def discard(self):
+        if self.current is not None:
+            self.current[1].set()
+            self.current = None
+
+    def finish(self, stop_event=None):
+        """Return (text, providers) or raise the failure for the unchanged question."""
+        if self.current is None:
+            return None
+        worker, cancelled, outcome = self.current
+        while worker.is_alive():
+            if stop_event is not None and stop_event.is_set():
+                self.discard()
+                return None
+            worker.join(0.05)
+        self.current = None
+        if 'error' in outcome:
+            raise outcome['error']
+        return outcome['text'], outcome.get('providers', [])
+
+
 def _record_stream(max_seconds=25,silence=0.8,thresh=700,stop_event=None,clap_enabled=False,
-                   endpoint_model=None,on_state=None,use_vad=False,continuation_silence=None):
+                   endpoint_model=None,on_state=None,use_vad=False,continuation_silence=None,early=None):
     import numpy as np
     import sounddevice as sd
     from collections import deque
@@ -475,6 +528,11 @@ def _record_stream(max_seconds=25,silence=0.8,thresh=700,stop_event=None,clap_en
                         if continuation_silence is not None and (quiet >= 40 or speech_blocks >= 400):
                             finish_silence = max(silence, continuation_silence)
                     quiet=0 if speaking_now else quiet+1
+                    if early is not None:
+                        if speaking_now:
+                            early.discard()
+                        elif quiet == early.PAUSE_BLOCKS:
+                            early.start(_wav(b''.join(parts)).getvalue())
                     if quiet>=finish_silence/0.02 and not recognized:break
                 else:pre.append(pcm)
                 # Allow a brief continuation after a finalized clause. Do not
@@ -817,6 +875,7 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
     last = 0.0
     failures = 0
     uncertain_turns = 0
+    early = None
     _note_state('starting')
     while stop_event is None or not stop_event.is_set():
         try:
@@ -844,12 +903,21 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
                 failures = 0
                 uncertain_turns = 0
                 continue
+            early = None
+            if cloud_provider == 'nvidia' and not (offline_required() if callable(offline_required) else offline_required):
+                early = EarlyRecognition(lambda data, cancelled, used: transcribe(
+                    data, offline_required=offline_required, cloud_provider='nvidia',
+                    cancelled=cancelled, on_provider=used))
             # Bound noise/dictation, but never forward a question chopped at the limit.
             wav = _record_stream(max_seconds=COMMAND_MAX_SECONDS,
                                  silence=2.0 if cloud_provider == 'nvidia' else COMMAND_SILENCE,
                                  stop_event=stop_event, clap_enabled=clap_enabled,
                                  endpoint_model=_local, on_state=on_state, use_vad=True,
-                                 **({'continuation_silence': 3.0} if cloud_provider == 'nvidia' else {}))
+                                 **({'continuation_silence': 3.0} if cloud_provider == 'nvidia' else {}),
+                                 **({'early': early} if early is not None else {}))
+            if early is not None and (wav is None or wav is _CLAP_WAKE or
+                                      stop_event is not None and stop_event.is_set()):
+                early.discard()
             if stop_event is not None and stop_event.is_set():
                 return
             if wav is None:
@@ -864,7 +932,19 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
             local_only = offline_required() if callable(offline_required) else offline_required
             if cloud_only and local_only:
                 raise RecognitionUncertain('Private mode blocks online hearing. Please use text input.')
-            if cloud_provider == 'nvidia' and not local_only:
+            known = early.finish(stop_event) if early is not None and not local_only else None
+            if stop_event is not None and stop_event.is_set():
+                return
+            # Private mode may have been turned on while the early request was running.
+            local_only = offline_required() if callable(offline_required) else offline_required
+            if cloud_only and local_only:
+                raise RecognitionUncertain('Private mode blocks online hearing. Please use text input.')
+            if known is not None and not local_only:
+                text, providers = known
+                if on_provider:
+                    for used in providers:
+                        on_provider(*used)
+            elif cloud_provider == 'nvidia' and not local_only:
                 text = transcribe(wav.getvalue(), offline_required=offline_required,
                                   cloud_provider='nvidia', cancelled=stop_event, on_provider=on_provider)
             else:
@@ -876,6 +956,8 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
             failures = 0
             uncertain_turns = 0
         except RecognitionUncertain as error:
+            if early is not None:
+                early.discard()
             if stop_event is not None and stop_event.is_set():
                 return
             failures = 0
@@ -887,6 +969,8 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
                 on_retry(error.candidate, paused)
             continue
         except Exception as error:
+            if early is not None:
+                early.discard()
             if cloud_only:
                 from audio.nvidia_asr import SpeechUnavailable
                 if isinstance(error, SpeechUnavailable) and error.key_issue:
