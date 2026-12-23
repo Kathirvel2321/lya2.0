@@ -682,8 +682,9 @@ class BrainSignals(QObject):
 
 
 class BrainJob(QRunnable):
-    def __init__(self, brain, text, cancelled, generation, signals):
+    def __init__(self, brain, text, cancelled, generation, signals, body=None):
         super().__init__()
+        self.body = body
         self.brain, self.text, self.cancelled = brain, text, cancelled
         self.generation, self.signals = generation, signals
 
@@ -701,6 +702,7 @@ class BrainJob(QRunnable):
                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                 answer = Answer(p.stdout if p.returncode == 0 else "The isolated demo failed. Run brain/demo.py to inspect it.", "demo")
             else:
+                self.brain.body = self.body
                 answer = self.brain.respond(self.text, self.cancelled)
         except Exception:
             answer = Answer("The brain request failed safely.", "error")
@@ -863,7 +865,7 @@ class Desktop(QObject):
         self.microphone_menu = menu.addMenu("Microphone")
         self.microphone_menu.aboutToShow.connect(self.refresh_microphones)
         recognition = menu.addMenu('Command recognition (local)')
-        for label, engine in [('Whisper English (experimental)', 'whisper'), ('Legacy Vosk', 'vosk')]:
+        for label, engine in [('Fast hearing (Parakeet)', 'parakeet'), ('Whisper English (experimental)', 'whisper'), ('Legacy Vosk', 'vosk')]:
             recognition.addAction(label, lambda checked=False, value=engine: self.select_command_asr(value))
         menu.addAction("Microphone self-test", self.microphone_self_test)
         self.motion_action = QAction("Reduce motion", menu, checkable=True)
@@ -899,7 +901,10 @@ class Desktop(QObject):
             self.microphone_menu.addAction(action)
 
     def select_command_asr(self, engine):
-        from audio import local_whisper
+        from audio import local_parakeet, local_whisper
+        if engine == 'parakeet' and not local_parakeet.available():
+            self.panel.footnote.setText('FAST HEARING IS NOT INSTALLED · RUN tools/setup_fast_hearing.py')
+            return
         if engine == 'whisper' and not local_whisper.available():
             self.panel.footnote.setText('WHISPER MODEL MISSING · RUN THE LOCAL MODEL SETUP')
             return
@@ -1271,7 +1276,17 @@ class Desktop(QObject):
         self.panel.show_answer("Working on your request…", "Checking identity, permission and relevant context.")
         self.set_state(task="thinking")
         self.open_panel()
-        self.pool.start(BrainJob(self.brain, text, self.brain_cancel, self.generation, self.brain_signals))
+        self.pool.start(BrainJob(self.brain, text, self.brain_cancel, self.generation, self.brain_signals, self.body()))
+
+    def body(self):
+        """Describe the parts connected to this desktop turn for LYA's mind."""
+        from brain.body import Body
+        voice = getattr(self, 'spoken', False)
+        heard = getattr(self, 'voice_dispatch', False)
+        return Body('laptop', heard=heard,
+                    speaks=voice and not getattr(self, 'request_quiet', False), voice=voice,
+                    ears=heard or bool(self.voice_thread and self.voice_thread.is_alive()), eyes=True, memory=True,
+                    hands='the laptop controls you allow, such as volume and opening approved apps')
 
     def on_brain(self, generation, answer):
         self.brain_busy = False
@@ -1324,7 +1339,8 @@ class Desktop(QObject):
             self.panel.show_answer("A color for each moment.", "Person palettes\nGuest · ice     Admin · amber\nFamily · violet     Friend · jade\n\nTask colors take priority\nListening · cyan   Thinking · violet\nFiles · blue   Success · green\nApproval · amber   Error · rose\n\nTry: person admin   or   task thinking\nUse task idle to return to the person color.")
         elif low in ("time", "what time is it", "date", "what date is it", "day"):
             self.panel.show_answer(time.strftime("%I:%M %p"), time.strftime("%A, %d %B %Y"))
-        elif low in MIC_COMMANDS:
+        elif low in MIC_COMMANDS and not ('hear' in low and getattr(self, 'voice_dispatch', False)):
+            # A spoken "can you hear me" already proves hearing; the brain answers it.
             self.microphone_self_test()
         elif low in ("status", "system status", "check"):
             ready_deps = []
@@ -1376,7 +1392,7 @@ def main():
     parser.add_argument("--cloud-voice", action="store_true", help="Explicitly permit remote command transcription")
     parser.add_argument("--cloud-asr", choices=('groq', 'nvidia'), default='groq',
                         help="Remote recognizer; requires --cloud-voice")
-    parser.add_argument("--command-asr", choices=('whisper', 'vosk'),
+    parser.add_argument("--command-asr", choices=('parakeet', 'whisper', 'vosk'),
                         help="Local command recognizer; Whisper is an experimental opt-in")
     parser.add_argument("--system-dictation", action="store_true",
                         help="Prepare Windows Voice Access input with LYA's microphone off")

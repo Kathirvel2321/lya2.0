@@ -168,6 +168,18 @@ Free local model setup, from the project root:
 .\.venv-ui\Scripts\python.exe desktop\app.py --command-asr whisper --skip-setup
 ```
 
+For faster local hearing, install Parakeet once (about 460 MB to download, 630 MB on disk
+and 1 GB of memory while running):
+
+```powershell
+.\.venv-ui\Scripts\python.exe -m pip install sherpa-onnx==2.0.4
+.\.venv-ui\Scripts\python.exe tools\setup_fast_hearing.py
+```
+
+Restart LYA Phone Chat to use it there. On the desktop, choose **Command recognition (local)**,
+then **Fast hearing (Parakeet)**, or start with `--command-asr parakeet`. The normal launcher
+still sends questions to NVIDIA. See the [measurements and limits](../review/2026-12-23-body-voice-memory/README.md).
+
 The setup downloads public model files and verifies publisher LFS checksums.
 Recognition requires all model/tokenizer files and never downloads them at runtime.
 `--skip-setup` bypasses the first-run setup screen; it grants no authentication.

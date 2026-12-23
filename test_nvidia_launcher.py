@@ -68,15 +68,18 @@ class NvidiaLauncherTests(unittest.TestCase):
                 self.assertNotIn(b'fake-key', file.read_bytes())
 
     def test_local_hearing_unlocks_vault_without_loading_hosted_speech(self):
-        def desktop(*args, **kwargs):
-            self.assertEqual(sys.argv, ['app.py', '--skip-setup', '--command-asr', 'whisper', '--show-panel'])
-        self.desktop.side_effect = desktop
-        with patch('audio.local_whisper.available', return_value=True), \
-             patch.dict(sys.modules, {'riva.client': None}), \
-             patch.object(launcher, 'gui_key', side_effect=AssertionError('NVIDIA key prompt')):
-            self.assertEqual(self.run_launcher(bitwarden=True, local_hearing=True), 0)
-        launcher.unlock_bitwarden.assert_called_once_with(True)
-        self.desktop.assert_called_once()
+        chosen = []
+        self.desktop.side_effect = lambda *args, **kwargs: chosen.append(sys.argv)
+        for fast in (False, True):
+            with patch('audio.local_whisper.available', return_value=True), \
+                 patch('audio.local_parakeet.available', return_value=fast), \
+                 patch.dict(sys.modules, {'riva.client': None}), \
+                 patch.object(launcher, 'launch_error', side_effect=AssertionError('Launch failed')), \
+                 patch.object(launcher, 'gui_key', side_effect=AssertionError('NVIDIA key prompt')):
+                self.assertEqual(self.run_launcher(bitwarden=True, local_hearing=True), 0)
+        self.assertEqual(chosen, [['app.py', '--skip-setup', '--command-asr', engine, '--show-panel']
+                                  for engine in ('whisper', 'parakeet')])
+        launcher.unlock_bitwarden.assert_called_with(True)
 
     def test_cancel_exits_before_desktop_launch(self):
         with patch.object(launcher, 'gui_key', return_value=''), \

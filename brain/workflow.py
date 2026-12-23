@@ -93,6 +93,7 @@ class Brain:
         self.local_client = local_client or (client if isinstance(client, LocalModel) else LocalModel())
         self.researcher = researcher
         self.website_opener = website_opener
+        self.body = None  # The surface describes LYA's connected parts for each turn.
         self.archive = archive
         self.shared_memory = shared_memory
         self._shared_pending = None
@@ -192,6 +193,7 @@ class Brain:
         if self.session.person_id and self.session.verified_until <= self.clock():
             self.bind_session(Session(id='guest'))
         request_session = self.session
+        own_body = self.body
         stages = ["identify", "classify"]
         diagnostic = None
         approved_research = False
@@ -441,6 +443,23 @@ class Brain:
                 reply = memory.respond(desktop_turn(self, {'id': packet_id, 'text': text}, cancelled))
                 if action != 'memory_read':self._shared_pending = None
                 return result(reply['text'], 'shared-memory', reply.get('records', []))
+            if own_body is not None:
+                from brain.body import reflex
+                known = reflex(text, own_body)
+                if known:
+                    return result(known, 'body')
+            from brain import spoken_memory
+            natural = spoken_memory.parse(re.sub(r'^private:\s*', '', text, flags=re.I))
+            if natural:
+                private_request = True  # A personal note never becomes model input or chat history.
+                if natural.action == 'credential':
+                    return result(spoken_memory.run(natural, None)[0], 'blocked')
+                stages.append('authorize')
+                pid = self._authorize('memory_read' if natural.action == 'recall' else 'memory_write',
+                                      text if natural.action == 'recall' else f'remember {natural.retention} {natural.label} = {natural.value}')
+                check()
+                reply, rows = spoken_memory.run(natural, pid, db_path=self.db_path, now=self.clock(), check=check)
+                return result(reply, 'spoken-memory', rows)
             if matches("help", low):
                 return result(self.capability_help())
             mobile_command=low.rstrip('.!?')
@@ -809,7 +828,8 @@ class Brain:
                 subject, attribute = fact_request.groups()
                 wanted = subject + (attribute or "")
                 records = notes.retrieve(pid, subject + " " + (attribute or ""), db_path=self.db_path, now=self.clock())
-                matching = [row for row in records if re.sub(r'\W|_', '', row['key'].casefold()) == wanted]
+                matching = [row for row in records if wanted in (re.sub(r'\W|_', '', row['key'].casefold()),
+                                                                 re.sub(r"['’]s\b|\W|_", '', row['key'].casefold()))]
                 if not matching:
                     return result("I'm not sure — I don't have that saved.", "abstain")
                 row = matching[0]
@@ -876,6 +896,11 @@ class Brain:
                     # Do not allow the conversational interface to delete auth records.
                     records = store.recall(pid, limit=notes.MAX_NOTES, db_path=self.db_path, now=now, project_id=project_id)
                     matching = [r for r in records if r['key'].casefold() == key.casefold()]
+                    if not matching:
+                        from brain.spoken_memory import topic
+                        named = [r for r in records if r['key'].casefold() == topic(key).casefold()]
+                        if len(named) == 1:
+                            matching, key = named, named[0]['key']  # "forget my sister's birthday"
                     if any(r['kind'] not in notes.KINDS for r in matching):
                         raise PermissionError("That label belongs to a protected record.")
                     count = store.forget(pid, key, db_path=self.db_path, project_id=project_id)
@@ -1024,6 +1049,9 @@ class Brain:
                       "Do not invent performance measurements, free-tier entitlements, download URLs or deployment results. Mark estimates as unmeasured. "
                       "Security examples must use a trusted authenticated session, never treat a caller-supplied identity header as authentication. "
                       "Important decisions need current reliable evidence; ask for missing facts. Never reveal hidden reasoning.\nEVIDENCE DATA:\n" + evidence)
+            if own_body is not None and task != 'research':
+                from brain.body import prompt as body_prompt
+                prompt += body_prompt(own_body)
             familiar = None if approved_research else self.visitors.current()
             if not approved_research and not self._identified():
                 # Reuse existing observations; this never opens a sensor or grants identity.

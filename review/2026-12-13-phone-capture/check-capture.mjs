@@ -186,33 +186,41 @@ function createHarness({ laptop = true, share = false, noisyRoom = false } = {})
   };
 }
 
-test('active timeout discards without premature submit or re-arming', async () => {
+test('active timeout sends the captured question once', async () => {
   const h = createHarness({ laptop: true });
   h.setRms(h.changingSound);
   await h.start();
-
-  await h.advanceBy(7500);
-  assert.equal(h.sendVoice.hidden, true);
-  assert.equal(h.sendVoice.onclick, null);
-
-  await h.advanceBy(1000);
-  assert.equal(h.sendVoice.hidden, false);
-  assert.equal(typeof h.sendVoice.onclick, 'function');
-
-  await h.advanceBy(111500);
-  assert.equal(h.recorders.length, 1);
-  assert.equal(h.recorders[0].state, 'inactive');
+  await h.advanceBy(119900);
   assert.equal(h.fetchCalls.length, 0);
+  await h.advanceBy(200);
+  await h.flush();
+  assert.equal(h.recorders[0].stopCalls, 1);
+  assert.deepEqual(h.fetchCalls.map(call => call[0]), ['/transcribe']);
   assert.equal(h.queuedTurns.length, 0);
   assert.equal(h.sendVoice.hidden, true);
-  assert.equal(h.sendVoice.onclick, null);
+});
 
-  const last = h.states.at(-1);
-  assert.equal(last.mode, 'paused');
-  assert.equal(h.ctx.conversation, false);
-  assert.ok(h.stoppedTracks > 0);
-  assert.match(last.message, /noisy room/i);
+// Repeatable speech-like loudness: loud syllables with short dips after a quiet lead-in.
+const speechLevel = (now, scale = 1) => scale * (now % 320 < 240 ? .1 + .05 * Math.sin(now / 37) : .03);
 
+test('a finished question is sent while someone else keeps talking', async () => {
+  const h = createHarness({ laptop: true });
+  const other = now => now < 1900 ? .001 : speechLevel(now + 400, .15);
+  h.setRms(now => now > 1900 && now < 7000 ? Math.max(speechLevel(now), other(now)) : other(now));
+  await h.start();
+  await h.advanceBy(5900);
+  assert.equal(h.fetchCalls.length, 0);
+  await h.advanceBy(3000);
+  await h.flush();
+  assert.equal(h.fetchCalls.length, 1);
+});
+
+test('a softer second inside a sentence does not end the turn', async () => {
+  const h = createHarness({ laptop: true });
+  h.setRms(now => now < 1900 ? .001 : speechLevel(now, now % 5000 > 4000 ? .3 : 1));
+  await h.start();
+  await h.advanceBy(30000);
+  assert.equal(h.fetchCalls.length, 0);
 });
 
 test('manual finish via exposed Send voice button submits early', async () => {

@@ -549,8 +549,11 @@ def transcribe(wav_bytes, offline_required=True, *, cloud_provider='groq', cance
     # Do not substitute another engine's guess after an uncertain Whisper result.
     from audio import local_whisper
     engine = os.environ.get('LYA_COMMAND_ASR', 'vosk').strip().lower()
-    if engine not in ('whisper', 'vosk'):
+    if engine not in ('parakeet', 'whisper', 'vosk'):
         raise RuntimeError('Unknown local command recognizer.')
+    if engine == 'parakeet':
+        from audio import local_parakeet
+        return local_parakeet.transcribe(wav_bytes, cancelled)
     if engine == 'whisper':
         return local_whisper.transcribe(wav_bytes)
 
@@ -803,6 +806,9 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
     engine = os.environ.get('LYA_COMMAND_ASR', 'vosk').strip().lower()
     if engine == 'whisper' and not cloud_only:
         local_whisper.load(str(local_whisper.model_path()))  # Warm before microphone readiness.
+    elif engine == 'parakeet' and not cloud_only:
+        from audio import local_parakeet
+        local_parakeet.load()
     if cloud_provider == 'nvidia':
         try:
             SpeechActivity()  # Cache the existing VAD before wake readiness, not during the first question.

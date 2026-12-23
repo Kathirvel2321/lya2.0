@@ -714,13 +714,23 @@ class TurnEnd {
    this.speech += dt;
    this.active = !this.adaptive || this.speech >= 240;
    this.last = now;
+   // Follow the near speaker's own level. Quieter people behind them must not keep the turn open.
+   const near = this.voice === undefined || level > this.voice * .5;
+   if (near) this.near = now;
+   this.voice = this.voice === undefined ? level : near ? this.voice * .95 + level * .05 : this.voice * .998;
   } else {
    this.noise = Math.max(.0002, this.noise * .97 + level * .03);
-   if (this.adaptive && !this.active) this.speech = 0;
+   if (this.adaptive && !this.active) {
+    this.speech = 0;
+    this.voice = undefined;
+   }
   }
   const minimum = this.speech > 8000 ? 2800 : this.adaptive ? 1040 : laptop ? 1300 : 1800;
   const pause = Math.max(minimum, Math.min(3600, this.gap * 1.6 + 400));
-  return this.speech >= 240 && now - this.last >= pause ? 'end' : null;
+  if (this.speech < 240) return null;
+  if (now - this.last >= pause) return 'end';
+  // Someone else is still talking, but the near speaker has clearly finished.
+  return this.adaptive && this.active && now - this.near >= Math.max(2000, pause + 600) ? 'end' : null;
  }
 }
 async function beginConversation(){if(request||opening||recorder||conversation||!available||document.hidden||authenticating)return;
@@ -746,11 +756,6 @@ async function startCapture(share=null){if(request||opening||recorder||playerSou
  rec.onstop=async()=>{input?.disconnect();analyser?.disconnect();mic.getTracks().forEach(t=>t.stop());if(turn!==generation){chunks=[];return}clearTimeout(recordTimer);clearInterval(vadTimer);vadTimer=null;recorder=null;stream=null;audioContext=null;sendVoice.onclick=null;
  if(!send){chunks=[];if(share){share.voice='';share.target=null;screenControls();inputNote(limitReached?'Try a shorter command.':'I didn’t catch a command. Tap Talk to LYA to try again.');return}
   if(manual){conversation=false;state('ready','Recording ended. Tap the crystal to try again.');return}
-  if(adaptive&&limitReached){
-   conversation=false;
-   state('paused','I couldn’t hear a pause. Try Noisy room and tap Send voice when you finish.');
-   return;
-  }
   state('ready',limitReached?'That question was too long. Try a shorter one.':'Listening. Take your time.');queueListen(turn);return}
  if(share){share.voice='transcribing';screenControls();inputNote('Transcribing on the laptop…')}else state('thinking',laptop?'Transcribing…':'I heard you…');let recognized=null,voiceError=null;
  try{const blob=new Blob(chunks,{type:rec.mimeType});chunks=[];const decoded=await context.decodeAudioData(await blob.arrayBuffer());if(turn!==generation)return;
@@ -795,8 +800,8 @@ async function startCapture(share=null){if(request||opening||recorder||playerSou
    state('listening','Still listening. Tap Send voice when you finish.');
   }
  },80);
- // Idle captures can rotate. An unfinished laptop-hosted turn needs a fresh start.
- recordTimer=setTimeout(()=>{if(turn===generation){limitReached=end.active;finish()}},maxSeconds*1000);
+ // Idle captures can rotate. An unfinished laptop-hosted turn is sent, never thrown away.
+ recordTimer=setTimeout(()=>{if(turn===generation){limitReached=end.active;send=adaptive&&end.active;finish()}},maxSeconds*1000);
  }catch(e){if(turn===generation){const message=e.name==='NotAllowedError'?'Allow microphone access in Safari, then tap the crystal. You can type below.':e.message+' Type below or tap the crystal to retry.';if(share)voiceFailure(message);else{conversation=false;stopCapture();state('paused',message)}}}}
 $('presence').onclick=()=>{if(conversation||request||playerSource){pause();return}beginConversation()};
 noisyRoomButton.onclick=()=>{

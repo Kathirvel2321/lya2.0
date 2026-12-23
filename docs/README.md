@@ -5,6 +5,8 @@ Read [the current project brain](../lya-project-brain.md) and [owner requirement
 | Area | Documents |
 | --- | --- |
 | Native iPhone laptop viewer | [xtool build, pairing and physical device test](../native/ios/README.md) |
+| What LYA stores | [Whose information, where, format and lifetime](architecture/LYA_STORAGE_MAP.md) |
+| Body, fast hearing and spoken memory | [Cause, design, measurements and open checks](../review/2026-12-23-body-voice-memory/README.md) |
 | Local planning and dated answers | [Desktop commands, research, synthetic evidence and delivery plan](../review/2026-12-18-advanced-assistant/README.md) |
 | Local voice timing | [Generated questions, Whisper recognition, streamed and buffered Piper replies](../review/2026-12-14-voice-timing/README.md) and [recognition stage timings](../review/2026-12-15-recognition/README.md) and [CPU thread comparison](../review/2026-12-15-cpu-threads/README.md) |
 | Phone Stop | [Cancellation, quick retries and the sign-in prompt](../review/2026-12-16-stop/README.md) |

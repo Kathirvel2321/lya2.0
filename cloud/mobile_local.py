@@ -3,13 +3,14 @@ import base64
 import ctypes
 from functools import partial
 import json
+import secrets
 from pathlib import Path
 import subprocess
 import sys
 from threading import Thread
 import time
 
-from audio import local_whisper
+from audio import local_parakeet, local_whisper
 from cloud.desktop_connections import CHAT, CHAT_CHOICE, PublicModel
 from cloud.mobile import Connection, PrivateHTTP
 from cloud.native_phone import NativePhone
@@ -28,9 +29,38 @@ VOICE_MODEL = Path(__file__).resolve().parents[1] / 'models/voice/en_US-amy-medi
 class LaptopPhone(Connection):
     laptop_hosted = True
 
+    def know_body(self, text, spoken):
+        """Describe the parts connected to this phone turn for LYA's mind."""
+        from brain.body import Body, prompt, reflex
+        body = Body('phone', heard=spoken, speaks=spoken and self.speaker is not None,
+                    ears=self.transcriber is not None, voice=self.speaker is not None,
+                    memory=self.owner_notes is not None,
+                    hands='opening a public website on your laptop after you verify' if self.website_opener else '')
+        return reflex(text, body), prompt(body)
+
     @staticmethod
     def lock_workstation():
         return bool(ctypes.windll.user32.LockWorkStation())
+
+
+hearing = local_whisper  # Replaced at startup when the faster model is installed.
+
+
+def load_hearing():
+    """Prefer fast local hearing, then the earlier local model. Never the cloud."""
+    global hearing
+    if local_parakeet.available():
+        try:
+            local_parakeet.load()
+            hearing = local_parakeet
+            return True
+        except Exception:
+            print('Fast hearing could not load. Trying Whisper.', flush=True)
+    if not local_whisper.available():
+        return False
+    local_whisper.load(str(local_whisper.model_path()))
+    hearing = local_whisper
+    return True
 
 
 def transcribe(audio, cancelled):
@@ -39,6 +69,8 @@ def transcribe(audio, cancelled):
     if cancelled.is_set():
         raise InterruptedError('Cancelled.')
     try:
+        if hearing is local_parakeet:
+            return local_parakeet.transcribe(audio, cancelled)
         return local_whisper.transcribe(audio)
     except RecognitionUncertain:
         return ''  # The existing phone capture loop can listen again.
@@ -51,6 +83,39 @@ def speak(text, cancelled):
 def stream_speech(text, cancelled):
     for pcm in pcm_chunks(text, model=VOICE_MODEL, cancelled=cancelled):
         yield base64.b64encode(as_wav(pcm)).decode('ascii')
+
+
+class OwnerNotes:
+    """Saved notes for the phone, in the same encrypted store as the desktop.
+
+    Only parsed memory requests arrive here, after a fresh Verify owner. No model
+    is attached, so a note cannot reach the chat provider.
+    """
+    def __init__(self, db_path=None, clock=time.time):
+        self.db_path, self.clock = db_path, clock
+
+    @staticmethod
+    def wants(text):
+        from brain.spoken_memory import owner_note
+        return owner_note(text)
+
+    def respond(self, text, stamp, until, cancelled):
+        from brain.workflow import Brain
+        from security.policy import Session
+
+        def no_model(messages):
+            raise RuntimeError('Saved notes never use a model.')
+
+        owner = store.get_owner_passkey(self.db_path)
+        if not owner or binding(owner) != stamp:
+            raise PermissionError('Owner changed.')
+        person = store.get_person(owner['person_id'], db_path=self.db_path)
+        if not person:
+            raise PermissionError('Owner changed.')
+        brain = Brain(Session(person['role'], 'Owner', secrets.token_hex(16), owner['person_id'], until, stamp),
+                      approve=lambda *request: False, client=no_model, local_client=no_model,
+                      db_path=self.db_path, clock=self.clock)
+        return brain.respond(text, cancelled).text
 
 
 class ExistingOwner:
@@ -112,6 +177,7 @@ def create_app(origin, provider, db_path=None, *, voice=False):
     app = LaptopPhone(f'{origin}:{HTTPS_PORT}', ExistingOwner(origin, db_path), infer,
                       transcribe=transcribe if voice else None, speak=speak if voice else None)
     app.native_phone = NativePhone(app)
+    app.owner_notes = OwnerNotes(db_path)
     if voice:
         app.stream_speaker = stream_speech
     return app
@@ -151,11 +217,11 @@ def main():
     if provider not in CHAT:
         return startup_error(12, 'Choose a public chat provider in LYA Connections first.')
     voice = False
-    if local_whisper.available() and VOICE_MODEL.is_file() and VOICE_MODEL.with_suffix('.onnx.json').is_file():
+    if VOICE_MODEL.is_file() and VOICE_MODEL.with_suffix('.onnx.json').is_file():
         try:
-            local_whisper.load(str(local_whisper.model_path()))
-            load_voice(VOICE_MODEL)
-            voice = True
+            if load_hearing():
+                load_voice(VOICE_MODEL)
+                voice = True
         except Exception:
             print('Local phone voice could not load. Text chat is available.', flush=True)
     app = create_app(origin, provider, voice=voice)

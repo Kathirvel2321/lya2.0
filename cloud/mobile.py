@@ -133,6 +133,9 @@ class Connection:
     screen_share = None
     native_phone = None
     website_opener = None
+    # The hosted bundle has no body module; the laptop service supplies its real parts.
+    know_body = staticmethod(lambda text, spoken: (None, ''))
+    owner_notes = None  # Set only on the laptop, where the encrypted store lives.
     website_researcher = None
     stream_speaker = None
 
@@ -456,12 +459,16 @@ class Connection:
                     system=system.replace('No tools, private memories, files, cameras or web search are connected to this phone route. ',
                         'Public web research is available for routed research requests. No new search was performed on this ordinary chat turn. '
                         'No private memories, files, cameras or device actions are connected. ')
+                if self.owner_notes is not None:system=system.replace('private memories, ','')
+                known,own_body=(None,'') if shared or website is not None else self.know_body(text,spoken)
+                system+=own_body
                 if self.links and not shared:
                     self.links.check_turn(s['stamp'],request_id)
                     history=self.links.history(s['stamp'])
                 else:history=s['history']
                 messages=[] if shared else messages_for(system,history,text.strip())
-            mode=None if shared else research_mode(text) or ('smart' if needs_current_sources(text) else None)
+            personal=self.owner_notes is not None and not shared and website is None and self.owner_notes.wants(text)
+            mode=None if shared or personal or known else research_mode(text) or ('smart' if needs_current_sources(text) else None)
             if website is not None:
                 from cloud.web_research import private_query
 
@@ -479,6 +486,13 @@ class Connection:
                 else:
                     answer = website_action.run(website, opener=self.website_opener,
                                                 researcher=self.website_researcher, check=check_website)
+            elif personal and not known:
+                with self.lock:
+                    if self.session(token) is not s or cancel.is_set():raise InterruptedError('Cancelled.')
+                    fresh=self.clock()<s['owner_until']
+                answer=(self.owner_notes.respond(text.strip(),s['stamp'],s['owner_until'],cancel) if fresh else
+                        'Choose Verify owner in Connection, then ask me again. Your notes stay on the laptop.')
+            elif known:answer=known
             elif shared:
                 if self.shared_memory is None:raise ValueError('Shared memory is not configured on this connection.')
                 from brain.conversation import phone_turn
@@ -542,6 +556,7 @@ class Connection:
                     if expiry is not None and self.clock()>=expiry:raise PermissionError('Shared memory expired before delivery.')
                 if type(answer) is not str or not answer.strip() or len(answer)>8000:raise ValueError('No usable answer.')
                 if shared or website is not None:s['history'].clear()
+                elif personal:pass  # Saved notes never join the history sent to the chat provider.
                 elif self.links:
                     self.links.save(s['stamp'],completed_history(history,text.strip(),answer),request_id,s.get('device'))
                 else:s['history']=completed_history(history,text.strip(),answer)

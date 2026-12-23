@@ -229,6 +229,19 @@ class ExperienceChecks(unittest.TestCase):
         say.assert_not_called()
         self.assertIn('No command was run', self.d.panel.answer.toPlainText())
 
+    def test_spoken_hearing_question_is_answered_but_typed_one_runs_microphone_check(self):
+        with patch.object(self.d, 'microphone_self_test') as check, patch.object(self.d.speech, 'say'):
+            self.d.on_voice('Can you hear me')
+            for _ in range(300):
+                APP.processEvents()
+                if not self.d.brain_busy:
+                    break
+                QTest.qWait(10)
+            check.assert_not_called()
+            self.assertIn('Yes, I can hear you.', self.d.panel.answer.toPlainText())
+            self.d.command('can you hear me')
+            check.assert_called_once()
+
     def test_voice_thinking_uses_orb_without_status_box_then_displays_answer(self):
         from brain.workflow import Answer
         started, release = threading.Event(), threading.Event()
