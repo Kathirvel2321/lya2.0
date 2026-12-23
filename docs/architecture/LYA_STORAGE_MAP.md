@@ -17,6 +17,7 @@ Every note belongs to one person. LYA does not search one person's notes for ano
 | Information | Place | Format | Kept for | Leaves the laptop? |
 | --- | --- | --- | --- | --- |
 | "Remember that ..." notes | `lya.db.enc`, table `memories` | Encrypted SQLite. Label and text are also encrypted one by one | LYA decides from what the note says; see [How long a note stays](#how-long-a-note-stays) | No |
+| Which of those notes chat may use | Same file, table `chat_facts` | Note number, provider name and a digest of the approved sentence | Until you stop it, edit the note or the note ends | The approved sentence goes to that chat provider with your questions |
 | Project decisions, fixes and next steps | Same table, with a project name | Same | 90 days unless pinned | No |
 | Tasks | `lya.db.enc`, table `tasks` | Encrypted SQLite | Until removed | No |
 | People, passkey record, preferences | `lya.db.enc` | Encrypted SQLite | Until removed | No |
@@ -44,8 +45,21 @@ The database is `%LOCALAPPDATA%\LYA\lya.db.enc`, or in the folder set by `LYA_DA
 | "Always remember that I prefer short answers" | Saves until removed |
 | "What do you remember about my sister's birthday?" | Reads the matching notes |
 | "What do you remember?" | Reads up to six recent notes |
+| "Open about me" | Shows every fact, and lets you tick the ones chat may use |
+| "What do you know about me?" | Reads up to eight facts aloud and counts the rest |
+| "Use it in chat" / "Use my goal in chat" | Asks your phone to approve that exact sentence for Groq |
+| "Don't use it in chat" / "Don't use anything about me in chat" | Stops at once. LYA still remembers it on the laptop |
 | "Daily backup" | Opens the backup screen for the verified owner |
 | "Forget my sister's birthday" | Removes it on the desktop after the usual approval |
+
+## What chat may know about you
+
+Ordinary chat goes to the provider chosen in Connections, normally Groq. It gets no saved notes unless you approve a sentence in **About me**. [Rules and limits](../../review/2026-12-23-about-me/README.md).
+
+- Only basic topics can be approved: name, studies, work, projects, skills, goals, likes and how LYA should talk to you.
+- Health, family, other people, money, contact details, beliefs and anything unclear stay on the laptop.
+- Approval covers one exact sentence and one provider. Editing the note or changing the provider ends it.
+- Web research, private mode, guests and other people never get these facts.
 
 ## How long a note stays
 
@@ -67,7 +81,7 @@ Your own words win: "always", "forever", "for two weeks" and "until Friday". Cor
 
 On the phone, choose **Verify owner** in Connection first. That approval lasts five minutes. Removing, limiting and correcting notes stays on the desktop. LYA refuses notes that look like passwords, PINs, keys or card numbers. This check uses patterns, so it can miss an unusual secret.
 
-These requests follow fixed rules and never go to a chat model. Only the phrases above and close variants are recognized. Other wording is an ordinary question, which goes to the chat provider.
+These requests follow fixed rules and never go to a chat model. Facts you approved in About me are the only exception, and only for ordinary chat. Only the phrases above and close variants are recognized. Other wording is an ordinary question, which goes to the chat provider.
 
 ## Still open
 

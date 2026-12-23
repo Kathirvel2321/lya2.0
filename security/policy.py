@@ -19,7 +19,7 @@ PROCESS_SESSION_END = 253402300799.0
 PUBLIC = frozenset({"chat", "help", "time", "ui", "theme_preview", "stop"})
 TRUSTED = frozenset({"open_app", "volume", "device_status"})
 OWNER = frozenset({"files", "theme_apply", "memory_read", "memory_write",
-                   "memory_forget", "learn", "reminders", "screenshot",
+                   "memory_forget", "memory_share", "learn", "reminders", "screenshot",
                    "vault", "save_nvidia_api_key", "save_named_secret", "skill_draft", "council", "memory_backup", "memory_restore", "tasks", "mobile_connect"})
 
 

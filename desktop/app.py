@@ -833,6 +833,7 @@ class Desktop(QObject):
         menu.addAction("Routine drafts", self.show_routine_drafts)
         if sys.platform == "win32":
             menu.addAction("Connections…", self.show_connections)
+        menu.addAction("About me", lambda: self.command("open about me"))
         menu.addAction("Project files", self.show_files)
         menu.addAction("Sign in / register admin", lambda: self.command("register admin"))
         review_visitors = getattr(self, 'review_visitors', None)

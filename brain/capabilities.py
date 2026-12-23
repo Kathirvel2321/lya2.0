@@ -50,6 +50,8 @@ COMMANDS = {
     "note_forget": Capability("forget label", "memory_forget", prefixes=("forget ",)),
     "note_recall": Capability("recall words / show memories / show graph", "memory_read", exact=
                               ("show memories", "show graph"), prefixes=("recall ",)),
+    "about_me": Capability("open about me / what do you know about me / use it in chat / don't use it in chat", "memory_read",
+                           exact=("about me", "open about me", "what do you know about me")),
     "note_link": Capability("link 1 depends_on 2", "memory_write", prefixes=("link ",)),
     "project_memory": Capability("project atlas: remember short label = note / recall words", "memory_read", prefixes=("project ",)),
     "public_archive": Capability("public archive atlas: find words / read document-id revision (requires configured remote archive)", "memory_read", prefixes=("public archive ",)),

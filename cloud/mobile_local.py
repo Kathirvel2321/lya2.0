@@ -36,7 +36,25 @@ class LaptopPhone(Connection):
                     ears=self.transcriber is not None, voice=self.speaker is not None,
                     memory=self.owner_notes is not None,
                     hands='opening a public website on your laptop after you verify' if self.website_opener else '')
-        return reflex(text, body), prompt(body)
+        return reflex(text, body), prompt(body) + self.know_owner()
+
+    provider = ''  # The chat provider's name, as the owner's approvals record it.
+    about_owner = ()
+
+    def know_owner(self):
+        """Add the facts the owner approved for this provider. Chat works without them."""
+        from brain import about_me
+        try:
+            owner = store.get_owner_passkey(self.owner_notes.db_path)
+            shared = about_me.facts(owner['person_id'], self.provider, db_path=self.owner_notes.db_path,
+                                    now=self.owner_notes.clock())
+        except Exception:
+            shared = []
+        if set(self.about_owner) - set(shared):
+            for session in self.sessions.values():
+                session['history'] = []  # A withdrawn fact must not return through old answers.
+        self.about_owner = shared
+        return about_me.prompt(shared)
 
     @staticmethod
     def lock_workstation():
@@ -178,6 +196,7 @@ def create_app(origin, provider, db_path=None, *, voice=False):
                       transcribe=transcribe if voice else None, speak=speak if voice else None)
     app.native_phone = NativePhone(app)
     app.owner_notes = OwnerNotes(db_path)
+    app.provider = CHAT[provider][0]
     if voice:
         app.stream_speaker = stream_speech
     return app

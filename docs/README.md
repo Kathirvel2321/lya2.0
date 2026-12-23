@@ -9,6 +9,7 @@ Read [the current project brain](../lya-project-brain.md) and [owner requirement
 | Body, fast hearing and spoken memory | [Cause, design, measurements and open checks](../review/2026-12-23-body-voice-memory/README.md) |
 | Voice choice for this laptop | [Options, turn-detection test and early recognition](../review/2026-12-23-voice-choice/README.md) |
 | Free live voice trial | [Setup, limits, privacy and checks](../review/2026-12-23-live-voice/README.md) |
+| About me: facts chat may use | [How to use it, what is shared and limits](../review/2026-12-23-about-me/README.md) |
 | What LYA keeps or forgets | [How it decides, training and results](../review/2026-12-23-smart-forgetting/README.md) |
 | Memory copies, repair and daily backup | [What is protected and how to set it up](../review/2026-12-23-storage-safety/README.md) |
 | Local planning and dated answers | [Desktop commands, research, synthetic evidence and delivery plan](../review/2026-12-18-advanced-assistant/README.md) |

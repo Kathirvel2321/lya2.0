@@ -90,9 +90,10 @@ def parse(text, now=None):
 
 def owner_note(text):
     """True for any request about saved notes, so a surface can keep it off the cloud."""
+    from brain import about_me
     from brain.capabilities import matches
     low = text.strip().casefold()
-    return bool(parse(text) or matches('note_recall', low) or '=' in low and (
+    return bool(parse(text) or about_me.parse(text) or matches('note_recall', low) or '=' in low and (
         matches('note_save', low) or matches('note_correct', low))
         or re.match(r'forget (?:about )?(?:my|our) ', low))
 

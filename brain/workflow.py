@@ -110,6 +110,7 @@ class Brain:
         self._context_lock = threading.RLock()
         self._context_generation = 0
         self._public_presence = None
+        self._about_owner = []  # Approved facts used in the current chat history.
         self.last_activity = clock()
         self.private_mode = False
         from security.visitors import Visitors
@@ -121,6 +122,7 @@ class Brain:
             self.session_notes.clear()
             self._shared_pending = None
             self.history.clear()
+            self._about_owner = []
             self.last_diagnostic = None
             self.pending_research = None
             self.phone_topic = False
@@ -448,7 +450,12 @@ class Brain:
                 known = reflex(text, own_body)
                 if known:
                     return result(known, 'body')
-            from brain import spoken_memory
+            from brain import about_me, spoken_memory
+            personal = about_me.parse(re.sub(r'^private:\s*', '', text, flags=re.I))
+            if personal:
+                private_request = True  # Saved facts never enter this turn's model input or history.
+                stages.append('authorize')
+                return result(about_me.run(self, personal, text, check=check), 'about-me')
             natural = spoken_memory.parse(re.sub(r'^private:\s*', '', text, flags=re.I), self.clock())
             if natural:
                 private_request = True  # A personal note never becomes model input or chat history.
@@ -463,6 +470,10 @@ class Brain:
                                       if natural.action == 'keep' else text)
                 check()
                 reply, rows = spoken_memory.run(natural, pid, db_path=self.db_path, now=self.clock(), check=check)
+                name = about_me.provider(self.client)
+                if (natural.action == 'save' and natural.until is None and reply.startswith('I will remember until you')
+                        and name and not about_me.private_reason(natural.value)):
+                    reply += f' Say "use it in chat" if {name} may see it.'
                 return result(reply, 'spoken-memory', rows)
             if matches("help", low):
                 return result(self.capability_help())
@@ -840,6 +851,15 @@ class Brain:
                 return result(f"{row['value']} (saved as {row['key']}; user-provided, revision {row['revision']}).",
                               "saved-fact", [row])
 
+            if self.session.owner_binding and about_me.QUESTION.match(text.strip()):
+                # A phone-verified owner asks about themself: answer from their own words, on the laptop.
+                pid = self._authorize('memory_read', text)
+                check()
+                own = about_me.answer(text, about_me.listing(pid, '', db_path=self.db_path, now=self.clock()))
+                if own:
+                    return result(own, 'about-me')
+                pid = None  # Nothing was used, so this stays an ordinary question.
+
             project_id, memory_text, memory_low = "", text, low
             if re.match(r"project\s+\S+:", text, re.IGNORECASE):
                 scoped = re.fullmatch(r"project ([a-zA-Z0-9_-]{1,64}):\s*(.+)", text, re.IGNORECASE | re.DOTALL)
@@ -1062,6 +1082,20 @@ class Brain:
             if own_body is not None and task != 'research':
                 from brain.body import prompt as body_prompt
                 prompt += body_prompt(own_body)
+            if (public_context and task != 'research' and not approved_research
+                    and self._identified() and self.session.role == 'admin'):
+                try:
+                    shared = about_me.facts(self.session.person_id, about_me.provider(self.client),
+                                            db_path=self.db_path, now=self.clock())
+                except Exception:
+                    shared = []  # Ordinary chat still works without them.
+                with self._context_lock:
+                    if set(self._about_owner) - set(shared):
+                        self.history.clear()  # A withdrawn fact must not return through old answers.
+                    self._about_owner = shared
+                if shared:
+                    stages.append('about_owner')
+                    prompt += about_me.prompt(shared)
             familiar = None if approved_research else self.visitors.current()
             if not approved_research and not self._identified():
                 # Reuse existing observations; this never opens a sensor or grants identity.

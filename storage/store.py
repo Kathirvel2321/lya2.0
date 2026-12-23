@@ -264,6 +264,10 @@ def _init_schema(db: sqlite3.Connection, *, use_search: bool = True):
         dst INTEGER NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
         relation TEXT NOT NULL,
         PRIMARY KEY(src, dst, relation))""")
+    # Facts the owner approved for one chat provider. The digest binds the exact sentence.
+    db.execute("""CREATE TABLE IF NOT EXISTS chat_facts (
+        note_id INTEGER PRIMARY KEY REFERENCES memories(id) ON DELETE CASCADE,
+        provider TEXT NOT NULL, digest TEXT NOT NULL, approved_at TEXT NOT NULL)""")
     db.execute("CREATE INDEX IF NOT EXISTS memory_owner_expiry ON memories(person_id, expires_at)")
     db.execute("CREATE INDEX IF NOT EXISTS memory_owner_project ON memories(person_id, project_id, expires_at)")
 

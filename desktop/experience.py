@@ -1260,6 +1260,14 @@ class OrbDesktop(Desktop):
             if low in ('restore notes', 'daily backup'):
                 self.recovery_dialog.tabs.setCurrentIndex(1 if low == 'restore notes' else 2)
             return
+        if low.strip(' .!?') in ('about me', 'open about me', 'show about me', 'open my profile', 'show my profile'):
+            from desktop.about_me import AboutMeDialog
+            if not hasattr(self, 'about_dialog'):
+                self.about_dialog = AboutMeDialog(self.brain)
+            self.about_dialog.show()
+            self.about_dialog.raise_()
+            self.about_dialog.activateWindow()
+            return
         if camera_action == 'open' or low in ('open vision', 'look around', 'scan room'):
             self.ensure_vision()
             self.vision_dialog.show()
@@ -1557,6 +1565,8 @@ class OrbDesktop(Desktop):
         self.cancel_vision()
         self.stop_wake_greeting()
         self.speech.stop()
+        if hasattr(self, 'about_dialog'):
+            self.about_dialog.reject()
         if hasattr(self, 'recovery_dialog'):
             if self.recovery_dialog.busy:
                 self._quit_after_recovery = True

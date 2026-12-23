@@ -116,7 +116,7 @@ def everyday(person_id, *, db_path=None, now=None):
         rows = db.execute("""SELECT m.id,m.kind,m.key_enc,m.value_enc,m.expires_at FROM memories m JOIN people p USING(person_id)
             WHERE m.person_id=? AND p.active=1 AND m.project_id='' AND (m.expires_at IS NULL OR m.expires_at>?)
             ORDER BY m.expires_at,m.id""", (person_id, now)).fetchall()
-        return [dict(id=mid, key=vault.decrypt_text(key), value=vault.decrypt_text(value), expires_at=expiry)
+        return [dict(id=mid, kind=kind, key=vault.decrypt_text(key), value=vault.decrypt_text(value), expires_at=expiry)
                 for mid, kind, key, value, expiry in rows if kind in KINDS]
 
 

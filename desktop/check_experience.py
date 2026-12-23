@@ -62,6 +62,16 @@ class ExperienceChecks(unittest.TestCase):
         self.assertEqual(self.d.recovery_dialog.tabs.currentIndex(), 1)
         self.d.recovery_dialog.reject()
 
+    def test_about_me_opens_locked_without_granting_session(self):
+        before = self.d.brain.session
+        for phrase in ('open about me', 'About me.'):
+            self.d.command(phrase)
+            self.assertTrue(self.d.about_dialog.isVisible())
+            self.assertIn('Locked', self.d.about_dialog.status.text())
+            self.assertFalse(self.d.about_dialog.load.isEnabled())
+            self.d.about_dialog.reject()
+        self.assertEqual(self.d.brain.session, before)
+
     def test_admin_setup_opens_without_granting_session(self):
         before = self.d.brain.session
         self.d.open_panel()
