@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LYA live voice</title>
+<style>
+  :root { color-scheme: dark; font: 1rem/1.5 system-ui, sans-serif; }
+  body { background: #101b23; color: #e4edf1; margin: 0; padding: 1.5rem 1rem; }
+  main { max-width: 38rem; margin: auto; }
+  h1 { margin: 0 0 .5rem; }
+  .note { color: #b8cad3; }
+  button { font: inherit; font-weight: 650; padding: .65rem 1.1rem; border: 1px solid #628b98; border-radius: .5rem; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #9de4ee; outline-offset: 2px; }
+  #start { color: #07151c; background: #9de4ee; }
+  #stop { color: #e4edf1; background: #243a46; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { font-size: 1.2rem; min-height: 1.5em; }
+  #words { max-height: 50vh; overflow-y: auto; overflow-wrap: anywhere; }
+  #words p { margin: .4rem 0; }
+</style>
+<script src="/live_voice.js" defer></script>
+<main>
+  <h1>LYA live voice</h1>
+  <p class="note">Starting a call sends your microphone to Google until you end it. On the free plan, Google may use it to improve its products and people may review it. Don’t say passwords or private details.</p>
+  <button id="start" type="button">Start talking</button>
+  <button id="stop" type="button" disabled>End call</button>
+  <p id="status" role="status">Ready</p>
+  <div id="words" role="log" aria-label="Conversation" tabindex="0"></div>
+</main>
+</html>
