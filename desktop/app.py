@@ -1382,6 +1382,34 @@ class Desktop(QObject):
             self.ask_brain(text)
 
 
+def memory_ready():
+    """Offer to repair a missing or damaged memory file before anything uses it."""
+    from PySide6.QtWidgets import QMessageBox
+    from security.vault import KeyMissing
+    from storage import safety, store
+    target = store.get_data_dir() / "lya.db.enc"
+    try:
+        with store.store_connection(target, read_only=True):
+            return True
+    except (store.StoreDamaged, KeyMissing) as error:
+        safety.restore_key(target)
+        if safety.usable(target):
+            return True
+        copy = next((path for path in safety.copies(target) if safety.usable(path)), None)
+        if copy is None:
+            QMessageBox.warning(None, "LYA memory", str(error))
+            return False
+        saved = time.strftime("%d %b %Y %H:%M", time.localtime(copy.stat().st_mtime))
+        if QMessageBox.question(None, "LYA memory", "LYA's memory file is missing or damaged.\n\n"
+                                f"Restore the automatic copy written {saved}? The damaged file will be kept."
+                                ) != QMessageBox.StandardButton.Yes:
+            return False
+        safety.restore(target, copy)
+        return True
+    except Exception:
+        return True  # Other storage problems keep their existing handling.
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reduced-motion", action="store_true")
@@ -1428,6 +1456,8 @@ def main():
         except Exception:
             return 0
     app.setQuitOnLastWindowClosed(False)
+    if not memory_ready():
+        return 1
     from experience import OrbDesktop
     desktop = OrbDesktop(app, args.reduced_motion)
     desktop.orb.set_artwork(args.model_art and not args.original_art)

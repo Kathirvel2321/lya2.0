@@ -15,7 +15,7 @@ def reset(db_path=None):
     target = target_path(db_path)
     if target.is_symlink() or target.parent.is_symlink() or target.parent.is_junction():
         raise PermissionError('The protected store must be at its original location.')
-    with store.store_connection(target) as db:
+    with store.store_connection(target, erase=True) as db:
         owners = db.execute("""
             SELECT p.person_id, k.credential, k.user_handle, g.origin
             FROM people p

@@ -15,6 +15,7 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
 from brain.notes import KINDS, RELATIONS, MAX_NOTES
+from brain.tasks import _create_table
 from security import vault
 from security.approval import ApprovalGate
 from security.policy import Session
@@ -119,6 +120,37 @@ def _validate(data):
         seen.add(tuple(edge))
 
 
+def _collect(db, person_id, ids, now):
+    """Read one person's chosen notes and the links between them."""
+    rows = []
+    for mid in ids:
+        row = db.execute("""SELECT id,kind,key_enc,value_enc,source,created_at,updated_at,
+            retention,expires_at,revision,project_id FROM memories WHERE id=? AND person_id=?""",
+                         (mid, person_id)).fetchone()
+        if not row or row[1] not in KINDS or (row[8] is not None and row[8] <= now):
+            raise PermissionError("Selection includes unavailable or protected notes.")
+        values = list(row)
+        values[2], values[3] = vault.decrypt_text(row[2]), vault.decrypt_text(row[3])
+        rows.append(dict(zip(("id", "kind", "key", "value", "source", "created_at",
+                              "updated_at", "retention", "expires_at", "revision", "project_id"), values)))
+    selected = set(ids)
+    links = []
+    for a, relation, b in db.execute("""SELECT src,relation,dst FROM memory_links
+        WHERE src IN (SELECT id FROM memories WHERE person_id=?)""", (person_id,)):
+        if a in selected and b in selected:
+            links.append([a, relation, b])
+            if len(links) > MAX_LINKS:
+                raise ValueError("Too many relationships for one backup.")
+    project_format = any(row["project_id"] for row in rows)
+    if not project_format:
+        for row in rows:
+            row.pop("project_id")
+    data = {"format": "lya-selected-notes/v2" if project_format else "lya-selected-notes/v1",
+            "created_at": now, "notes": rows, "links": links}
+    _validate(data)
+    return data
+
+
 def export_notes(note_ids, recovery_key, *, get_session, db_path, approve=None,
                  cancelled=lambda: False, clock=time.time, destination=None):
     """Return authenticated ciphertext for the explicitly selected owner's notes."""
@@ -140,33 +172,9 @@ def export_notes(note_ids, recovery_key, *, get_session, db_path, approve=None,
     s = _authorize("memory_backup", params, get_session, approve, db_path, clock)
     with store.store_connection(db_path, read_only=True) as db:
         _owner(db, s)
-        rows = []
         now = _now(clock)
-        for mid in ids:
-            row = db.execute("""SELECT id,kind,key_enc,value_enc,source,created_at,updated_at,
-                retention,expires_at,revision,project_id FROM memories WHERE id=? AND person_id=?""",
-                             (mid, s.person_id)).fetchone()
-            if not row or row[1] not in KINDS or (row[8] is not None and row[8] <= now):
-                raise PermissionError("Selection includes unavailable or protected notes.")
-            values = list(row)
-            values[2], values[3] = vault.decrypt_text(row[2]), vault.decrypt_text(row[3])
-            rows.append(dict(zip(("id", "kind", "key", "value", "source", "created_at",
-                                  "updated_at", "retention", "expires_at", "revision", "project_id"), values)))
-        selected = set(ids)
-        links = []
-        for a, relation, b in db.execute("""SELECT src,relation,dst FROM memory_links
-            WHERE src IN (SELECT id FROM memories WHERE person_id=?)""", (s.person_id,)):
-            if a in selected and b in selected:
-                links.append([a, relation, b])
-                if len(links) > MAX_LINKS:
-                    raise ValueError("Too many relationships for one backup.")
-        project_format = any(row["project_id"] for row in rows)
-        if not project_format:
-            for row in rows:
-                row.pop("project_id")
-        data = {"format": "lya-selected-notes/v2" if project_format else "lya-selected-notes/v1",
-                "created_at": now, "notes": rows, "links": links}
-        _validate(data)
+        data = _collect(db, s.person_id, ids, now)
+        rows = data["notes"]
         raw = _encode(data)
         if len(raw) > MAX_BYTES // 2:
             raise ValueError("Backup exceeds the size budget.")
@@ -185,7 +193,7 @@ def restore_notes(blob, recovery_key, *, get_session, db_path, approve=None,
     expired records and their edges are skipped. Existing notes are never merged.
     """
     db_path = Path(db_path).resolve()
-    if type(blob) is not bytes or len(blob) > MAX_BYTES or not blob.startswith(MAGIC):
+    if type(blob) is not bytes or len(blob) > MAX_BYTES:
         raise ValueError("Unsupported or oversized backup.")
     if cancelled():
         raise PermissionError("Restore cancelled.")
@@ -195,10 +203,13 @@ def restore_notes(blob, recovery_key, *, get_session, db_path, approve=None,
     data = _decode(blob, recovery_key)
     now = _now(clock)
     rows = [r for r in data["notes"] if r["expires_at"] is None or r["expires_at"] > now]
+    tasks = data.get("tasks", [])
     with store.store_connection(db_path) as db:
         _owner(db, s)
         if db.execute("SELECT 1 FROM memories WHERE person_id=? LIMIT 1", (s.person_id,)).fetchone():
             raise PermissionError("Restore requires an empty owner profile; existing notes are preserved.")
+        if tasks and _has_tasks(db, s.person_id):
+            raise PermissionError("Restore requires an empty task list; existing tasks are preserved.")
         mapping = {}
         for row in rows:
             cur = db.execute("""INSERT INTO memories (person_id,kind,key_enc,value_enc,source,
@@ -211,15 +222,30 @@ def restore_notes(blob, recovery_key, *, get_session, db_path, approve=None,
             if a in mapping and b in mapping:
                 db.execute("INSERT INTO memory_links(src,dst,relation) VALUES (?,?,?)",
                            (mapping[a], mapping[b], relation))
+        if tasks:
+            _create_table(db)
+            db.executemany("INSERT INTO tasks(person_id,text_enc,done,created_at,updated_at) VALUES (?,?,?,?,?)",
+                           [(s.person_id, vault.encrypt_text(row["text"]), row["done"], row["created_at"],
+                             row["updated_at"]) for row in tasks])
         _session(get_session, clock, s)
         if cancelled() or any(r["expires_at"] is not None and r["expires_at"] <= _now(clock) for r in rows):
             raise PermissionError("Restore cancelled or note expired during restore.")
         db.execute("INSERT INTO audit_events(time,action_type,outcome,person_id) VALUES (?,?,?,?)",
                    (str(now), "notes_restored", "portable_v2" if data["format"].endswith("/v2") else "portable_v1", s.person_id))
-    return {"restored": len(rows), "expired_skipped": len(data["notes"]) - len(rows)}
+    return {"restored": len(rows), "expired_skipped": len(data["notes"]) - len(rows),
+            **({"tasks": len(tasks)} if tasks else {})}
+
+
+def _has_tasks(db, person_id):
+    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks'").fetchone()
+                and db.execute("SELECT 1 FROM tasks WHERE person_id=? LIMIT 1", (person_id,)).fetchone())
 
 
 def _decode(blob, key):
+    """Open selected notes with their key, or a daily backup with its passphrase."""
+    from storage import backup
+    if type(blob) is bytes and len(blob) <= MAX_BYTES and blob.startswith(backup.MAGIC):
+        return backup.decode(blob, key)
     if type(blob) is not bytes or len(blob) > MAX_BYTES or not blob.startswith(MAGIC):
         raise ValueError("Unsupported or oversized backup.")
     try:
@@ -306,11 +332,14 @@ def preview_file(path, key, *, get_session, db_path, approve=None,
     _session(get_session, clock, s)
     with store.store_connection(db_path, read_only=True) as db:
         _owner(db, s)
-        empty = not db.execute("SELECT 1 FROM memories WHERE person_id=? LIMIT 1", (s.person_id,)).fetchone()
+        tasks = data.get("tasks", [])
+        empty = not (db.execute("SELECT 1 FROM memories WHERE person_id=? LIMIT 1", (s.person_id,)).fetchone()
+                     or tasks and _has_tasks(db, s.person_id))
     if cancelled():
         raise PermissionError("Preview cancelled.")
     expired = sum(r["expires_at"] is not None and r["expires_at"] <= _now(clock) for r in data["notes"])
-    return {"digest": digest, "available": len(data["notes"]) - expired, "expired": expired, "empty": empty}
+    return {"digest": digest, "available": len(data["notes"]) - expired, "expired": expired, "empty": empty,
+            **({"tasks": len(tasks)} if tasks else {})}
 
 
 def restore_file(path, key, expected_digest, **options):

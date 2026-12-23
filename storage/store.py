@@ -20,7 +20,11 @@ import sqlite3
 import threading
 import time
 
+from cryptography.fernet import InvalidToken
+
 from security import vault
+from storage import safety
+from storage.safety import StoreDamaged
 
 _store_lock = threading.RLock()
 
@@ -59,9 +63,8 @@ def ensure_layout(base_dir: Path | None = None) -> dict[str, Path]:
 
 
 @contextmanager
-def store_connection(db_path: Path | None = None, *, read_only: bool = False):
-    """Encrypted in-memory SQLite with thread/process locking and atomic write."""
-    target = db_path or (get_data_dir() / "lya.db.enc")
+def locked(target: Path):
+    """Hold the store's thread and process lock."""
     target.parent.mkdir(parents=True, exist_ok=True)
     lock_file = str(target) + ".lock"
 
@@ -85,13 +88,35 @@ def store_connection(db_path: Path | None = None, *, read_only: bool = False):
         else:
             import fcntl
             fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(lock, fcntl.LOCK_UN)
 
+
+@contextmanager
+def store_connection(db_path: Path | None = None, *, read_only: bool = False, erase: bool = False):
+    """Encrypted in-memory SQLite with thread/process locking and atomic write.
+
+    Pass erase for a deliberate removal, so older automatic copies go as well.
+    """
+    target = Path(db_path) if db_path else get_data_dir() / "lya.db.enc"
+    with locked(target):
         db = sqlite3.connect(":memory:")
         try:
             existing = target.exists() and target.stat().st_size > 0
+            raw_enc = target.read_bytes() if existing else None
             if existing:
-                raw_enc = target.read_bytes()
-                db.deserialize(vault.decrypt(raw_enc))
+                try:
+                    db.deserialize(vault.decrypt(raw_enc))
+                except InvalidToken:
+                    raise StoreDamaged() from None
+            elif safety.copies(target):
+                raise StoreDamaged()  # Never start an empty memory over a lost one.
             db.execute("PRAGMA foreign_keys = ON")
             db.execute("PRAGMA temp_store = MEMORY")
             db.create_function("lya_decrypt", 1, vault.decrypt_text)
@@ -102,31 +127,17 @@ def store_connection(db_path: Path | None = None, *, read_only: bool = False):
             _init_schema(db, use_search=use_search)
             if read_only:
                 db.execute("PRAGMA query_only = ON")
+            before = db.total_changes
             yield db
             if read_only:
                 return
             db.commit()
             serialized = db.serialize()
             encrypted = vault.encrypt(serialized)
-            tmp_path = target.with_name(target.name + f".tmp.{secrets.token_hex(4)}")
-            created = False
-            try:
-                with open(tmp_path, "xb") as f:
-                    created = True
-                    f.write(encrypted)
-                    f.flush()
-                    os.fsync(f.fileno())
-                os.replace(tmp_path, target)
-            finally:
-                if created:
-                    tmp_path.unlink(missing_ok=True)
+            safety.write(target, encrypted)
+            safety.keep(target, raw_enc, encrypted, erased=erase and db.total_changes > before)
         finally:
             db.close()
-            if os.name == "nt":
-                lock.seek(0)
-                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
-            else:
-                fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def _init_schema(db: sqlite3.Connection, *, use_search: bool = True):
@@ -662,7 +673,7 @@ def remove_face_templates(person_id: str, db_path: Path | None = None) -> int:
     """Remove all face templates for the specified person_id."""
     if not person_id:
         return 0
-    with store_connection(db_path) as db:
+    with store_connection(db_path, erase=True) as db:
         cur = db.execute("DELETE FROM face_templates WHERE person_id = ?", (person_id,))
         count = cur.rowcount
     if count:
@@ -874,7 +885,7 @@ def forget(person_id: str, exact_key: str, db_path: Path | None = None, *, proje
     if not person_id:
         return 0
     deleted_count = 0
-    with store_connection(db_path) as db:
+    with store_connection(db_path, erase=True) as db:
         rows = db.execute("SELECT id, key_enc FROM memories WHERE person_id = ? AND project_id = ?", (person_id, project_id)).fetchall()
         for mid, k_enc in rows:
             try:
@@ -1047,7 +1058,7 @@ def delete_pending_face(pending_id: str, db_path: Path | None = None) -> bool:
     if type(pending_id) is not str or not pending_id:
         return False
     path = None
-    with store_connection(db_path) as db:
+    with store_connection(db_path, erase=True) as db:
         row = db.execute("SELECT thumbnail_path FROM pending_faces WHERE pending_id = ?", (pending_id,)).fetchone()
         if not row:
             return False

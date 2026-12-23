@@ -262,7 +262,7 @@ def list_registered(session, db_path=None):
 
 
 def remove(session,name,db_path=None):
-    with store.store_connection(db_path) as db:
+    with store.store_connection(db_path,erase=True) as db:
         credential = owner_check(db,session)
         rows = db.execute('''SELECT p.person_id FROM people p JOIN visitor_grants g USING(person_id)
             WHERE p.active=1 AND p.role IN ('friend','family') AND g.owner_id=? AND g.credential_digest=?
