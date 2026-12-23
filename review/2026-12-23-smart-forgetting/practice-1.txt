@@ -1,0 +1,83 @@
+# Written before the first training run and not used for training. Today is Wednesday 23 December 2026.
+[lasting]
+my sister's birthday is on the 14th of March
+my mom is allergic to peanuts
+our wedding anniversary is on May 5th
+my dad's phone number is 98400 00000
+I prefer window seats when I travel
+my cousin Priya works for the railways
+my gym trainer is called Vikram
+I'm scared of lizards
+my college roll number is 22 CS 041
+Ravi still has my bicycle pump
+the wifi box is on top of the shelf in the hall
+my grandma makes the best rasam
+I joined my current job in June 2024
+I have physics tuition every Tuesday at 6
+my school was in Trichy
+I can't drink milk
+I sleep better with the fan on
+my dog's name is Bruno
+my land documents are with the lawyer
+I want to build my own AI assistant like Jarvis
+my headset is a Sony
+my best friend from school is Karthik
+I was born on 2 February
+I got my first job in Bangalore
+Suresh gave me 3000 rupees and I must give it back
+my mother tongue is Tamil
+I use dark mode on all my apps
+my native village has a big lake
+I don't eat meat on Fridays
+my laptop has an i3 processor
+our apartment is on the fifth floor
+I wear glasses for reading
+my nephew is in second standard
+I support Chennai in the cricket league
+I broke my arm in 2015
+my guide for the final year project is doctor Lakshmi
+the office door code changes nothing about my seat, I sit near the window
+I like it when you talk to me in Tamil and English mixed
+[event]
+my semester exam starts on January 11
+I have a job interview tomorrow at 10
+my train to Coimbatore is on Friday night
+project submission is on 5 January
+dentist appointment next Monday at 4 pm
+my uncle is coming home this weekend
+electricity bill has to be paid by 30th December
+we are going to Ooty next week
+my passport interview is on 12/01/2027
+parent teacher meeting on the twenty ninth of December
+my amazon order is coming tomorrow
+friend's birthday party is on Saturday
+to submit the scholarship form before January 15th
+the India match is on Sunday
+I have leave until Monday
+college reopens on 4 January
+to call the bank tomorrow morning
+my movie ticket is for tonight at 9
+gas cylinder will be delivered day after tomorrow
+my free trial ends in 5 days
+[season]
+to buy a gift for my brother
+I should get my bike serviced
+to send my resume to Karthik
+I'm currently reading Atomic Habits
+waiting for my semester results
+to change the bulb in the bathroom
+my bike is with the mechanic for repair
+I need to learn chapter 6 for the test
+to ask professor about project marks
+I'm trying to find a part time job
+[moment]
+I parked the bike near the pharmacy
+my house keys are in the red bag
+I have a bad headache
+we are out of cooking oil
+I'm on a train right now
+I kept the remote under the pillow
+my food order number is 118
+I am feeling very sleepy
+the current is gone at home
+I left my umbrella in the auto

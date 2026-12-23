@@ -1,0 +1,212 @@
+# Invented sentences that teach LYA how long a note is useful. No real person is described.
+# (a|b) makes one sentence per choice. Retrain with: python tools/train_retention.py
+[lasting]
+(we|my sister|my cousin|Arun) (got married|got engaged|moved to Salem|had a baby|bought a house|shifted house) xpastx
+my (grandfather|uncle|aunt|dog) (passed away|died|retired|had an operation) xpastx
+I (joined|left|started at|resigned from) (the new company|my job|the college|the team|the gym) xpastx
+I (quit|stopped|started) (smoking|eating sugar|taking thyroid medicine|drinking coffee|going to the gym) xpastx
+I was (diagnosed with asthma|promoted|selected for the team|given a new role|transferred to Madurai) xpastx
+the doctor (told me|said|found) xpastx that I have (low iron|weak eyes|high sugar)
+I (graduated|got my degree|passed the exam|got my licence|won the prize) xpastx
+I (bought|sold|gave away|changed) (my car|my laptop|my number|the old house) xpastx
+xpastx I (met Arun|started this project|learned to swim|changed schools|lost my wallet)
+I (wear|need|use) (contact lenses|a hearing aid|reading glasses|a knee brace)
+I use (Windows|an iPhone|a blue pen|the metric system|light mode) (at work|for everything|)
+(we|I) live (on the second floor|near the lake|in a joint family|with my parents)
+our (house|flat|office|shop) is (near the bridge|on the third floor|behind the school|opposite the park)
+the (tool kit|iron box|sewing kit|fuse box|medicine box|cctv box|old photo album) is (on top of the cupboard|under the bed|in the loft|on the lower shelf)
+the (family photos|old letters|property papers|spare bulbs|winter clothes) are (in the trunk|in the loft|on the top shelf|with my uncle)
+my (project guide|team mentor|class teacher|supervisor|coach) is (professor Rao|Mister Das|Meena)
+my final year project (is about robots|title is smart farming|partner is Arun)
+the (project|company|house|account|domain) is (in my name|registered to my father|owned by the college)
+my (tablet|television|watch|mouse|keyboard|speaker) is (black|from my office|a gift from my aunt)
+I got my (licence|degree|scar|nickname) (from my college|in Salem|as a child)
+my (group|department|section|branch) is (mechanical|B|the red house)
+(Arun|Meena|my uncle) is (a doctor|a good singer|my neighbour|older than me|a vegetarian)
+(Arun|Meena|my aunt) has (two children|a farm|a shop in town|bad knees)
+I (trust|admire|respect|miss) (my grandfather|my teacher|Arun)
+I am (good|bad) at (maths|singing|remembering names|cooking)
+I feel (sick on boats|nervous in crowds|happy near the sea)
+I get (headaches from strong perfume|tired after long drives|angry when people are late)
+I (cannot|can) (swim|drive|ride a horse|read music)
+milk (makes me sick|upsets my stomach)
+my (car|bike) (needs premium petrol|has a small dent|takes diesel)
+the (login|server|router) (address|name) is lumo home
+the (code|script|app) (needs|runs on) (version 3|the small server|an old library)
+my (order|way) of (coffee|tea) is without sugar
+my key (skill|strength|weakness) is (patience|public speaking)
+my bag is (the green one|always packed)
+my (table|chair|cupboard|bed) was made by my grandfather
+I left (my old job|the city|school) because of (health|money|family)
+I parked my savings in a fixed deposit
+I put family before work
+my (sister|brother|mother|father|friend|cousin|wife|husband)'s name is Arun
+my (sister|brother|uncle|aunt|cousin) lives in Madurai
+my (father|mother|brother|wife) works at a (bank|hospital|school|factory)
+my (son|daughter|nephew|niece) studies in class seven
+my (best friend|neighbour|teacher|manager|boss|landlord|professor) is called Meena
+I (like|love|enjoy|prefer) (tea|coffee|filter coffee|dosa|spicy food|cricket|old songs|action movies|short answers)
+I (don't like|hate|dislike|never eat) (mushrooms|loud music|long emails|fish|cold weather)
+my favourite (colour|food|movie|song|team|actor|book|subject|place) is blue
+I am (vegetarian|left handed|colour blind|afraid of dogs|afraid of heights|lactose intolerant)
+I take (medicine|tablets|insulin|a tablet) for (blood pressure|thyroid|sugar)
+my doctor's name is doctor Kumar
+my (shoe|shirt|trouser|ring) size is 9
+my (address|home address|office address) is 12 Lake Road
+my (phone number|office number|roll number|employee number|register number|licence number|bus number) is 4521
+my (car|bike|scooter) (number|registration) is TN 0000
+my (blood pressure|height|weight) is usually normal
+I (study|studied|teach|work) at the engineering college
+I am (studying|doing|pursuing) computer science at the college
+I work as a (designer|driver|nurse|teacher|developer|manager)
+I (speak|know|understand) (Tamil|English|Hindi) and a little Telugu
+I (want|hope|plan) to become (a pilot|a scientist|an engineer) one day
+my (goal|dream|aim) is to (start a company|build robots|own a house|travel the world)
+my (laptop|phone|car|bike|camera|printer) is a (Dell|Samsung|Honda|Canon)
+my laptop has 8 gb of memory
+I (bought|got|sold) my (car|laptop|house|phone|bike) xpastx
+I (met|married|joined|started|finished|left) (my wife|the company|college|school|the job) xpastx
+we (met|moved here|got married|bought the house) xpastx
+my (passport|birth certificate|degree certificate|insurance paper|spare key|house documents) (is|are) in the (top drawer|blue file|steel cupboard|locker)
+the spare key is with my (neighbour|sister|uncle)
+the (wifi router|main switch|water valve|first aid box|toolbox) is (behind the door|under the stairs|in the store room)
+(Arun|Meena|my cousin|my friend) (owes me|borrowed|has to return) (500 rupees|my drill|my book|some money)
+I (owe|have to return) (Arun|my uncle) 2000 rupees
+I lent my (camera|book|bicycle|charger) to (Arun|my cousin)
+I wake up at 6
+I usually (sleep|eat|study|run|pray) at 9
+I (go to the gym|go for a walk|call my mother|study) in the (morning|evening|night)
+my (office|shop|class|shift) (starts|opens|begins) at 9
+my office is closed on public holidays
+my (project|company|shop|team|dog|cat|website|robot) is (called|named) Lumo
+my project uses (Python|a database|an encrypted store|three servers)
+we decided to use (Python|the blue design|the smaller model|weekly releases)
+the (reason|fix) (was|for the crash was) a wrong setting
+(Arun|Meena|my sister|my father) (likes|loves|prefers|hates) (chocolate|tea|gardening|flowers|quiet places)
+my (mother|father|friend|wife) (does not eat|cannot eat|avoids) (sugar|meat|onion|nuts)
+my (dog|cat|parrot) is (four years old|brown|scared of thunder)
+call me (boss|captain|chief)
+I want you to (speak slowly|use simple English|keep answers short|be honest with me)
+always (ask me before deleting files|speak softly at night|check my grammar)
+my (emergency contact|guardian|family doctor|lawyer) is Kumar
+my (native place|home town|village|birthplace) is near Salem
+I (learned|passed|completed|won) (swimming|the driving test|my degree|a medal) when I was 12
+my (rent|salary|electricity bill|phone bill) is 6000 rupees
+(we have|there are) four people in my family
+my grandfather (was|used to be) a (farmer|soldier|teacher)
+my grandmother (died|passed away) xpastx
+my (insurance|policy|account) is with the national (bank|company)
+my (car|laptop|phone) (warranty|service) is with the main dealer
+the (gate|office|library) closes at 8
+my (desk|locker|room|seat|flat|house) (number is|is number) 14
+Arun is my (class leader|team leader|room mate|business partner)
+my (teacher|boss|manager) is strict about (time|dress|reports)
+I have (two sisters|one brother|three cats|a twin)
+I have a (scar on my left hand|fear of water|metal plate in my knee|black belt)
+my (eyes|hair) are brown
+(the best|a good) (mechanic|tailor|dentist|restaurant) (near me|in town) is Ravi's
+my (user name|email name|gamer name) is nightowl
+[season]
+my (refund|order|visa|result|payment) is (still pending|not here yet|on hold|under process)
+I (need|have|want) to (buy|get|find) (a new|another|a good) (bag|mouse|chair|plumber|notebook)
+I should (repair the fan|call my aunt|clean the shelf|update my resume|get a haircut|see a doctor|service the car)
+I (have|need|want) to (get|take) (my car washed|a photo for the form|the bike checked|a print of the ticket)
+I am (currently|now|still) (reading|writing|learning|watching|studying|building) (a long novel|my report|French|a documentary series|a small table)
+I am (trying|planning|hoping) to (find a job|lose weight|rent a flat|sell my old phone|learn swimming|change my plan)
+I am (reading|watching|playing) (this book|this series|this game) (slowly|with my brother|on weekends) (these days|now)
+don't let me forget to (water the plants|return the drill|pay Arun)
+my (application|request|claim|loan) is (pending|being processed|under review)
+to (buy|get|order|pick up) (milk|vegetables|a new charger|batteries|a birthday gift|printer ink)
+to (call|email|message|ring|text) (the bank|the plumber|Arun|my uncle|the school)
+to (pay|renew|recharge|cancel) (the electricity bill|my subscription|the phone|the gas connection|my licence)
+to (submit|finish|complete|send|print|write) (the report|my assignment|the application|my homework|the form|the record note)
+to (fix|repair|clean|check|replace) (the fan|the tap|my bike|the login page|the filter)
+to (return|collect|bring|take) (the library book|my shoes from the shop|the parcel|my certificate)
+to (book|reserve) (the tickets|a table|a hall|a cab)
+to (ask|tell|remind) (Arun|my teacher|my father|the office) about the (fees|trip|leave|marks)
+to (update|back up|charge|format) (my phone|my laptop|the website|the camera)
+I (need|have|want) to (buy shoes|call the bank|finish the report|clean my room|apply for leave|pay the fees|meet the principal)
+I (must|should) (send the invoice|visit the dentist|study chapter four|change the oil|reply to Meena)
+we (need|have) to (order more paper|fix the bug|paint the room|finish the slides)
+I am (currently|presently) (reading|learning|watching|playing|preparing for) (a book about space|guitar|a new series|chess|the entrance exam)
+I am (learning|practising|revising) (algebra|driving|the guitar|chapter three) these days
+this semester I am taking (physics|economics|statistics)
+I am on a (diet|sugar free diet|training plan) (these days|right now for a few months)
+I am working on (the login page|chapter two|the presentation|the science fair model)
+I am (looking|searching) for (a new job|a flat|a second hand bike|an internship)
+I am waiting for (my exam results|the visa|the interview result|a reply from the bank|my refund)
+I am saving money for (a trip|a new phone|the festival)
+my (cousin|friend|brother) is staying (with us|at our house) for now
+I am using my (brother's|friend's) laptop until mine is repaired
+my (laptop|bike|phone|watch) is (in the repair shop|at the service centre|being repaired)
+my (exam|interview|project review|presentation|trip) is coming soon
+our (school|office|college) is closed for the (holidays|summer break|renovation)
+the (road|bridge|lift|gym|canteen) is (closed|under repair|not working) for now
+I am the acting (leader|manager) while Meena is on leave
+the (current|present) sprint goal is the login page
+I am (staying|living) in a (hotel|hostel|rented room) for the project
+my next (task|step|chapter|assignment) is (the payment page|testing|chapter five)
+[moment]
+I have (fever|a runny nose|body pain|no signal|low battery|a cramp)
+no (water|gas|network|signal|current|milk) (in the kitchen|at home|here|in the building)
+my (token|queue|counter|bay|slot) number is 21
+my (laptop|bag|book|helmet|jacket|lunch box) is (in the hall|in the classroom|on the desk|at my friend's place|near the door)
+it is (raining a lot|too hot|very cold|windy|getting dark) (here|outside|now)
+I (put|kept|placed) my (tickets|id|papers|helmet|specs) in the (laptop bag|front pocket|cabin|side bag)
+I (ate|had|drank|spent|wore|saw|slept) (rice|two cups of tea|200 rupees|a red shirt|a movie|badly) xpastx
+I (kept|left|put|hid|dropped) (the remote|the scissors|the torch|my pen|the key|my cap|the receipt) (under the sofa|behind the tv|near the bed|in the drawer|on the chair|in the car|in the blue bag)
+my (house keys|car keys|bike key|office key|earphones|power bank|wallet) (is|are) in (the black bag|my jacket|the side pocket|the drawer|the car)
+I have a (bad|terrible|slight|small) (headache|cough|cold|back pain|stomach pain|fever)
+my (head|back|leg|tooth|throat) (hurts|is paining|is hurting)
+my (food order|parcel|pickup|token|bill|coupon|cloakroom) number is 77
+my (seat|platform|gate|coach) (for this trip|on this train|on this flight) is 22
+the (food|pizza|lunch) (order|delivery) is (on the way|late|here)
+I am (sitting|standing|waiting) (in the lobby|near the gate|at the bus stop|in the canteen)
+I (parked|left) (my car|the car|my bike|the scooter) (on level 3|near gate 2|behind the shop|at the station)
+my (car|bike|scooter) is parked (on level 2|near the temple|outside the mall|in slot 14)
+I (left|kept|put|placed) my (keys|glasses|wallet|umbrella|charger|headphones|water bottle) (on the table|in the kitchen|in my bag|at the office|on the sofa)
+my (keys|glasses|wallet|umbrella|charger) (is|are) (on the table|in the kitchen|in my bag|on the sofa)
+I (have|got) a (headache|cold|fever|stomach ache|sore throat)
+I am (tired|hungry|sleepy|busy|bored|angry|sick|stressed|upset|in a meeting|on a call|on the bus|at the airport)
+I am feeling (sad|low|tired|happy|unwell|nervous)
+we (are out of|have no|ran out of) (milk|sugar|gas|bread|coffee|rice)
+there is no (water|power|milk|internet) (in the house|at home|now)
+the (power|internet|water|wifi) is (gone|down|off|slow) (now|again|at home)
+it is (raining|hot|cold|very noisy) (here|outside|now)
+the (food|rice|milk|cake) is (in the oven|on the stove|in the fridge)
+I (ate|had|skipped) (breakfast|lunch|two eggs|dinner|my tablet) xpastx
+I (just|already) (ate|took my tablet|drank coffee|locked the door|sent the mail)
+I am (going|heading|leaving) (home|out|to the shop|to the gym) now
+I am (cooking|driving|walking|eating|watching a match) (now|right now|at the moment)
+my phone (battery is low|is on silent|is charging)
+(Arun|my friend|the plumber|the delivery man) is (coming|on the way|waiting outside|at the door) (now)
+my (queue|token|order|pickup|table|room service) number is 45
+my (cab|taxi|auto) number is 4521
+the (cab|taxi|delivery|bus) (is late|will be late|is here|arrives in 10 minutes)
+I am at (the station|the hospital|a shop|the library|my friend's house) (now|right now)
+I stopped (reading|watching) at (page|episode|minute) 45
+the (washing machine|oven|water heater|motor) is (on|running)
+the clothes are (on the line|in the washing machine|outside)
+I (spent|paid) 200 rupees (on lunch|for the auto|at the shop) xpastx
+I wore the (blue|black) shirt xpastx
+the score is 120 for 3
+I am wearing my (new shoes|blue shirt|headset)
+(temporarily|for the moment) (use the small speaker|my desk is in the hall|I am sitting in room 4)
+[event]
+my (exam|maths exam|interview|flight|train|dentist appointment|doctor's appointment|meeting|presentation|viva|driving test) is (on|at) xdatex
+I have (an exam|an interview|a meeting|a flight|a dentist appointment|a presentation|a class|a match|a call|a wedding to attend) (on|at 9 on|by) xdatex
+the (meeting|party|match|show|concert|function|wedding|class|sale|webinar|bus|ceremony) (is on|is|starts|starts on) xdatex
+(there is|we have) a (holiday|party|test|power cut|visit|meeting|function|strike) (on|) xdatex
+my (assignment|report|project|homework|application|payment|rent|bill|fees) is due (on|by|) xdatex
+the (deadline|last date|due date) (is|for the form is|for fees is) xdatex
+(Arun|my uncle|my cousin|my friend|the electrician) (is coming|will come|is visiting|arrives|will arrive) (on|) xdatex
+I am (travelling|going|flying|leaving) to (Chennai|Delhi|my village|Mumbai) (on|) xdatex
+I will (be away|be on leave|meet Arun|visit the bank|return the book) (on|until|) xdatex
+to (call|pay|submit|send|buy|book|renew|collect|attend) (the bank|the bill|the form|the parcel|tickets|the class) (on|by|before|) xdatex
+my (parcel|package|order|new phone|refund) (will come|arrives|is arriving|will be delivered) (on|by|) xdatex
+my sister's (birthday party|wedding|engagement|graduation) is (on|) xdatex
+we are (meeting|having lunch|going to a movie|playing cricket) (on|) xdatex
+the (sale|offer|coupon|ticket|pass) (ends|expires|is valid until) xdatex
+the (tickets|passes) are for xdatex
+my (leave|holiday|training|course|internship) (starts|ends|is) (on|) xdatex
+I (booked|have booked) (a table|tickets|a cab|a room) for xdatex

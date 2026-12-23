@@ -330,6 +330,11 @@ class OrbDesktop(Desktop):
         def run():
             problem = ''
             try:
+                from brain import notes
+                notes.expire_all(db_path=self.brain.db_path)
+            except Exception:
+                pass  # Finished notes are already hidden; the next hour or save removes them.
+            try:
                 from storage import backup
                 backup.run_due(self.brain.db_path)
             except FileNotFoundError:

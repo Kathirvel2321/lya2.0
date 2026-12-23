@@ -16,7 +16,7 @@ Every note belongs to one person. LYA does not search one person's notes for ano
 
 | Information | Place | Format | Kept for | Leaves the laptop? |
 | --- | --- | --- | --- | --- |
-| "Remember that ..." notes | `lya.db.enc`, table `memories` | Encrypted SQLite. Label and text are also encrypted one by one | 90 days, or until removed if you say "always remember" | No |
+| "Remember that ..." notes | `lya.db.enc`, table `memories` | Encrypted SQLite. Label and text are also encrypted one by one | LYA decides from what the note says; see [How long a note stays](#how-long-a-note-stays) | No |
 | Project decisions, fixes and next steps | Same table, with a project name | Same | 90 days unless pinned | No |
 | Tasks | `lya.db.enc`, table `tasks` | Encrypted SQLite | Until removed | No |
 | People, passkey record, preferences | `lya.db.enc` | Encrypted SQLite | Until removed | No |
@@ -35,14 +35,37 @@ The database is `%LOCALAPPDATA%\LYA\lya.db.enc`, or in the folder set by `LYA_DA
 
 | Say | What happens |
 | --- | --- |
-| "Remember that my sister's birthday is on 14 March" | Saves for 90 days |
+| "Remember that my sister's birthday is on 14 March" | Saves until removed, because it is a lasting fact |
+| "Remember that my exam is on Friday" | Saves until a week after Friday |
+| "Remember for two weeks that my desk is in the hall" | Saves for the time you said |
+| "What will you forget?" | Lists the notes that will go, with their dates |
+| "Keep it forever" / "Keep my exam note forever" | Stops that note from being removed |
+| "Keep it for a week" / "Forget my desk note after Friday" | Sets a last day. Needs your approval, like forgetting |
 | "Always remember that I prefer short answers" | Saves until removed |
 | "What do you remember about my sister's birthday?" | Reads the matching notes |
 | "What do you remember?" | Reads up to six recent notes |
 | "Daily backup" | Opens the backup screen for the verified owner |
 | "Forget my sister's birthday" | Removes it on the desktop after the usual approval |
 
-On the phone, choose **Verify owner** in Connection first. That approval lasts five minutes. Removing and correcting notes stays on the desktop. LYA refuses notes that look like passwords, PINs, keys or card numbers. This check uses patterns, so it can miss an unusual secret.
+## How long a note stays
+
+LYA decides when you say "remember that ...", and tells you the answer aloud.
+
+| The note is | Example | Kept |
+| --- | --- | --- |
+| A lasting fact, or anything unclear | Birthdays, people, health, likes, where documents are | Until you ask LYA to forget it |
+| About a dated event | "My exam is on Friday" | Until a week after the last date in the note |
+| A to-do or temporary situation without a date | "To call the bank" | 90 days |
+| A passing detail | "I parked on level 3", "I have a headache" | 7 days |
+| A password, PIN, key or card number | | Never saved |
+
+Your own words win: "always", "forever", "for two weeks" and "until Friday". Correcting an event to a later date also moves its last day. The exact `remember short/long/until/permanent label = note` commands work as before. Notes saved earlier for 90 days keep that date; "What will you forget?" lists them. A removed note can stay in a dated automatic copy for up to seven days.
+
+[Decision rules](../../brain/retention.py) and a 60 KB table of word weights run on the laptop. The table was trained on invented sentences and does not learn from your notes. [Training, results and limits](../../review/2026-12-23-smart-forgetting/README.md).
+
+## Asking from the phone
+
+On the phone, choose **Verify owner** in Connection first. That approval lasts five minutes. Removing, limiting and correcting notes stays on the desktop. LYA refuses notes that look like passwords, PINs, keys or card numbers. This check uses patterns, so it can miss an unusual secret.
 
 These requests follow fixed rules and never go to a chat model. Only the phrases above and close variants are recognized. Other wording is an ordinary question, which goes to the chat provider.
 

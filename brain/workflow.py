@@ -449,14 +449,18 @@ class Brain:
                 if known:
                     return result(known, 'body')
             from brain import spoken_memory
-            natural = spoken_memory.parse(re.sub(r'^private:\s*', '', text, flags=re.I))
+            natural = spoken_memory.parse(re.sub(r'^private:\s*', '', text, flags=re.I), self.clock())
             if natural:
                 private_request = True  # A personal note never becomes model input or chat history.
                 if natural.action == 'credential':
                     return result(spoken_memory.run(natural, None)[0], 'blocked')
                 stages.append('authorize')
-                pid = self._authorize('memory_read' if natural.action == 'recall' else 'memory_write',
-                                      text if natural.action == 'recall' else f'remember {natural.retention} {natural.label} = {natural.value}')
+                pid = self._authorize({'recall': 'memory_read', 'upcoming': 'memory_read',
+                                       'limit': 'memory_forget'}.get(natural.action, 'memory_write'),
+                                      f'remember {natural.kept}: {natural.label} = {natural.value}'
+                                      if natural.action == 'save' else
+                                      f"remember forever: {natural.label or 'my newest note'}"
+                                      if natural.action == 'keep' else text)
                 check()
                 reply, rows = spoken_memory.run(natural, pid, db_path=self.db_path, now=self.clock(), check=check)
                 return result(reply, 'spoken-memory', rows)
@@ -888,8 +892,14 @@ class Brain:
                     key, sep, value = memory_text[8:].partition("=")
                     if not sep:
                         raise ValueError("Use correct label = replacement.")
-                    saved = notes.save(pid, key, value, db_path=self.db_path, now=now, correct=True, project_id=project_id)
+                    from brain import retention
+                    moved = None if project_id else retention.decide(value, now).until
+                    saved = notes.save(pid, key, value, db_path=self.db_path, now=now, correct=True, project_id=project_id,
+                                       extend_until=moved)
                     self.clear_temporary()  # Old statements must not survive in model history.
+                    if moved and saved['expires_at'] == moved:
+                        return result(f"Corrected note #{saved['id']}. The date moved, so it now stays "
+                                      f"{retention.decide(value, now).kept}. Temporary context cleared.")
                     return result(f"Corrected note #{saved['id']}; revision increased and expiry preserved. Temporary context cleared.")
                 if forget:
                     key = memory_text[7:].strip()

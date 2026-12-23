@@ -1,0 +1,63 @@
+# Written after the thresholds were fixed and before scoring. Not used for training or tuning. Today is Wednesday 23 December 2026.
+[lasting]
+my father had heart surgery in 2019
+my niece's name is Diya
+my mom's birthday comes on August 9
+I am allergic to penicillin
+I like my replies short and direct
+my college is in Coimbatore
+the ration card is in the black folder
+my friend Naveen is a photographer
+my uncle gave me this watch
+I stay with my grandparents
+my favourite biryani shop is near the bus stand
+I failed chemistry once in school
+my brother is doing his masters in Germany
+I pay 4500 rupees as hostel rent
+my scooter needs engine oil every two months
+my laptop password hint is not something you should keep
+I use headphones because my laptop mic is bad
+Lya means light to me
+my sister got married in 2022
+I don't trust online reviews
+I want to buy my parents a house
+Vicky borrowed 1200 rupees from me
+my blood group is O positive
+my team leader is Sandhya
+the gas agency number is 0422 000000
+I learned driving from my father
+I study better at night
+my project is an AI robot with its own body
+my cousin is deaf in one ear
+our cook comes at 7 every morning
+[event]
+I have a viva on the 6th of January
+my cousin's marriage is on 24 January
+internship starts from February 1
+my driving licence test is next Thursday
+hostel fees last date is 31 December
+we have a team call at 5 pm today
+my brother lands in Chennai on Sunday morning
+to return the library books by Monday
+Karthik's treat is this Saturday
+doctor asked me to come again after two weeks
+blood test on 28/12
+the power will be off tomorrow from 10 to 2
+[season]
+to recharge my mobile
+I am preparing for the bank exam
+to get passport photos taken
+I should talk to my guide about the paper
+to fix the microphone bug
+my refund is still pending
+I need to buy a new mouse
+to thank Meera for the notes
+[moment]
+I kept my id card in the laptop bag
+my bike is parked near the canteen
+I have fever
+no water in the tank
+I am in the library now
+my token number is 63
+my charger is in the lab
+it's raining heavily here

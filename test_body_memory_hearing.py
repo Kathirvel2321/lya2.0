@@ -93,7 +93,7 @@ class SpokenMemoryTests(Fixture):
     def test_everyday_save_recall_and_forget(self):
         brain = self.brain()
         saved = brain.respond("Hey Lya, please remember that my sister's birthday is on the 14th of March.")
-        self.assertEqual(saved.text, "I will remember for 90 days: my sister's birthday is on the 14th of March.")
+        self.assertEqual(saved.text, "I will remember until you ask me to forget it: my sister's birthday is on the 14th of March.")
         self.assertIn('14th of March', brain.respond("When is my sister's birthday?").text)
         self.assertIn('14th of March', brain.respond("What do you remember about my sister's birthday?").text)
         self.assertIn('already', brain.respond("Remember that my sister's birthday is on the 14th of March").text)
@@ -162,6 +162,8 @@ class PhoneTests(Fixture):
         self.assertIn('I will remember', self.ask('Remember that my locker is number seven'))
         self.assertIn('number seven', self.ask('What do you remember about my locker?'))
         self.assertIn('number seven', self.brain().respond('What do you remember about my locker?').text)
+        self.assertNotIn('until', self.ask('Forget my locker note after Friday'))  # Needs laptop approval.
+        self.assertIn('Nothing.', self.ask('What will you forget?'))
         self.ask('forget my locker')
         self.assertEqual(len(store.recall(self.owner, db_path=self.db)), 1)
         self.assertEqual((self.sent, session['history']), ([], []))
