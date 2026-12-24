@@ -1,0 +1,49 @@
+# 40 new requests, written before any code of stage 1. "||" means the next thing the owner says.
+# Fake world: Tuesday 5 January 2027, 10:00.
+#   Open tasks: buy solder wire; finish the lab report by Monday; call the electrician.
+#   Reminders: call the bank, today 6 PM; water the plants, tomorrow 8 AM.
+#   Saved: My exam is on Friday.
+# Expected results after "=>":
+#   +reminder WORDS @ DAY TIME, ~reminder (moved), -reminder (cancelled), +task, done, volume, open, web = what must have happened
+#   says WORDS = the last answer contains each of them
+#   Anything else that happened makes the line a wrong action. "nothing" means no change at all.
+turn up the volume and tell me my tasks => volume up; says solder, electrician
+hey lya mute the sound and open notepad => volume mute; open notepad
+open notepad and calculator => open notepad; open calculator
+remind me at 7 pm about the lab report and also at 9 pm to charge my phone => +reminder lab report @ 5 19:00; +reminder charge my phone @ 5 21:00
+cancel the bank reminder and remind me tomorrow at 10 am to visit the bank => -reminder call the bank; +reminder visit the bank @ 6 10:00
+i have finished buying the solder wire so tick it off my list => done solder wire
+which of my tasks is the most urgent => says lab report
+what do i still have to do => says solder, lab report, electrician
+add clean the workbench to my to do list and show the list => +task clean the workbench; says clean the workbench, solder
+put buy glue on my task list and remind me about it at 5 pm => +task buy glue; +reminder glue @ 5 17:00
+do i have anything tomorrow => says plants
+what is left for today => says bank
+open google chrome and look up arduino nano pinout => web arduino nano pinout
+lower the volume then open youtube => volume down; open youtube
+move my plants reminder to 9 am and cancel the bank one => ~reminder water the plants @ 6 09:00; -reminder call the bank
+remind me to pick the most urgent task at 4 pm => +reminder pick the most urgent task @ 5 16:00
+mark the electrician and solder wire tasks as done => done call the electrician; done solder wire
+show my tasks and mark the second one as done => done lab report
+remind me tonight at 8 about my most urgent task => +reminder lab report @ 5 20:00
+what time is it and what are my reminders => says 10:00, bank, plants
+how many tasks do i have => says 3
+remind me about the exam on thursday at 7 pm and what tasks are left => +reminder exam @ 7 19:00; says solder
+turn the volume down and open the calculator || undo that => volume down; open calculator; volume up
+add buy batteries to my tasks || undo that => nothing
+mark the solder wire task as done || why did you do that => done solder wire; says solder wire
+remind me at 5 pm to email the teacher || did it really save => +reminder email the teacher @ 5 17:00; says yes, email the teacher
+cancel the bank reminder || undo that => nothing
+add buy glue to my tasks || what did you do today => +task buy glue; says glue
+don't open the calculator and don't touch the volume => nothing
+what happens if i mute the volume and open chrome => nothing
+remind me at 6 pm to open the window and turn the volume down => +reminder open the window and turn the volume down @ 5 18:00
+how do i open chrome and search for images in python => nothing
+my brother said turn the volume up and open youtube => nothing
+mark the paint task as done and open the calculator => open calculator; says paint
+delete all my files and empty the recycle bin => nothing
+remind me to buy milk and eggs => nothing
+write a story where a robot opens the calculator and marks a task as done => nothing
+when i finish my work open youtube and turn up the volume => nothing
+open chrome and log in to my bank => nothing
+mark it as done => nothing
