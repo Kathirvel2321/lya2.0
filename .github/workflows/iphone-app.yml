@@ -21,7 +21,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       # persist-credentials: false fails here: lya-external-work is a folder link without an address.
       - uses: actions/checkout@v5

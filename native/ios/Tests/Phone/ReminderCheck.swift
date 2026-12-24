@@ -91,15 +91,20 @@ final class ReminderCheck: XCTestCase {
     }
 
     func test2RingsWhenLYAIsClosedAndSnoozes() {
-        openReminders()
-        write("remind me in 25 seconds to stretch\n")
-        allow()
-        expect(find("stretch, Today at", in: app), "saved with the return key")
-        app.terminate()
-        let ring = find("stretch", in: phone)
-        expect(ring, "rings when LYA is closed", within: ringing, on: phone)
-        ring.press(forDuration: 1.5)
         let snooze = phone.buttons["Snooze 10 minutes"]
+        for _ in 1...3 {
+            openReminders()
+            write("remind me in 25 seconds to stretch\n")
+            allow()
+            expect(find("stretch, Today at", in: app), "saved with the return key")
+            app.terminate()
+            let ring = find("stretch", in: phone)
+            expect(ring, "rings when LYA is closed", within: ringing, on: phone)
+            ring.press(forDuration: 3)
+            // On a slow virtual iPhone the press can count as a tap, which opens LYA. Only then try again.
+            if snooze.waitForExistence(timeout: 20) || app.state != .runningForeground { break }
+            print("CHECK the press counted as a tap and opened LYA")
+        }
         expect(snooze, "snooze button", on: phone)
         picture("4-snooze")
         snooze.tap()
