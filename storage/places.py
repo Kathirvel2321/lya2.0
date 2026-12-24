@@ -25,11 +25,16 @@ def choices(db_path=None):
                 db.execute('SELECT name,value_enc FROM storage_choices').fetchall()}
 
 
-def choose(name, value, db_path=None, check=lambda: None):
+def choose(name, value, db_path=None, check=lambda: None, *, expected=None):
     """Remember one choice. None removes it."""
     with store.store_connection(db_path) as db:
         check()
         _table(db)
+        if expected is not None:
+            # A background job must not overwrite a newer choice made during its upload.
+            row = db.execute('SELECT value_enc FROM storage_choices WHERE name=?', (name,)).fetchone()
+            if not row or json.loads(vault.decrypt_text(row[0])) != expected:
+                return
         if value is None:
             db.execute('DELETE FROM storage_choices WHERE name=?', (name,))
         else:

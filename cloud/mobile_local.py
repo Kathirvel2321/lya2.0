@@ -237,7 +237,11 @@ class OwnerNotes:
         if self.clock() >= session['owner_until']:
             from security.policy import Session
             done = self.order(self.joined(Session(id='guest'), session), text, check, False)
-            return Aside(done) if done else self.unverified(text, session, about_owner)
+            if done:
+                return Aside(done)
+            if filing.private_turn(text, datetime.date.fromtimestamp(self.clock())):
+                return Aside(VERIFY)
+            return self.unverified(text, session, about_owner)
         brain = self.brain(session['stamp'], session['owner_until'], session, ask)
         try:
             done = self.order(brain, text, check, True)
@@ -250,6 +254,8 @@ class OwnerNotes:
             filed = None if unusual and brain.core.order(text) else brain.file(text, check)
             if filed and filed.local:
                 return Aside(filed.text)
+            if filing.private_turn(text, brain.librarian.today()):
+                return Aside(filed.text if filed else 'That sounds private, so I kept it out of public chat.')
             if unusual and not found and not (filed and filed.new) and brain.core.unclear(text):
                 done = self.rewritten(brain, text, check)
                 if done:

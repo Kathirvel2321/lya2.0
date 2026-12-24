@@ -2,6 +2,7 @@
 import contextlib
 import datetime
 import io
+import json
 import os
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from pathlib import Path
@@ -192,7 +193,7 @@ class BackupTests(StorageCase):
         tasks.complete(self.owner, tasks.add(self.owner, 'Finished thing', db_path=self.db), db_path=self.db)
         result = self.enable()
         self.assertEqual((result['notes'], result['tasks']), (3, 2))
-        self.assertIn(str(self.usb), self.approvals[0].parameters)
+        self.assertEqual(json.loads(self.approvals[0].parameters)['folder'], str(self.usb))
         blob = self.files()[0].read_bytes()
         for secret in (b'Synthetic', b'Fake owner', PHRASE.encode()):
             self.assertNotIn(secret, blob)

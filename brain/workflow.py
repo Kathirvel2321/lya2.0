@@ -173,7 +173,7 @@ class Brain:
         return not (self.private_mode or private_query(text) or project_memory.enabled() and self.active_project
                     or not self._identified() or self.session.role != 'admin'
                     or filing.SECRET.search(text) or spoken_memory.CREDENTIAL.search(text)
-                    or any(item.private for item in filing.sort(text, self.librarian.today(), (), 'any')))
+                    or filing.private_turn(text, self.librarian.today()))
 
     def ask_public_model(self, messages):
         """One small question to the chat model about the owner's own words, without any saved context."""
@@ -1205,6 +1205,11 @@ class Brain:
             if filed and filed.local:
                 private_request = True
                 return result(filed.text, 'filing')
+
+            from brain import filing
+            if not self.private_mode and not low.startswith(('private:', 'secret:')) and filing.private_turn(text, self.librarian.today()):
+                private_request = True
+                return result(filed.text if filed else 'That sounds private, so I kept it out of public chat.', 'filing')
 
             one_shot_private = low.startswith("private:") or low.startswith("secret:")
             if one_shot_private:

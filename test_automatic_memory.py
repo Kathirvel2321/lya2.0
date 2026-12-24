@@ -136,6 +136,19 @@ class Home(Fixture):
 
 
 class FilingTests(Home):
+    def test_mixed_private_turn_stays_local_even_with_filing_off(self):
+        for enabled in ('on', 'off'):
+            with self.subTest(enabled=enabled):
+                places.choose('automatic', enabled, self.db)
+                self.lya.librarian.clear()
+                self.sent.clear()
+                self.say('My sister is pregnant. Explain how a pendulum works.')
+                self.assertEqual(self.sent, [])
+                self.say('Explain gravity briefly')
+                self.assertTrue(self.sent)
+                self.assertNotIn('pregnant', str(self.sent))
+
+
     def test_each_kind_goes_to_its_own_place_without_a_command(self):
         self.assertIn('Notion is connected', self.connect_notion().text)
         answer = self.say('We decided to use zorblat motors for my robot arm project')
@@ -404,6 +417,20 @@ class BackblazeTests(Home):
     def run_due(self):
         return offsite.run_due(self.db, clock=lambda: self.now, connect=FakeBucket)
 
+    def test_upload_completion_preserves_new_destination_choices(self):
+        original = dict(on=True, key_id='0051234567890ab', person=self.owner)
+        for updated in (dict(original, on=False), dict(original, key_id='replacement'), None):
+            with self.subTest(updated=updated):
+                places.choose('backblaze', original, self.db)
+
+                def finish(*args):
+                    places.choose('backblaze', updated, self.db)
+                    return {'notes': 1}
+
+                with patch.object(offsite, 'save', side_effect=finish):
+                    self.run_due()
+                self.assertEqual(places.choices(self.db).get('backblaze'), updated)
+
     def test_daily_encrypted_copy_and_the_way_back(self):
         self.assertIsNone(self.run_due())
         self.connect()
@@ -517,6 +544,15 @@ class PhoneChatTests(Home):
         self.assertTrue(answer.startswith('Your notes say: The fix was to grease') and answer.endswith('Mock reply.'), answer)
         self.ask('Tell me more')
         self.assertNotRegex(str(self.sent) + str(self.session['history']), 'grease|zorblatitis|quibble99')
+
+    def test_private_turns_stay_out_of_phone_chat_and_history(self):
+        for verified in (False, True):
+            for extra in ('', ' Explain how a pendulum works.'):
+                with self.subTest(verified=verified, extra=extra):
+                    self.sign_in(verified=verified)
+                    self.sent.clear()
+                    self.ask('My sister is pregnant.' + extra)
+                    self.assertEqual((self.sent, self.session['history']), ([], []))
 
     def test_without_verify_owner_nothing_is_read_or_saved(self):
         self.say('We decided to use zorblat motors for my robot arm project')

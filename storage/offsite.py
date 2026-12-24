@@ -144,7 +144,7 @@ def run_due(db_path=None, *, clock=time.time, connect=None):
     if not key:
         raise PermissionError('The Backblaze key is not available. Unlock Bitwarden or save the key again.')
     done = save((connect or Bucket)().open(setup['key_id'], key), setup['person'], path, clock())
-    places.choose('backblaze', {**setup, 'last': clock()}, path)
+    places.choose('backblaze', {**setup, 'last': clock()}, path, expected=setup)
     return done
 
 

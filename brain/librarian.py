@@ -137,8 +137,7 @@ class Librarian:
             reply = self.keep(item, person, check)
             if reply and reply not in said:
                 said.append(reply)
-        alone = len(items) == len(filing.sentences(text))
-        local = alone and all(item.private for item in items)
+        local = any(item.private for item in items)
         if all(item.kind == filing.PASSED for item in items):
             return Filed('That sounds private, so I did not send it to chat. I did not save it either. To keep it, say "remember that" and then the sentence.', local, new=False)
         if not said:

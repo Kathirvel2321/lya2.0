@@ -288,7 +288,7 @@ def private_reason(text, kind):
     return reason if reason in about_me.CHECKED or reason in ('contact or identity details',) else ''
 
 
-def sort(text, today=None, known=(), active=''):
+def sort(text, today=None, known=(), active='', *, limit=MAX_ITEMS):
     """Return the items worth keeping from one message, usually none or one.
 
     Private talk that is over by tomorrow comes back as PASSED: no note, and no chat model either.
@@ -321,7 +321,13 @@ def sort(text, today=None, known=(), active=''):
         if kind:
             personal_kind = kind in ('Personal', PASSED)
             found.append(Item(kind, said, '' if personal_kind else project, private_reason(said, 'Personal' if personal_kind else kind)))
-    return sorted(found, key=lambda item: item.kind == PASSED)[:MAX_ITEMS]
+    return sorted(found, key=lambda item: item.kind == PASSED)[:limit]
+
+
+def private_turn(text, today):
+    """Check the entire turn, including sentences beyond the filing limit."""
+    return any(item.private or item.kind == 'Secret'
+               for item in sort(text, today, (), 'any', limit=None))
 
 
 def worth_keeping(text, today=None):
