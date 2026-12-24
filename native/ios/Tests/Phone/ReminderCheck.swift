@@ -106,7 +106,7 @@ final class ReminderCheck: XCTestCase {
         let clock = DateFormatter()
         clock.locale = Locale(identifier: "en_US_POSIX")
         clock.dateFormat = "h:mm a"
-        let times = [-2, -1, 0].map { clock.string(from: .now.addingTimeInterval(600 + $0 * 60)) }  // It was pressed a moment ago.
+        let times = [-2, -1, 0].map { clock.string(from: .now.addingTimeInterval(600 + $0 * 60)).replacingOccurrences(of: ":00", with: "") }  // It was pressed a moment ago.
         XCTAssertTrue(times.contains { row.label.contains($0) }, "\(row.label) should be about \(times)")
         XCTAssertFalse(find("Waiting for you", in: app).exists, "Snoozed reminders wait for their new time")
     }

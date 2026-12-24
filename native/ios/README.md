@@ -60,7 +60,7 @@ The initial screen transport streams updated JPEGs by polling the existing frame
 
 ## Verification
 
-Python loopback tests exercised sign-in with generated WebAuthn proofs, handoff expiry and replay, the session cookie, revocation, frame metadata, input and stop. The existing offscreen Windows controller test covers the visible approval, frames, stale clicks and stopping. The system passkey sheet was exercised with mocked browser responses. Swift 6.4 parsed both app files and loaded the Swift package manifest in WSL. Windows and Ubuntu detected the physically connected iPhone during a temporary USB passthrough check. On 24 December 2026 the cloud build compiled the app with Xcode 26.6 and showed its connect page on a virtual iPhone 11 with iOS 26.5. Signing, installing on a real iPhone, iOS 27, the passkey prompts and laptop control remain pending.
+Python loopback tests exercised sign-in with generated WebAuthn proofs, handoff expiry and replay, the session cookie, revocation, frame metadata, input and stop. The existing offscreen Windows controller test covers the visible approval, frames, stale clicks and stopping. The system passkey sheet was exercised with mocked browser responses. Swift 6.4 parsed both app files and loaded the Swift package manifest in WSL. Windows and Ubuntu detected the physically connected iPhone during a temporary USB passthrough check. On 24 December 2026 the cloud build compiled the app with Xcode 26.6 and showed its connect page on a virtual iPhone 11 with iOS 26.5. There, reminders [rang and were answered](Tests/Phone/ReminderCheck.swift). Signing, installing on a real iPhone, iOS 27, the passkey prompts and laptop control remain pending.
 
 ```powershell
 $env:QT_QPA_PLATFORM = 'offscreen'

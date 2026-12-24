@@ -26,3 +26,28 @@ The first time you tap **Add**, iPhone asks to allow notifications. Choose **All
 - LYA can keep about 60 alerts, because iPhone allows 64 for each app. "Monday to Friday" uses 5, and a monthly reminder after the 28th uses 12.
 - "Every 2 hours", "every Tuesday and Friday" and "when I get home" are not supported. LYA asks for a time instead.
 
+## Results
+
+The [cloud test](https://github.com/Kathirvel2321/lya2.0/actions/runs/51521237605) used the app like a person on a virtual iPhone 11 with iOS 26.5. Its pictures are under **Artifacts → virtual-iphone-pictures**.
+
+| [Checked on the virtual iPhone](../../native/ios/Tests/Phone/ReminderCheck.swift) | Result |
+| --- | --- |
+| Rings while LYA is in the background, and Done removes it | Passed |
+| Rings while LYA is closed, and Snooze moves it 10 minutes later | Passed |
+| A private reminder rings without its words | Passed |
+| Reminders are still there after closing LYA | Passed |
+| LYA asks for a missing time and refuses a PIN | Passed |
+
+| Sentences | Read correctly |
+| --- | --- |
+| [30 new sentences](phone.txt), first scoring | 29. The miss was fixed, and four more were added afterwards |
+| The laptop's [two](../2026-12-24-reminders/final.txt) [sets](../2026-12-24-reminders/final-2.txt), 60 sentences | 59. LYA asks for the time of "every Tuesday and Friday" |
+| About 8,000 generated sentences at each of four different dates | Same answer as the laptop, apart from the cases below |
+
+In those 8,000 sentences, the iPhone asks where the laptop picks a time in 5. It accepts 29 February 2028, which the laptop asks about. It also reads "read chapter 5 at midnight" correctly in two sentences where the laptop loses the 5. Four more sentences stop the laptop's reader and were left out of the comparison.
+
+**Not tested:** a real iPhone, iOS 27, sound and vibration, silent mode, dictation, and alerts after the 7 days end.
+
+## Found on the laptop, not changed
+
+[`skills/when.py`](../../skills/when.py) misreads a number right before a spoken time when the day comes first. "Remind me tonight to read chapter 5 at quarter past 12" fails and saves nothing. "Remind me every Tuesday evening to read chapter 5 at midnight" loses the 5. This waits for the owner's approval.
