@@ -1,7 +1,11 @@
 #!/bin/bash
-# Open the simulator build on a virtual iPhone. Fail if it closes by itself or its first page is missing.
-# Usage: check-simulator.sh LYA.app SCREENSHOT.png
+# Open the simulator build on a virtual iPhone. Fail if it closes by itself, its first page is missing
+# or a reminder does not ring. Needs XcodeGen.
+# Usage: check-simulator.sh LYA.app PICTURES_FOLDER
 set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$2"
+pictures=$(cd "$2" && pwd)
 bundle=$(plutil -extract CFBundleIdentifier raw "$1/Info.plist")
 runtime=$(xcrun simctl list runtimes --json |
   python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and r["platform"] == "iOS"][-1])')
@@ -15,7 +19,13 @@ xcrun simctl bootstatus "$phone" -b
 xcrun simctl install "$phone" "$1"
 process=$(xcrun simctl launch "$phone" "$bundle" | sed 's/.*: //')
 sleep 15
-xcrun simctl io "$phone" screenshot "$2"
+xcrun simctl io "$phone" screenshot "$pictures/0-first-page.png"
 kill -0 "$process" || { echo 'LYA closed by itself.'; exit 1; }
 echo 'LYA opened and stayed open.'
-swift "$(dirname "$0")/read-screen.swift" "$2" 'LYA Laptop' 'Laptop address' 'Connect with passkey'
+swift "$here/read-screen.swift" "$pictures/0-first-page.png" 'LYA Laptop' 'Laptop address' 'Connect with passkey'
+
+project=$(mktemp -d)
+xcodegen --quiet --spec "$here/Tests/Phone/project.yml" --project "$project"
+TEST_RUNNER_PICTURES=$pictures xcodebuild test -project "$project/ReminderCheck.xcodeproj" -scheme ReminderCheck \
+  -destination "id=$phone" -derivedDataPath "$project/build"
+echo 'Reminders ring on the virtual iPhone.'

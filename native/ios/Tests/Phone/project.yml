@@ -1,0 +1,18 @@
+# XcodeGen turns this into a project for ReminderCheck.swift. The app itself is built by build-app.sh.
+name: ReminderCheck
+targets:
+  ReminderCheck:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [ReminderCheck.swift]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: app.lya.check
+      SWIFT_VERSION: "5.0"
+schemes:
+  ReminderCheck:
+    build:
+      targets: {ReminderCheck: [test]}
+    test:
+      targets: [ReminderCheck]

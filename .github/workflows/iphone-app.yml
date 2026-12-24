@@ -27,6 +27,10 @@ jobs:
       - uses: actions/checkout@v5
       - name: Show the tools
         run: xcodebuild -version && swift --version
+      - name: Check how reminder sentences are read
+        run: |
+          swiftc -O -swift-version 5 native/ios/Sources/LYA/Phrase.swift native/ios/Tests/Phrases/main.swift -o "$RUNNER_TEMP/phrases"
+          "$RUNNER_TEMP/phrases" review/2026-12-24-reminders/final.txt review/2026-12-24-reminders/final-2.txt
       - name: Build for iPhone
         run: |
           native/ios/build-app.sh iphoneos build/Payload
@@ -45,7 +49,8 @@ jobs:
       - name: Open it on a virtual iPhone
         run: |
           native/ios/build-app.sh iphonesimulator build/simulator
-          native/ios/check-simulator.sh build/simulator/LYA.app build/screenshot.png
+          brew install --quiet xcodegen
+          native/ios/check-simulator.sh build/simulator/LYA.app build/pictures
       - uses: actions/upload-artifact@v6
         with:
           name: LYA-iPhone-app
@@ -57,7 +62,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: virtual-iphone-screenshot
-          path: build/screenshot.png
+          name: virtual-iphone-pictures
+          path: build/pictures
           if-no-files-found: ignore
           retention-days: 90
