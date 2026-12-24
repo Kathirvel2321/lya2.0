@@ -7,6 +7,8 @@ final class ReminderCheck: XCTestCase {
     private let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     private static var warm = false
+    // GitHub's virtual iPhone can freeze for a minute when a message appears, and the wait includes that minute.
+    private let ringing: TimeInterval = 180
 
     override func setUp() {
         continueAfterFailure = false
@@ -38,6 +40,11 @@ final class ReminderCheck: XCTestCase {
         let page = app.tabBars.buttons["Reminders"]
         expect(page, "reminders page button", within: 30)
         page.tap()
+        let left = app.buttons.matching(identifier: "Done").firstMatch  // A failed test can leave its reminder behind.
+        while left.waitForExistence(timeout: 2) {
+            print("CHECK cleared a reminder from an earlier test")
+            left.tap()
+        }
     }
 
     /// iPhone asks once, after the first reminder.
@@ -75,7 +82,7 @@ final class ReminderCheck: XCTestCase {
         expect(find("Coming up", in: app), "list")
         XCUIDevice.shared.press(.home)
         let ring = find("drink water", in: phone)
-        expect(ring, "rings in the background", within: 60, on: phone)
+        expect(ring, "rings in the background", within: ringing, on: phone)
         picture("2-ringing")
         ring.tap()
         expect(find("Waiting for you", in: app), "tap opens the reminder")
@@ -90,7 +97,7 @@ final class ReminderCheck: XCTestCase {
         expect(find("stretch, Today at", in: app), "saved with the return key")
         app.terminate()
         let ring = find("stretch", in: phone)
-        expect(ring, "rings when LYA is closed", within: 50, on: phone)
+        expect(ring, "rings when LYA is closed", within: ringing, on: phone)
         ring.press(forDuration: 1.5)
         let snooze = phone.buttons["Snooze 10 minutes"]
         expect(snooze, "snooze button", on: phone)
@@ -117,7 +124,7 @@ final class ReminderCheck: XCTestCase {
         allow()
         expect(find("see the doctor, Today at", in: app), "words are shown inside LYA")
         XCUIDevice.shared.press(.home)
-        expect(find("Private reminder", in: phone), "rings without the words", within: 50, on: phone)
+        expect(find("Private reminder", in: phone), "rings without the words", within: ringing, on: phone)
         XCTAssertFalse(find("doctor", in: phone).exists, "The private words were shown")
         app.activate()
         expect(find("Waiting for you", in: app), "waits inside LYA")
