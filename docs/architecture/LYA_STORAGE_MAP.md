@@ -21,6 +21,7 @@ Every note belongs to one person. LYA does not search one person's notes for ano
 | Project decisions, fixes and next steps | Same table, with a project name | Same | 90 days unless pinned | No |
 | Tasks | `lya.db.enc`, table `tasks` | Encrypted SQLite | Until removed | No |
 | Reminders | `lya.db.enc`, table `reminders` | Encrypted SQLite. The words are also encrypted one by one | Until done or cancelled. Repeating ones until cancelled | No |
+| Reminders made in the iPhone app | One file in the app's private storage on the iPhone | JSON, protected by iPhone's own encryption | Until done or deleted, or the app is deleted | They are never on the laptop, and are left out of iCloud backups |
 | People, passkey record, preferences | `lya.db.enc` | Encrypted SQLite | Until removed | No |
 | Face and voice patterns | `lya.db.enc` | Encrypted numbers, not photos or recordings | Until removed | No |
 | Passwords and API keys | Bitwarden or Windows Credential Manager | Their own encryption | Until you remove them | Bitwarden syncs through its own service |

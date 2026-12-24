@@ -7,6 +7,7 @@ struct RemindersView: View {
     @State private var editing: Reminder?
     @State private var adding = false  // The editor was opened from the new-reminder box.
     @State private var now = Date.now
+    @FocusState private var typing: Bool
 
     private var rung: [Reminder] { store.reminders.filter { $0.next(after: now) == nil }.sorted { $0.due < $1.due } }
     private var coming: [(reminder: Reminder, next: Date)] {
@@ -18,6 +19,7 @@ struct RemindersView: View {
             List {
                 Section {
                     TextField("Remind me tomorrow at 6 PM to…", text: $draft)
+                        .focused($typing)
                         .submitLabel(.done)
                         .onSubmit(add)
                         .accessibilityIdentifier("new-reminder")
@@ -97,6 +99,7 @@ struct RemindersView: View {
 
     private func add() {
         guard !draft.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        typing = false  // The keyboard would cover the list.
         let entry = draft, phrase = Phrase(draft)
         // The next full hour is only a first suggestion for the owner to change.
         let hour = Calendar.current.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now

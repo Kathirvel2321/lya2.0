@@ -49,6 +49,13 @@ final class ReminderCheck: XCTestCase {
         }
     }
 
+    private func finish(_ words: String) {
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard covers the list")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(find(words, in: app).waitForNonExistence(timeout: 5), "Done removes it")
+        XCTAssertFalse(find("Waiting for you", in: app).exists, "Done removes it")
+    }
+
     private func write(_ sentence: String) {
         let box = app.textFields["new-reminder"]
         expect(box, "new reminder box")
@@ -73,9 +80,7 @@ final class ReminderCheck: XCTestCase {
         ring.tap()
         expect(find("Waiting for you", in: app), "tap opens the reminder")
         picture("3-waiting")
-        app.buttons["Done"].tap()
-        XCTAssertTrue(find("Waiting for you", in: app).waitForNonExistence(timeout: 5), "Done removes it")
-        XCTAssertFalse(find("drink water", in: app).exists, "Done removes it")
+        finish("drink water")
     }
 
     func test2RingsWhenLYAIsClosedAndSnoozes() {
@@ -91,9 +96,18 @@ final class ReminderCheck: XCTestCase {
         expect(snooze, "snooze button", on: phone)
         picture("4-snooze")
         snooze.tap()
-        sleep(3)
-        app.launch()
-        expect(find("stretch, To", in: app), "snoozed")
+        // iPhone starts LYA without showing it. Opening LYA must not cut that short, so do not use launch() here.
+        print("CHECK LYA runs in the background after Snooze: \(app.wait(for: .runningBackground, timeout: 30))")
+        sleep(5)
+        app.activate()
+        let row = find("stretch, To", in: app)
+        expect(row, "snoozed")
+        picture("5-snoozed")
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.dateFormat = "h:mm a"
+        let times = [-2, -1, 0].map { clock.string(from: .now.addingTimeInterval(600 + $0 * 60)) }  // It was pressed a moment ago.
+        XCTAssertTrue(times.contains { row.label.contains($0) }, "\(row.label) should be about \(times)")
         XCTAssertFalse(find("Waiting for you", in: app).exists, "Snoozed reminders wait for their new time")
     }
 
@@ -105,6 +119,9 @@ final class ReminderCheck: XCTestCase {
         XCUIDevice.shared.press(.home)
         expect(find("Private reminder", in: phone), "rings without the words", within: 50, on: phone)
         XCTAssertFalse(find("doctor", in: phone).exists, "The private words were shown")
+        app.activate()
+        expect(find("Waiting for you", in: app), "waits inside LYA")
+        finish("see the doctor")
     }
 
     func test4KeepsRemindersAndAsksForAMissingTime() {
@@ -116,7 +133,7 @@ final class ReminderCheck: XCTestCase {
         expect(find("send the report, Every Monday at 9 AM", in: app), "every week")
         write("remind me to buy milk\n")
         expect(app.buttons["Save"], "asks for the time")
-        picture("5-choose-time")
+        picture("6-choose-time")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.buttons["Save"].waitForNonExistence(timeout: 5), "The editor closes")
         write("remind me tomorrow that my pin is 4821\n")
@@ -128,7 +145,7 @@ final class ReminderCheck: XCTestCase {
         for words in ["call the bank, Tomorrow at 6 PM", "send the report, Every Monday at 9 AM", "buy milk, To"] {
             expect(find(words, in: app), "kept after closing")
         }
-        picture("6-list")
+        picture("7-list")
         find("call the bank", in: app).swipeLeft()
         app.buttons["Delete"].tap()
         XCTAssertTrue(find("call the bank", in: app).waitForNonExistence(timeout: 5), "Delete removes it")

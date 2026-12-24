@@ -1,10 +1,24 @@
-# LYA Laptop for iPhone
+# LYA for iPhone
+
+The app has two pages. **Laptop** shows and controls the laptop screen. **Reminders** rings on the iPhone without the laptop. LYA opens on the page used last.
+
+## Reminders
+
+Type or dictate "remind me tomorrow at 6 PM to call the bank" and choose **Add**. iPhone rings the reminder even when LYA is closed. [How to use it, limits and results](../../review/2026-12-24-iphone-reminders/README.md).
+
+| File | Job |
+| --- | --- |
+| [`Phrase.swift`](Sources/LYA/Phrase.swift) | Reads the time in a sentence with the laptop's rules |
+| [`Reminders.swift`](Sources/LYA/Reminders.swift) | Keeps the list and gives the alerts to iPhone |
+| [`RemindersView.swift`](Sources/LYA/RemindersView.swift) | The page and the editor |
+
+## Laptop screen
 
 The SwiftUI client connects to the existing private Windows Phone Chat service. It pairs the current app session with the enrolled LYA owner passkey. Windows requires a visible approval for each native screen-sharing request.
 
 ## Build in the cloud (no Mac or Xcode needed)
 
-[GitHub's Mac](../../.github/workflows/iphone-app.yml) builds the app when anything in this folder changes. It checks the file, opens the app on a virtual iPhone 11, reads its first page and keeps an unsigned `LYA.ipa` for 90 days. No Apple account, password or certificate is stored on GitHub.
+[GitHub's Mac](../../.github/workflows/iphone-app.yml) builds the app when anything in this folder changes. It checks the file, opens the app on a virtual iPhone 11, sets reminders there and waits for them to ring. It keeps an unsigned `LYA.ipa` for 90 days. No Apple account, password or certificate is stored on GitHub.
 
 1. Sign in to GitHub and open [LYA iPhone app builds](https://github.com/Kathirvel2321/lya2.0/actions/workflows/iphone-app.yml). Choose the newest run with a green tick.
 2. Under **Artifacts**, download **LYA-iPhone-app** and unzip it on the laptop.
@@ -37,7 +51,7 @@ APPIMAGE_EXTRACT_AND_RUN=1 ./.xtool-download.AppImage dev
 ## First device test
 
 1. Load the updated laptop service from this checkout. Confirm the existing web viewer still connects through your private Tailscale Phone Chat address. Open a screen-sharing request only after signing in at the laptop.
-2. In LYA Laptop on the iPhone, enter your existing Phone Chat HTTPS address ending in port `:8443`. The app saves the address. It keeps the screen session credential in memory.
+2. On the app's **Laptop** page, enter your existing Phone Chat HTTPS address ending in port `:8443`. The app saves the address. It keeps the screen session credential in memory.
 3. Complete the two system passkey prompts, first to sign in and then to authorize the screen request. Approve **Share screen and allow control** at Windows.
 4. Use Notepad with a test sentence. Check the live picture in portrait and landscape, single-click and double-click, typing, and the Enter and Backspace buttons. Use Stop on the phone and check that Windows ends sharing. Try again and end it from Windows, then repeat by backgrounding the iPhone app or locking Windows.
 5. Reopen the web viewer and verify it still signs in and shares with the existing controls. The app also links to the web backup.

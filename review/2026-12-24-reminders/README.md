@@ -23,7 +23,7 @@ At the time, a card opens and LYA says the reminder. Choose **Done**, **In 10 mi
 ## What to know
 
 - **LYA must be open and the laptop awake.** Missed reminders appear when LYA opens or the laptop wakes. This is not a loud alarm clock, so don't rely on it to wake you or for medicine.
-- **The phone does not ring.** You can set and read reminders in Phone Chat after Verify owner, but they ring on the laptop.
+- **The phone does not ring.** You can set and read reminders in Phone Chat after Verify owner, but they ring on the laptop. The iPhone app has its own [reminders that ring on the phone](../2026-12-24-iphone-reminders/README.md).
 - **Setting, reading and changing reminders needs the owner.** When one rings, anyone at the laptop can see it and press Done. Use "privately" to hide the words. On a locked laptop LYA only says that there is a reminder.
 - **The words never go to a chat model.** They are encrypted in `lya.db.enc`. NVIDIA hearing still receives your voice, as for any spoken command.
 - Passwords, PINs, keys and card numbers are refused. The check uses patterns, so it can miss an unusual one.

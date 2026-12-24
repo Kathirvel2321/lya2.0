@@ -9,6 +9,7 @@ Read [the current project brain](../lya-project-brain.md) and [owner requirement
 | Body, fast hearing and spoken memory | [Cause, design, measurements and open checks](../review/2026-12-23-body-voice-memory/README.md) |
 | Voice choice for this laptop | [Options, turn-detection test and early recognition](../review/2026-12-23-voice-choice/README.md) |
 | Free live voice trial | [Setup, limits, privacy and checks](../review/2026-12-23-live-voice/README.md) |
+| iPhone reminders | [What to type, how it rings, limits and results](../review/2026-12-24-iphone-reminders/README.md) |
 | Skills and reminders | [What to say, how times are read, limits and adding a skill](../review/2026-12-24-reminders/README.md) |
 | About me: facts chat may use | [How to use it, what is shared and limits](../review/2026-12-23-about-me/README.md) |
 | What LYA keeps or forgets | [How it decides, training and results](../review/2026-12-23-smart-forgetting/README.md) |
