@@ -50,6 +50,17 @@ COMMANDS = {
     "note_forget": Capability("forget label", "memory_forget", prefixes=("forget ",)),
     "note_recall": Capability("recall words / show memories / show graph", "memory_read", exact=
                               ("show memories", "show graph"), prefixes=("recall ",)),
+    "about_me": Capability("open about me / what do you know about me / use it in chat / don't use it in chat", "memory_read",
+                           exact=("about me", "open about me", "what do you know about me")),
+    "skills": Capability("what skills do you have", exact=("skills", "what skills do you have")),
+    "reminders": Capability("remind me at 6 to call the bank / what are my reminders / cancel my bank reminder", "reminders",
+                            exact=("reminders", "what are my reminders"), prefixes=("remind me ",)),
+    "core": Capability("several jobs in one sentence, such as: volume down and open calculator / what is left today / "
+                       "pick the most urgent task and remind me about it at 7 pm / open chrome and search for ... / what should I do first / "
+                       "give me my morning summary / make a plan for my ... exam / how far am I with my ... project", "tasks"),
+    "diary": Capability("what did you do today / why did you do that / undo that / do the same thing you did yesterday / clear your diary", "memory_read"),
+    "filing": Capability("I save useful things by myself / undo that / where did you save that / stop saving automatically / where do you keep my data",
+                         "memory_write", exact=("undo that", "stop saving automatically", "start saving automatically")),
     "note_link": Capability("link 1 depends_on 2", "memory_write", prefixes=("link ",)),
     "project_memory": Capability("project atlas: remember short label = note / recall words", "memory_read", prefixes=("project ",)),
     "public_archive": Capability("public archive atlas: find words / read document-id revision (requires configured remote archive)", "memory_read", prefixes=("public archive ",)),

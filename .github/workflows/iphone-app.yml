@@ -1,0 +1,69 @@
+name: LYA iPhone app
+
+# Builds an unsigned LYA.ipa. AltStore or Sideloadly signs it on the owner's laptop,
+# so no Apple account, password or certificate is ever stored on GitHub.
+on:
+  push:
+    paths:
+      - native/ios/**
+      - '!native/ios/README.md'
+      - desktop/assets/lya-phone-icon.png
+      - .github/workflows/iphone-app.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      # persist-credentials: false fails here: lya-external-work is a folder link without an address.
+      - uses: actions/checkout@v5
+      - name: Show the tools
+        run: xcodebuild -version && swift --version
+      - name: Check how reminder sentences are read
+        run: |
+          swiftc -O -swift-version 5 native/ios/Sources/LYA/Phrase.swift native/ios/Tests/Phrases/main.swift -o "$RUNNER_TEMP/phrases"
+          "$RUNNER_TEMP/phrases" review/2026-12-24-reminders/final.txt \
+            review/2026-12-24-reminders/final-2.txt review/2026-12-24-iphone-reminders/phone.txt
+      - name: Build for iPhone
+        run: |
+          native/ios/build-app.sh iphoneos build/Payload
+          (cd build && zip -qry LYA.ipa Payload && shasum -a 256 LYA.ipa | tee LYA.ipa.sha256)
+      - name: Check the iPhone file
+        run: |
+          set -x
+          mkdir unpacked && unzip -q build/LYA.ipa -d unpacked
+          app=unpacked/Payload/LYA.app
+          ls -la "$app"
+          plutil -p "$app/Info.plist"
+          test "$(lipo -archs "$app/LYA")" = arm64
+          vtool -show-build "$app/LYA" | grep -E 'platform (IOS|2)$'
+          vtool -show-build "$app/LYA" | grep 'minos 17.0'
+          test ! -e "$app/embedded.mobileprovision"
+      - name: Open it on a virtual iPhone
+        run: |
+          native/ios/build-app.sh iphonesimulator build/simulator
+          brew install --quiet xcodegen
+          native/ios/check-simulator.sh build/simulator/LYA.app build/pictures
+      - uses: actions/upload-artifact@v6
+        with:
+          name: LYA-iPhone-app
+          path: |
+            build/LYA.ipa
+            build/LYA.ipa.sha256
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: virtual-iphone-pictures
+          path: build/pictures
+          if-no-files-found: ignore
+          retention-days: 90

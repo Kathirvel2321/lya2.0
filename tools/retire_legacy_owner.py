@@ -85,7 +85,7 @@ def retire(db_path=None):
     target = target_path(db_path)
     if not check(target)['legacy_owner_present']:
         return dict(changed=False, backup=None)
-    with store.store_connection(target) as db:
+    with store.store_connection(target, erase=True) as db:
         owners = legacy_owners(db)
         if not owners:
             raise PermissionError('Owner registration changed during maintenance; no reset performed.')

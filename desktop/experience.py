@@ -218,6 +218,7 @@ class OrbDesktop(Desktop):
     panel_type = CompactPanel
     nvidia_saved = Signal(object, str)
     secret_finished = Signal(object, object)
+    backup_finished = Signal(str)
 
     def prepare_system_dictation(self):
         super().prepare_system_dictation()
@@ -311,7 +312,54 @@ class OrbDesktop(Desktop):
         self.visitor_expiry=QTimer(self)
         self.visitor_expiry.setSingleShot(True)
         self.visitor_expiry.timeout.connect(self.brain.visitors.end_presence)
+        self.backup_running = False
+        self.last_backup_alert = 0.0
+        self.backup_finished.connect(self.finish_daily_backup)
+        self.backup_timer = QTimer(self)  # Checks hourly; an approved backup runs once a day.
+        self.backup_timer.setInterval(3_600_000)
+        self.backup_timer.timeout.connect(self.start_daily_backup)
+        self.backup_timer.start()
+        QTimer.singleShot(60_000, self.start_daily_backup)
+        from desktop.reminders import ReminderAlerts
+        self.reminders = ReminderAlerts(self)
         self.panel.set_mode('input')
+
+    def start_daily_backup(self):
+        if self.quitting or self.backup_running:
+            return
+        self.backup_running = True
+
+        def run():
+            problem = ''
+            try:
+                from brain import diary, notes
+                notes.expire_all(db_path=self.brain.db_path)
+                diary.expire(db_path=self.brain.db_path, now=time.time())
+            except Exception:
+                pass  # Finished notes are already hidden; the next hour or save removes them.
+            try:
+                from storage import backup
+                backup.run_due(self.brain.db_path)
+            except FileNotFoundError:
+                problem = 'The backup folder is not available. Connect the drive or choose another folder.'
+            except Exception:
+                problem = 'Today\'s memory backup did not finish. Say "daily backup" to check it.'
+            try:
+                from storage import offsite
+                offsite.run_due(self.brain.db_path)
+            except Exception:
+                problem = problem or 'The Backblaze copy did not finish. LYA will try again in an hour.'
+            try:
+                self.backup_finished.emit(problem)
+            except RuntimeError:
+                pass  # The desktop closed first; an unfinished backup is retried next time.
+        threading.Thread(target=run, daemon=True).start()
+
+    def finish_daily_backup(self, problem):
+        self.backup_running = False
+        if problem and time.time() - self.last_backup_alert > 86400 and QSystemTrayIcon.supportsMessages():
+            self.last_backup_alert = time.time()
+            self.tray.showMessage('LYA · Backup', problem, QSystemTrayIcon.MessageIcon.Warning, 10000)
 
     def spin_next(self):
         self.spin_index = self.spin_clock.elapsed() // 50
@@ -1127,6 +1175,14 @@ class OrbDesktop(Desktop):
         if getattr(self, 'credential_cancel', None) is not None and low not in (
                 'stop', 'cancel', 'close', 'close panel', 'close chat', 'close chat box', 'sleep', 'guest mode', 'quit', 'exit'):
             return
+        answered = self.reminders.handle(text)  # "Done" or "snooze" for the reminder on screen.
+        if answered:
+            self.set_state(task='idle')
+            self.panel.show_answer('Reminder', answered)
+            self.speak_reply(answered)
+            if self.voice_dispatch:
+                self.panel.hide()  # As for every other spoken request.
+            return
         phone = phone_intent(text, followup=self.brain.phone_topic)
         if phone == 'retry':
             dialog = getattr(self, 'owner_dialog', None)
@@ -1207,7 +1263,7 @@ class OrbDesktop(Desktop):
             if style in ('everyday', 'joyful', 'storyteller', 'hacker', 'hype', 'whisper', 'night'):
                 self.speech_style = style
             return
-        if low in ('open recovery', 'memory recovery', 'backup notes', 'restore notes'):
+        if low in ('open recovery', 'memory recovery', 'backup notes', 'restore notes', 'daily backup'):
             from desktop.recovery import RecoveryDialog
             if not hasattr(self, 'recovery_dialog'):
                 self.recovery_dialog = RecoveryDialog(get_session=lambda: self.brain.session,
@@ -1217,8 +1273,16 @@ class OrbDesktop(Desktop):
             self.recovery_dialog.show()
             self.recovery_dialog.raise_()
             self.recovery_dialog.activateWindow()
-            if low == 'restore notes':
-                self.recovery_dialog.tabs.setCurrentIndex(1)
+            if low in ('restore notes', 'daily backup'):
+                self.recovery_dialog.tabs.setCurrentIndex(1 if low == 'restore notes' else 2)
+            return
+        if low.strip(' .!?') in ('about me', 'open about me', 'show about me', 'open my profile', 'show my profile'):
+            from desktop.about_me import AboutMeDialog
+            if not hasattr(self, 'about_dialog'):
+                self.about_dialog = AboutMeDialog(self.brain)
+            self.about_dialog.show()
+            self.about_dialog.raise_()
+            self.about_dialog.activateWindow()
             return
         if camera_action == 'open' or low in ('open vision', 'look around', 'scan room'):
             self.ensure_vision()
@@ -1505,6 +1569,8 @@ class OrbDesktop(Desktop):
         self.end_phone_owner_session()
         self.stop_observation()
         self.visitor_expiry.stop()
+        self.backup_timer.stop()
+        self.reminders.shutdown()
         self.brain.visitors.discard()
         self.brain.visitors.end_presence()
         if hasattr(self,'visitor_review'):
@@ -1516,6 +1582,8 @@ class OrbDesktop(Desktop):
         self.cancel_vision()
         self.stop_wake_greeting()
         self.speech.stop()
+        if hasattr(self, 'about_dialog'):
+            self.about_dialog.reject()
         if hasattr(self, 'recovery_dialog'):
             if self.recovery_dialog.busy:
                 self._quit_after_recovery = True

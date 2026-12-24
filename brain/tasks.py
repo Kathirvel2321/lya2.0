@@ -44,12 +44,12 @@ def list_tasks(person_id: str, *, include_done=False, db_path=None) -> list[dict
             raise PermissionError("The person is inactive or missing.")
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks'").fetchone():
             return []
-        query = "SELECT id,text_enc,done FROM tasks WHERE person_id=?"
+        query = "SELECT id,text_enc,done,created_at FROM tasks WHERE person_id=?"
         if not include_done:
             query += " AND done=0"
         query += " ORDER BY done ASC,id ASC LIMIT 200"
-        return [{"id": task_id, "text": vault.decrypt_text(token), "done": bool(done)}
-                for task_id, token, done in db.execute(query, (person_id,))]
+        return [{"id": task_id, "text": vault.decrypt_text(token), "done": bool(done), "created": created}
+                for task_id, token, done, created in db.execute(query, (person_id,))]
 
 
 def complete(person_id: str, task_id: int, *, db_path=None, now=None) -> bool:
@@ -64,3 +64,46 @@ def complete(person_id: str, task_id: int, *, db_path=None, now=None) -> bool:
         cur = db.execute("UPDATE tasks SET done=1,updated_at=? WHERE id=? AND person_id=? AND done=0",
                          (stamp, task_id, person_id))
         return cur.rowcount == 1
+
+
+def reopen(person_id: str, task_id: int, *, db_path=None, now=None) -> bool:
+    """Take back a completed task."""
+    stamp = time.time() if now is None else now
+    with store.store_connection(db_path) as db:
+        return db.execute("UPDATE tasks SET done=0,updated_at=? WHERE id=? AND person_id=? AND done=1",
+                          (stamp, task_id, person_id)).rowcount == 1
+
+
+def change(person_id: str, *, new=(), renamed=(), removed=(), db_path=None, now=None) -> list[int]:
+    """Add, rename and remove open tasks together: all of it, or nothing at all.
+
+    `renamed` holds (number, words now, new words) and `removed` holds (number, words now).
+    A task that is done or has other words by now stops everything.
+    """
+    stamp = time.time() if now is None else now
+    titles = [" ".join(text.split()) for text in (*new, *(row[2] for row in renamed))]
+    if any(not title or len(title) > 300 for title in titles):
+        raise ValueError("A task needs 1 to 300 characters.")
+    with store.store_connection(db_path) as db:
+        if not db.execute("SELECT 1 FROM people WHERE person_id=? AND active=1", (person_id,)).fetchone():
+            raise PermissionError("The person is inactive or missing.")
+        _create_table(db)
+        known = {number: vault.decrypt_text(token) for number, token in
+                 db.execute("SELECT id,text_enc FROM tasks WHERE person_id=? AND done=0", (person_id,))}
+        if any(known.get(number) != text for number, text, *_ in (*renamed, *removed)):
+            raise ValueError("One of these tasks has changed since then, so I changed nothing.")
+        if len(known) + len(new) - len(removed) > 100:
+            raise ValueError("The task list is full (100 open tasks). Complete some first.")
+        for number, _ in removed:
+            db.execute("DELETE FROM tasks WHERE id=? AND person_id=?", (number, person_id))
+        for (number, _, _), title in zip(renamed, titles[len(new):]):
+            db.execute("UPDATE tasks SET text_enc=?,updated_at=? WHERE id=? AND person_id=?",
+                       (vault.encrypt_text(title), stamp, number, person_id))
+        return [db.execute("INSERT INTO tasks(person_id,text_enc,created_at,updated_at) VALUES(?,?,?,?)",
+                           (person_id, vault.encrypt_text(title), stamp, stamp)).lastrowid for title in titles[:len(new)]]
+
+
+def remove(person_id: str, task_id: int, *, db_path=None) -> bool:
+    """Take back an added task that is still open."""
+    with store.store_connection(db_path) as db:
+        return db.execute("DELETE FROM tasks WHERE id=? AND person_id=? AND done=0", (task_id, person_id)).rowcount == 1

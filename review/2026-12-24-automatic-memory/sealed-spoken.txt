@@ -1,0 +1,24 @@
+# Spoken style without punctuation, written on 2026-12-24 before the fixes for it. Used once.
+Personal | i am studying architecture
+Personal | i am working in a textile factory
+Personal | my gym membership ends on 4 january
+Personal | i am from Zorblatpuram
+Personal | my favourite singer is Flumbo
+Idea | i have an idea the lamp could follow my hand
+Idea | here is another idea we could record the plant growth
+Decision | we decided to paint the robot arm black
+Fix | the solution was a bigger capacitor
+Learned | i learnt that solder needs flux
+Plan | i want to build a weather balloon
+List | i need to buy two motors
+Note | my robot arm has six joints
+- | i am looking at the robot arm
+- | i am asking about my homework
+- | i like your voice
+- | i have a doubt about loops
+- | the idea is good
+- | i have an idea
+- | we can do that later
+- | i am making tea
+- | my question is about python
+- | that was a nice idea

@@ -4,8 +4,31 @@ import UIKit
 
 @main
 struct LYAApp: App {
+    init() { ReminderStore.shared.start() }
+
     var body: some Scene {
-        WindowGroup { LaptopView() }
+        WindowGroup { PagesView() }
+    }
+}
+
+enum Page: String {
+    static let key = "page"
+    case laptop, reminders
+}
+
+/// The laptop screen and the reminders. LYA opens on the page used last.
+struct PagesView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Page.key) private var page = Page.laptop
+
+    var body: some View {
+        TabView(selection: $page) {
+            LaptopView().tabItem { Label("Laptop", systemImage: "desktopcomputer") }.tag(Page.laptop)
+            RemindersView().tabItem { Label("Reminders", systemImage: "bell") }.tag(Page.reminders)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { ReminderStore.shared.refresh() }
+        }
     }
 }
 

@@ -1,0 +1,98 @@
+# Written before any tuning and used only for the final score. Expected kind | message.
+Personal | my semester results come out next Tuesday
+Personal | I'm in third year at Anna University
+Personal | my dad's blood group is O positive
+Personal | I have a flight to Delhi on 2 January
+Personal | I play badminton on Saturdays
+Personal | my cousin Priya just moved to Bangalore
+Personal | I hate long emails
+Personal | my shift starts at 10
+Personal | I lent my cycle to Ravi
+Personal | my grandmother is in the hospital
+Personal | I joined a gym last week
+Personal | my favourite food is biryani
+Personal | the spare key is under the flower pot
+Personal | I have two sisters and one brother
+Personal | my rent is 8000 rupees a month
+Personal | we are shifting to a new house in February
+Personal | I wear glasses
+Personal | my guide's name is Dr Lakshmi
+Personal | I speak Tamil and English
+Personal | my scooter needs service next week
+Decision | we chose aluminium for the frame
+Decision | I decided not to use Oracle anymore
+Decision | I'll go with the cheaper motor
+Decision | the final decision is to keep the data on the laptop
+Fix | I solved the login error by clearing the cache
+Fix | the fix for the crash was updating the driver
+Fix | bluetooth started working after I reinstalled the driver
+Learned | I learned how to solder today
+Learned | I discovered that the battery drains when the wifi is on
+Learned | lesson learned: always back up before updating
+Idea | idea: a wrist band that wakes LYA
+Idea | we could make the robot follow a line
+Idea | here's an idea, use the old phone as a camera
+Idea | it would be useful to have a dashboard
+Plan | I plan to apply for an internship in March
+Plan | we're planning a demo for the college fest
+Plan | I want to start a YouTube channel
+Plan | I'm going to write a blog about LYA
+List | I should buy a new charger
+List | put batteries on my shopping list
+List | we need to order two servo motors
+List | we are out of milk
+Status | I completed the login page for the website project
+Status | the website project is ready
+Next step | next I need to connect the camera to the robot arm
+Blocker | we are waiting for the motor to arrive for the robot arm
+Secret | the netflix password is star@99
+Secret | password for my email is rose2020
+Secret | my otp is 449812
+- | how was your day
+- | I am confused about this
+- | who is the prime minister of India
+- | sounds good to me
+- | I don't know what to say
+- | make it shorter
+- | that was a great answer
+- | I'm just testing the microphone
+- | why is the sky blue
+- | could you repeat the last line
+- | I agree with you
+- | we can talk about that tomorrow
+- | nothing much, just relaxing
+- | I want to ask one thing
+- | the video is loading
+- | I can't hear anything
+- | never mind, forget it
+- | it is raining outside
+- | you did not answer my question
+- | I will try it once
+- | cats are cute animals
+- | show me an example
+- | I feel sleepy now
+- | what if I fail the exam
+- | I saw a funny video
+- | translate this to Tamil
+- | the first one looks better
+- | I have no idea what you mean
+- | don't talk so fast
+- | python is easy to learn
+- | I was thinking the same thing
+- | wait a minute I am eating
+- | there is some noise in the background
+- | how can I improve my English
+- | do you remember my birthday
+- | please summarize this article
+- | I guess it depends on the price
+- | she told me the same thing
+- | let's continue where we stopped
+- | that makes no sense at all
+- | someone is at the door
+- | the internet is slow today
+- | I got an error when I ran it
+- | he is my favourite actor in that movie I think
+- | I need to go now
+- | okay I will wait for you
+- | actually I changed my mind about the question
+- | hmm that is interesting

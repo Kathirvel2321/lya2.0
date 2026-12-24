@@ -1,0 +1,33 @@
+# A second set of new sentences, written after the fixes that followed the first set. Scored once.
+# The expected answer for "next Monday" was first written wrongly, as 4 January, and the code agreed. Both were corrected.
+# It is Wednesday 23 December 2026, 2 PM. "ask" means LYA asks for a time. "chat" means it is not a reminder.
+hey lya remind me at 8:15 to feed the dog => today at 8:15 PM | feed the dog
+Could you please remind me to turn off the heater in 25 minutes? => today at 2:25 PM | turn off the heater
+buddy remind me tomorrow afternoon to call the college => tomorrow at 2 PM | call the college
+remind me to take medicine every night at 10 => every day at 10 PM | take medicine
+remind me every morning at 6:30 to do yoga => every day at 6:30 AM | do yoga
+remind me on the 28th to pay the hostel fees => on Monday, 28 December at 9 AM | pay the hostel fees
+remind me this evening to call grandma => today at 6 PM | call grandma
+remind me at five to seven to catch the bus => today at 6:55 PM | catch the bus
+remind me in ninety minutes to stop charging the battery => today at 3:30 PM | stop charging the battery
+set a reminder on Friday at 3 pm to meet the guide => on Friday, 25 December at 3 PM | meet the guide
+set an alarm for tomorrow 5 am => tomorrow at 5 AM | your alarm
+set a 30 second timer => today at 2 PM | your timer
+i need a reminder at 9 pm to back up my code => today at 9 PM | back up my code
+don't forget to remind me at 7 pm about the match => today at 7 PM | the match
+remind me next Monday at 10 am to return the library book => on Monday, 28 December at 10 AM | return the library book
+remind me to wish Ravi happy birthday on 3 January at 8 am => on Sunday, 3 January 2027 at 8 AM | wish Ravi happy birthday
+remind me every Saturday night to clean the workshop => every Saturday at 9 PM | clean the workshop
+remind me monthly on the 10th to pay the internet bill => on day 10 of every month at 9 AM | pay the internet bill
+remind me every year on 9 June about our anniversary => every year on 9 June at 9 AM | our anniversary
+remind me at 18:45 to start cooking => today at 6:45 PM | start cooking
+remind me to pick up 2 kg of rice at 7 pm => today at 7 PM | pick up 2 kg of rice
+remind me to read chapter 5 tomorrow => tomorrow at 9 AM | read chapter 5
+remind me to check on the soup => ask | check on the soup
+remind me before I sleep to lock the door => ask | lock the door
+remind me every 30 minutes to stand up => ask | stand up
+remind me whenever it rains to close the window => ask | close the window
+remind me who invented the telephone => chat
+what is a good time to wake up => chat
+write a story about an alarm at midnight => chat
+set the volume to 50 => chat

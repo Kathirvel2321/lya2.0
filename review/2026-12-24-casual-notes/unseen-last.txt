@@ -1,0 +1,60 @@
+# Expected kind | sentence. "-" means LYA must not save it, "?" is not scored. Written by a small language model (Qwen3 4B).
+# Written while the sorter was being changed, read and labelled only after it was finished.
+- | the rain today was like someone spilled glitter on the sidewalk
+- | i saw a squirrel trying to balance on a coffee mug at the park
+- | the kids in class were so loud i could barely hear myself think
+- | my coffee cup slipped and spilled all over my notebook
+- | a student said she’s finally getting over her fear of public speaking
+- | i forgot my keys and had to walk five blocks just to get to the office
+- | the weather app kept showing thunderstorms when it was sunny outside
+- | someone handed me a sticky note that said enjoy your day
+- | i didn’t sleep well because the noise from the construction site
+- | a teacher in the next classroom was reading poetry under her breath
+- | i saw a dog chasing its own tail in the school courtyard
+- | the bus stop had a woman humming a song i don’t recognize
+- | my phone battery died three times today and i had to use the solar charger
+- | the principal gave a speech about school safety and i found it boring
+- | a student brought a homemade cake to class and it was delicious
+- | i kept looking at my watch because i thought the clock was broken
+- | someone left a drawing of a banana on my desk yesterday
+- | i was so tired i started dancing to a podcast while waiting for the bus
+- | i watched a bird fly into a window and then just keep flying
+- | the cafeteria line was longer than the time it takes to get a sandwich
+- | a boy laughed at the wrong moment and everyone else joined in
+- | my hands were shaking when i walked into the classroom this morning
+- | the clouds looked like they were made of wet cotton balls today
+- | the kids had a soccer match today and i swear the rain came down like a curtain
+- | i saw a man with a fish in a plastic bag trying to sell it on the corner
+- | my wife said she finally got that plant to bloom after three years of dead soil
+- | the coffee shop downstairs was closed for the whole morning which felt like a betrayal
+- | i passed a woman crying by the bus stop and she wasn’t even holding a phone or a dog
+- | the market guy kept showing off his new tricycle and i thought it looked suspiciously like a toy
+- | i don’t know how anyone can stay awake after 4pm and still do their job
+- | the dog park was full of squirrels doing backflips over the fence
+? | my nephew told me he’s going to become a chef and i said i believe in that
+- | i found a lost wallet in the parking lot and it had a photo of a mountain range
+- | we had to wait for 40 minutes at the grocery store because of a system error
+- | the bakery smelled like vanilla and burnt sugar today and i almost bought a cookie
+- | someone left a note on my car saying just keep going it’s all worth it
+- | i saw a couple arguing about a dog that had no name and i thought that was tragic
+- | the library had a silent reading event and i didn’t go because i needed noise
+- | i kept hearing the same song from a passing truck all morning like a broken record
+Personal | my sister said she finally found a job that doesn’t involve lifting boxes
+- | we ate leftover pizza last night and it tasted like regret and cheese
+Personal | i was born in a small town that never rains all summer
+Personal | my grandma still lives in the house with the red shutters and the garden on the west side
+Personal | my little brother has a dog named baxter who eats only peanut butter and hates carrots
+Personal | i got my first car when i was twenty one and it’s a 90s honda civic that runs on gas and bad radio
+Personal | i keep my keys in my left shoe pocket when i’m at home and the shoes are always worn
+Personal | i can’t stand the smell of fish but i love the taste of roasted almonds in the morning
+Personal | my sister teaches piano at a church and she plays every saturday morning at 9 o’clock
+Personal | i have a green leather journal that i write in every night before bed and it’s full of dreams
+Personal | my birthday is in august and i always forget until someone reminds me
+Personal | i never eat sugar after 6 pm and i keep a small tin of dark chocolate in my desk drawer
+Personal | i left my wallet in the kitchen after dinner and i think it’s still there on the counter
+Personal | my favorite book is one i read when i was eight and it’s about a boy who grows mushrooms
+Personal | i go to the gym every friday and i use the same treadmill with the cracked screen
+Personal | my parents still send me postcards every november and they have a habit of drawing stars
+Personal | i hate loud alarms but i love the sound of birds at dawn when the sun first shows
+Personal | i have two pairs of hiking boots that i haven’t worn since i moved to the city
+Personal | my cousin lives in a small coastal town and she visits me every winter

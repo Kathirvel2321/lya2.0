@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushB
                                QLineEdit, QCheckBox, QListWidget, QListWidgetItem,
                                QTabWidget, QWidget, QFileDialog, QMessageBox)
 from security.policy import Session
-from storage import recovery, store
+from storage import backup, recovery, store
 
 
 class _Signals(QObject):
@@ -27,7 +27,7 @@ class _Job(QRunnable):
         except PermissionError:
             result, error = None, "Permission denied or operation cancelled. Verify your owner session and try again."
         except ValueError:
-            result, error = None, "Check the recovery key, archive and destination. Existing files and notes cannot be overwritten."
+            result, error = None, "Check the recovery key or passphrase, the file and the folder. Existing files and notes cannot be overwritten."
         except OSError:
             result, error = None, "File operation failed. Check free space, file access and choose a new destination."
         except Exception:
@@ -51,6 +51,7 @@ class RecoveryDialog(QDialog):
         self.visible_session = None
         self.preview = None
         self.close_pending = False
+        self.daily_active = False
         self.setWindowTitle("LYA · Memory recovery")
         self.resize(640, 660)
         self.setStyleSheet('QDialog {background:#12202d;} QWidget {background:#12202d; color:#edf4fa; font:14px "Segoe UI";} '
@@ -66,11 +67,11 @@ class RecoveryDialog(QDialog):
         title.setStyleSheet("font-size:24px; font-weight:600;")
         layout.addWidget(title)
         self.lock = self.label("", layout)
-        self.label("Back up selected notes only. Files, API keys, faces and voice templates are excluded.", layout)
+        self.label("Backups hold notes and tasks only. Files, API keys, faces and voice templates are excluded.", layout)
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs)
-        backup = QWidget()
-        bl = QVBoxLayout(backup)
+        selected = QWidget()
+        bl = QVBoxLayout(selected)
         self.load = self.button("Load my available notes", bl, self.load_notes)
         self.notes = QListWidget()
         self.notes.setMinimumHeight(125)
@@ -85,7 +86,7 @@ class RecoveryDialog(QDialog):
         self.custody = QCheckBox("I stored this key separately from the backup and can retrieve it.")
         bl.addWidget(self.custody)
         self.save = self.button("Save encrypted backup…", bl, self.save_backup)
-        self.tabs.addTab(backup, "Create backup")
+        self.tabs.addTab(selected, "Create backup")
         restore = QWidget()
         rl = QVBoxLayout(restore)
         self.label("Restore adds notes to an empty verified owner profile. It never creates an admin or replaces existing notes.", rl)
@@ -94,7 +95,7 @@ class RecoveryDialog(QDialog):
         self.archive.setPlaceholderText("Choose a .lya-notes archive")
         rl.addWidget(self.archive)
         self.choose = self.button("Choose encrypted archive…", rl, self.choose_archive)
-        self.restore_key = self.field("Enter the separate recovery key", rl)
+        self.restore_key = self.field("Enter the recovery key or your backup passphrase", rl)
         self.inspect = self.button("Check archive", rl, self.inspect_archive)
         self.preview_text = self.label("No archive has been checked.", rl)
         self.restore_consent = QCheckBox("Restore the checked archive into my empty owner profile.")
@@ -102,14 +103,33 @@ class RecoveryDialog(QDialog):
         self.restore = self.button("Restore notes", rl, self.restore_backup)
         rl.addStretch()
         self.tabs.addTab(restore, "Restore")
+        daily = QWidget()
+        dl = QVBoxLayout(daily)
+        self.label("Once a day, LYA can save all your notes and tasks to a USB drive or cloud folder. "
+                   "The file is encrypted. If this laptop is lost, your passphrase opens it on another computer.", dl)
+        self.daily_status = self.label("", dl)
+        self.daily_folder = QLineEdit()
+        self.daily_folder.setReadOnly(True)
+        self.daily_folder.setPlaceholderText("Choose a folder outside this laptop's LYA data")
+        dl.addWidget(self.daily_folder)
+        self.choose_folder = self.button("Choose folder…", dl, self.choose_daily_folder)
+        self.phrase = self.field(f"Passphrase — at least {backup.MIN_PASSPHRASE} characters, such as four unrelated words", dl)
+        self.confirm_phrase = self.field("Type the passphrase again", dl)
+        self.phrase_kept = QCheckBox("I wrote the passphrase down away from this laptop. LYA cannot recover it.")
+        dl.addWidget(self.phrase_kept)
+        self.daily_on = self.button("Turn on daily backup", dl, self.enable_daily)
+        self.daily_off = self.button("Turn off daily backup", dl, self.disable_daily)
+        dl.addStretch()
+        self.tabs.addTab(daily, "Daily backup")
         self.status = self.label("Nothing has been read or saved.", layout)
         row = QHBoxLayout()
         self.cancel = self.button("Cancel operation", row, self.cancel_operation)
         self.close_button = self.button("Close", row, self.reject)
         layout.addLayout(row)
-        for widget in (self.key, self.confirm_key):
+        for widget in (self.key, self.confirm_key, self.daily_folder, self.phrase, self.confirm_phrase):
             widget.textChanged.connect(self.update_controls)
         self.custody.toggled.connect(self.update_controls)
+        self.phrase_kept.toggled.connect(self.update_controls)
         self.restore_consent.toggled.connect(self.update_controls)
         self.restore_key.textChanged.connect(self.invalidate_preview)
         self.archive.textChanged.connect(self.invalidate_preview)
@@ -162,7 +182,23 @@ class RecoveryDialog(QDialog):
         self.custody.setChecked(False)
         self.reveal.setChecked(False)
         self.archive.clear()
+        self.daily_folder.clear()
+        self.phrase.clear()
+        self.confirm_phrase.clear()
+        self.phrase_kept.setChecked(False)
         self.invalidate_preview()
+
+    def show_daily(self):
+        """Read the current choice only for the verified owner."""
+        s, current = self.owner_session(), None
+        try:
+            current = s and backup.status(s.person_id, self.db_path)
+            text = (f"On. Last backup {time.strftime('%d %b %Y %H:%M', time.localtime(current['last_at']))}\n{current['folder']}"
+                    if current else "Off. Only this laptop has your notes." if s else "")
+        except Exception:
+            text = "The backup setting could not be read."
+        self.daily_active = bool(current)
+        self.daily_status.setText(text)
 
     def invalidate_preview(self):
         self.preview = None
@@ -176,6 +212,7 @@ class RecoveryDialog(QDialog):
             self.visible_session = s  # Set before clearing fields emits nested signals.
             self.cancelled.set()
             self.scrub()
+            self.show_daily()
             self.status.setText("Session changed. Private recovery details cleared." if s else
                                 "Recovery is locked. No private notes are displayed.")
         ready = s is not None and not self.busy
@@ -185,9 +222,13 @@ class RecoveryDialog(QDialog):
         selected = any(self.notes.item(i).checkState() == Qt.CheckState.Checked for i in range(self.notes.count()))
         self.save.setEnabled(ready and selected and bool(self.key.text())
                              and self.key.text() == self.confirm_key.text() and self.custody.isChecked())
-        self.inspect.setEnabled(ready and bool(self.archive.text()) and len(self.restore_key.text()) == 44)
+        self.inspect.setEnabled(ready and bool(self.archive.text()) and len(self.restore_key.text()) >= backup.MIN_PASSPHRASE)
         self.restore.setEnabled(ready and bool(self.preview) and self.preview["empty"]
-                                and self.preview["available"] > 0 and self.restore_consent.isChecked())
+                                and self.preview["available"] + self.preview.get("tasks", 0) > 0 and self.restore_consent.isChecked())
+        self.daily_on.setEnabled(ready and bool(self.daily_folder.text()) and self.phrase_kept.isChecked()
+                                 and len(self.phrase.text()) >= backup.MIN_PASSPHRASE
+                                 and self.phrase.text() == self.confirm_phrase.text())
+        self.daily_off.setEnabled(ready and self.daily_active)
         self.cancel.setEnabled(self.busy)
 
     def options(self):
@@ -234,6 +275,23 @@ class RecoveryDialog(QDialog):
             return
         key = self.key.text().encode("ascii")
         self.begin("export", lambda options: recovery.export_file(ids, key, path, **options))
+
+    def choose_daily_folder(self):
+        if self.busy or self.owner_session() is None:
+            return
+        path = QFileDialog.getExistingDirectory(self, "Choose a folder for daily backups")
+        if path:
+            self.daily_folder.setText(path)
+
+    def enable_daily(self):
+        if not self.daily_on.isEnabled():
+            return
+        folder, phrase = self.daily_folder.text(), self.phrase.text()
+        self.begin("daily-on", lambda options: backup.enable(folder, phrase, **options))
+
+    def disable_daily(self):
+        if self.daily_off.isEnabled():
+            self.begin("daily-off", lambda options: backup.disable(**options))
 
     def choose_archive(self):
         if self.busy or self.owner_session() is None:
@@ -285,13 +343,21 @@ class RecoveryDialog(QDialog):
             self.status.setText(f"{self.notes.count()} available notes. Select only the notes you want to back up.")
         elif self.operation == "preview":
             self.preview = result
-            self.preview_text.setText(f"Authenticated archive: {result['available']} unexpired notes; {result['expired']} expired notes will be skipped.\n" +
+            tasks = f"{result['tasks']} tasks; " if result.get("tasks") else ""
+            self.preview_text.setText(f"Authenticated archive: {result['available']} unexpired notes; {tasks}{result['expired']} expired notes will be skipped.\n" +
                                       ("Destination profile is empty." if result["empty"] else "Restore blocked: this owner profile already has notes."))
             self.status.setText("Archive checked. Review the summary before restoring.")
+        elif self.operation in ("daily-on", "daily-off"):
+            self.scrub()
+            self.show_daily()
+            self.status.setText(f"Daily backup is on. The first file has {result['notes']} notes and {result['tasks']} tasks."
+                                if self.operation == "daily-on" else
+                                "Daily backup is off. Files already saved stay in that folder.")
         else:
             self.scrub()
             self.status.setText(f"Encrypted backup saved: {result['saved']} notes. Keep the separate recovery key safe." if self.operation == "export" else
-                                f"Restored {result['restored']} notes; skipped {result['expired_skipped']} expired notes.")
+                                f"Restored {result['restored']} notes" + (f" and {result['tasks']} tasks" if result.get("tasks") else "")
+                                + f"; skipped {result['expired_skipped']} expired notes.")
         self.update_controls()
         if self.close_pending:
             super().done(QDialog.DialogCode.Rejected)
@@ -299,6 +365,7 @@ class RecoveryDialog(QDialog):
     def showEvent(self, event):
         self.close_pending = False
         self.guard.start()
+        self.show_daily()
         self.update_controls()
         super().showEvent(event)
 

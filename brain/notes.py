@@ -31,7 +31,7 @@ def expire(person_id, *, db_path=None, now=None):
 
 def save(person_id, key, value, retention="short", *, until=None, kind="fact",
          db_path=None, now=None, correct=False, project_id="", idempotent=False, check=lambda: None,
-         single_next_step=False, select_project=False):
+         single_next_step=False, select_project=False, extend_until=None):
     project_id = normalize_project_id(project_id)
     now = time.time() if now is None else now
     key, value = key.strip(), value.strip()
@@ -74,8 +74,10 @@ def save(person_id, key, value, retention="short", *, until=None, kind="fact",
                 return {"id": mid, "retention": old_retention, "expires_at": old_expiry, "existing": True}
             if not correct:
                 raise ValueError("A note already has that label. Use correct label = value.")
-            db.execute("UPDATE memories SET value_enc=?,revision=revision+1,updated_at=? WHERE id=?",
-                       (vault.encrypt_text(value), str(now), mid))
+            if extend_until and old_retention == "until" and extend_until > old_expiry:
+                old_expiry = extend_until  # The event moved later.
+            db.execute("UPDATE memories SET value_enc=?,retention=?,expires_at=?,revision=revision+1,updated_at=? WHERE id=?",
+                       (vault.encrypt_text(value), old_retention, old_expiry, str(now), mid))
             return {"id": mid, "retention": old_retention, "expires_at": old_expiry}
         if correct:
             raise ValueError("No active note has that label.")
@@ -91,6 +93,46 @@ def save(person_id, key, value, retention="short", *, until=None, kind="fact",
             VALUES (?,?,?,?, 'user',1,0,?,?,?,?,?)""",
             (person_id, kind, vault.encrypt_text(key), vault.encrypt_text(value), str(now), str(now), retention, expiry, project_id))
         return {"id": cur.lastrowid, "retention": retention, "expires_at": expiry}
+
+
+def expire_all(*, db_path=None, now=None):
+    """Delete every finished note. Write only when there is something to delete."""
+    now = time.time() if now is None else now
+    with store.store_connection(db_path, read_only=True) as db:
+        if not db.execute("SELECT 1 FROM memories WHERE expires_at<=? LIMIT 1", (now,)).fetchone():
+            return 0
+    with store.store_connection(db_path) as db:
+        return db.execute("DELETE FROM memories WHERE expires_at<=?", (now,)).rowcount
+
+
+def timed(person_id, *, db_path=None, now=None):
+    """The person's everyday notes that will be deleted, soonest first."""
+    return [row for row in everyday(person_id, db_path=db_path, now=now) if row['expires_at'] is not None]
+
+
+def everyday(person_id, *, db_path=None, now=None, projects=False):
+    """The person's notes outside projects, or with projects=True also the current project notes."""
+    now = time.time() if now is None else now
+    with store.store_connection(db_path, read_only=True) as db:
+        rows = db.execute("""SELECT m.id,m.kind,m.key_enc,m.value_enc,m.expires_at,m.project_id FROM memories m JOIN people p USING(person_id)
+            WHERE m.person_id=? AND p.active=1 AND (m.project_id='' OR ? AND m.source NOT IN (?,?))
+            AND (m.expires_at IS NULL OR m.expires_at>?)
+            ORDER BY m.expires_at,m.id""", (person_id, projects, *PROJECT_HISTORICAL, now)).fetchall()
+        return [dict(id=mid, kind=kind, key=vault.decrypt_text(key), value=vault.decrypt_text(value), expires_at=expiry,
+                     **({'project': project} if projects else {}))
+                for mid, kind, key, value, expiry, project in rows if kind in KINDS]
+
+
+def set_expiry(person_id, note_id, until, *, db_path=None, now=None, check=lambda: None):
+    """Give one everyday note a new last moment, or None to keep it until forgotten."""
+    now = time.time() if now is None else now
+    with store.store_connection(db_path) as db:
+        check()
+        return db.execute(f"""UPDATE memories SET retention=?,expires_at=?,revision=revision+1,updated_at=?
+            WHERE id=? AND person_id=? AND project_id='' AND (expires_at IS NULL OR expires_at>?)
+            AND kind IN ({','.join('?' for _ in KINDS)})""",
+                          ('permanent' if until is None else 'until', until, str(now), note_id, person_id, now,
+                           *KINDS)).rowcount == 1
 
 
 def write_project_focus(db, person_id, project_id):

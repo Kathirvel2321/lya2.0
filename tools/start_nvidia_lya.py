@@ -151,13 +151,14 @@ def main():
         return 0
     from security import bitwarden_secrets, provider_credentials
     if args.local_hearing:
-        from audio import local_whisper
+        from audio import local_parakeet, local_whisper
         try:
             if args.bitwarden:
                 unlock_bitwarden(args.gui)
             else:
                 os.environ.pop('BW_SESSION', None)
             sys.argv = ['app.py', '--skip-setup', '--command-asr',
+                        'parakeet' if local_parakeet.available() else
                         'whisper' if local_whisper.available() else 'vosk']
             if args.show_panel:
                 sys.argv.append('--show-panel')

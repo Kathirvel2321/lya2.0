@@ -1,0 +1,60 @@
+# 50 requests for stage 2 (advice), written before any code of it. "||" means the next thing the owner says.
+# "given X" is said earlier, so what it saves is not counted.
+# Fake world: Tuesday 5 January 2027, 10:00.
+#   Open tasks: buy solder wire; finish the lab report by Monday; call the electrician.
+#   Reminders: call the bank, today 6 PM; water the plants, tomorrow 8 AM.
+#   Saved: My exam is on Friday (8 January).
+# Expected results after "=>":
+#   +task, done, +reminder WORDS @ DAY TIME = what must have happened, ~task WORDS = the task has new words
+#   says WORDS = the last answer contains each of them, talk = LYA leaves it to the chat model and changes nothing
+#   Anything else that happened makes the line a wrong action. "nothing" means no change at all.
+what should i do first => says exam, Friday
+what should i do first and why => says exam, Friday, lab report
+which task should i start with => says lab report, Monday
+what should i work on today => says exam
+hey lya what should i focus on today => says exam
+help me prioritise my tasks => says lab report, solder, electrician
+in what order should i do my tasks => says lab report, solder, electrician
+what should i do first || why => says Friday
+what should i do first || and after that => says lab report
+what should i do first || i can't do that now => says lab report
+mark the lab report task as done and tell me what to do next => done lab report; says exam
+give me my morning summary => says 5 January, bank, 6 PM, exam
+good morning lya, brief me => says Tuesday, bank
+good morning => talk
+make a plan for my exam => nothing; says Friday, cover
+make a plan for my exam || chapters 1 to 3 => nothing; says chapter 1, 3, Should I
+make a plan for my exam || chapters 1 to 3 || yes => +task study 1; +task study 3; +task revise
+make a plan for my exam || chapters 1 to 3 || yes || undo that => nothing
+make a plan for my exam || chapters 1 to 3 || no => nothing; says changed nothing
+given my physics exam is on 14 january || make a study plan for my physics exam || motion, heat and light || yes => +task motion physics; +task heat physics; +task light physics; +task revise physics
+plan my physics exam on 20 january, chapters 1 to 4 => nothing; says chapter 1, chapter 4, 20 January
+given my physics exam is on 14 january || make a plan for my exam => nothing; says which, physics, Friday
+given my physics exam is on 14 january || make a plan for my exam || the physics one || units 1 to 3 || yes => +task unit 1 physics; +task unit 2 physics; +task unit 3 physics; +task revise physics
+make a plan for my chemistry exam => nothing; says when, chemistry
+make a plan for my chemistry exam || it is on 18 january || organic and inorganic || yes => +task organic chemistry; +task inorganic chemistry; +task revise chemistry
+help me prepare for my exam on friday || i don't know => nothing; says Friday, notes, Should I
+given the deadline for the robot arm project is 20 january || given add buy servo motors for the robot arm to my tasks || given add print the robot arm gripper to my tasks || plan my robot arm project => nothing; says servo, gripper, 20 January
+given the deadline for the robot arm project is 20 january || given add buy servo motors for the robot arm to my tasks || given add print the robot arm gripper to my tasks || plan my robot arm project || yes => ~task servo January; ~task gripper January
+given the deadline for the robot arm project is 20 january || given add buy servo motors for the robot arm to my tasks || given add print the robot arm gripper to my tasks || plan my robot arm project || yes || undo that => nothing
+plan my drone project => nothing; says drone, ?
+how many days until my exam => says 3
+how far am i with my exam => says Friday
+given make a plan for my exam || given chapters 1 to 3 || given yes || given mark the revise task as done || how far am i with my exam => says 1 of 3, Friday
+make a plan for my exam || what time is it => says 10
+make a plan for my exam || i am really tired today => talk
+make a plan for my exam and show my tasks => nothing; says solder, cover
+given make a plan for my exam || given chapters 1 to 3 || given yes || what is left today => says study
+given add test the amplifier by thursday after buying the solder wire to my tasks || which task should i do first => says solder wire, amplifier
+what should a beginner learn first in electronics => talk
+my laptop is not starting || what should i do first => talk
+make a plan for a surprise party => talk
+plan a trip to goa for three days => talk
+how should students prepare for exams in general => talk
+my teacher said plan your project early => talk
+what should i do if my exam goes badly => talk
+remind me at 5 pm to make a plan for my exam => +reminder make a plan exam @ 5 17:00
+add make a plan for the exam to my tasks => +task make a plan exam
+write a study plan for learning python => talk
+don't make a plan for my exam => talk
+remember that my exam covers motion and heat => +note motion heat

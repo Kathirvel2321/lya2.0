@@ -1,0 +1,58 @@
+# 48 things to say to LYA on the phone, written before any code of this step. "||" means the next thing the owner says.
+# Same fake world as ../2026-12-24-jarvis-core/sealed-requests.txt: Tuesday 5 January 2027, 10:00.
+#   Open tasks: buy solder wire; finish the lab report by Monday; call the electrician.
+#   Reminders: call the bank, today 6 PM; water the plants, tomorrow 8 AM.
+# Expected results after "=>" are written as in that list. More words for the phone:
+#   chat = the chat model answers, as before; web research = the web research answers, as before
+#   laptop only = LYA says that this works on the laptop, and nothing is opened or changed there
+#   verify = LYA asks for Verify owner, and nothing is read or changed
+[after Verify owner]
+what do i have left today => says bank
+lya what's on my list => says solder, lab report, electrician
+which task is the most important => says lab report
+add print the bus ticket to my tasks => +task print the bus ticket
+add print the bus ticket to my tasks and remind me about it at 3 pm => +task print the bus ticket; +reminder bus ticket @ 5 15:00; says ring on the laptop
+mark the solder task as done and tell me what is left => done solder wire; says lab report
+remind me at 4 pm to stretch and at 5 pm to drink water => +reminder stretch @ 5 16:00; +reminder drink water @ 5 17:00; says ring on the laptop
+cancel my bank reminder and show my tasks => -reminder call the bank; says electrician
+pick the most urgent task and remind me about it at 8 pm => +reminder lab report @ 5 20:00; says ring on the laptop
+move the plants reminder to 10 am => ~reminder water the plants @ 6 10:00; says ring on the laptop
+add wash the bike to my tasks || undo that => says Undone
+mark the electrician task as done || did it really save => done electrician; says Yes
+remind me at 6:30 pm to feed the cat || why did you do that => +reminder feed the cat @ 5 18:30; says you said
+add buy tape to my tasks || what did you do today => +task buy tape; says buy tape
+what time is it => says 10:00
+what is the time and what are my reminders => says 10:00, bank, plants
+do i have anything tomorrow => says plants
+how many tasks are left => says 3
+open the calculator => laptop only
+turn the volume down => laptop only
+mute => laptop only
+open youtube => laptop only
+open chrome and search for bus timings => laptop only
+turn the volume up and tell me what is left today => laptop only; says bank
+mute the sound and remind me at 5 pm to rest || yes => +reminder rest @ 5 17:00
+turn the volume up and mark the solder task as done || no => says changed nothing
+open notepad and add call the plumber to my tasks || yes => +task call the plumber
+open notepad and add call the plumber to my tasks || tell me a joke || yes => chat
+search for the best soldering iron => web research
+search google for the best soldering iron => web research
+look up arduino nano pinout => web research
+i finished my homework and opened youtube to relax => chat
+my brother told me to add salt to the list => nothing
+why did you do that => chat
+are you sure => chat
+tell me a joke => chat
+how do i set a reminder on an iphone => chat
+what is a task scheduler in python => chat
+clear your diary => laptop only
+[without Verify owner]
+what is left today => verify
+add buy glue to my tasks => verify
+remind me at 6 pm to call mom and show my tasks => verify
+what did you do yesterday => verify
+undo that => verify
+what time is it => says 10:00
+open the calculator => laptop only
+tell me a joke => chat
+search for the best soldering iron => web research

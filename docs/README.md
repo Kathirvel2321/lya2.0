@@ -4,7 +4,18 @@ Read [the current project brain](../lya-project-brain.md) and [owner requirement
 
 | Area | Documents |
 | --- | --- |
-| Native iPhone laptop viewer | [xtool build, pairing and physical device test](../native/ios/README.md) |
+| Native iPhone laptop viewer | [Cloud build, installing from Windows, pairing and physical device test](../native/ios/README.md) |
+| What LYA stores | [Whose information, where, format and lifetime](architecture/LYA_STORAGE_MAP.md) |
+| Body, fast hearing and spoken memory | [Cause, design, measurements and open checks](../review/2026-12-23-body-voice-memory/README.md) |
+| Voice choice for this laptop | [Options, turn-detection test and early recognition](../review/2026-12-23-voice-choice/README.md) |
+| Free live voice trial | [Setup, limits, privacy and checks](../review/2026-12-23-live-voice/README.md) |
+| iPhone reminders | [What to type, how it rings, limits and results](../review/2026-12-24-iphone-reminders/README.md) |
+| Skills and reminders | [What to say, how times are read, limits and adding a skill](../review/2026-12-24-reminders/README.md) |
+| Jarvis Core: the biggest task | [What the real projects do, what LYA lacks and the building order](plans/LYA_JARVIS_CORE.md). Stage 1 is built: [what to say, results and limits](../review/2026-12-24-jarvis-core/README.md), also [on the phone](../review/2026-12-24-jarvis-phone/README.md). Stage 2 is built: [what first, summaries and plans](../review/2026-12-24-jarvis-advice/README.md) |
+| Automatic memory: where LYA files things and how she looks them up | [Places, phrases, setup, results and limits](../review/2026-12-24-automatic-memory/README.md). [What counts as small talk](../review/2026-12-24-casual-notes/README.md) |
+| About me: facts chat may use | [How to use it, what is shared and limits](../review/2026-12-23-about-me/README.md) |
+| What LYA keeps or forgets | [How it decides, training and results](../review/2026-12-23-smart-forgetting/README.md) |
+| Memory copies, repair and daily backup | [What is protected and how to set it up](../review/2026-12-23-storage-safety/README.md) |
 | Local planning and dated answers | [Desktop commands, research, synthetic evidence and delivery plan](../review/2026-12-18-advanced-assistant/README.md) |
 | Local voice timing | [Generated questions, Whisper recognition, streamed and buffered Piper replies](../review/2026-12-14-voice-timing/README.md) and [recognition stage timings](../review/2026-12-15-recognition/README.md) and [CPU thread comparison](../review/2026-12-15-cpu-threads/README.md) |
 | Phone Stop | [Cancellation, quick retries and the sign-in prompt](../review/2026-12-16-stop/README.md) |

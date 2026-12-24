@@ -1,0 +1,123 @@
+# Expected kind | sentence. "-" means LYA must not save it, "?" is not scored. Written by a small language model (Qwen3 4B).
+# Read while changing the sorter, so its score proves little.
+? | i finally fixed the robot’s arm so it moves smoothly now
+- | the sun was too bright today and i kept squinting at the screen
+- | i saw a squirrel in the garden trying to climb the fence
+- | my cat just knocked over my coffee cup again
+- | the weather forecast said rain but it stayed dry all day
+? | i bought some new screws yesterday for the robot joints
+- | i heard someone laughing at the neighborhood party last night
+- | i’ve been thinking about how much i hate having to clean the workshop
+- | the robot made a sound that sounded like a kazoo today
+- | i saw a kid riding a bike down the street wearing a rainbow hat
+- | i spilled juice on my notebook and had to start over
+- | my friend said they didn’t believe in robots but now they’re building one
+- | i felt really tired after working on the robot all afternoon
+- | i watched a bird fly into the tree and get stuck
+- | the robot keeps making little beeps when it’s not working
+- | i kept wondering if the sensors were pointing in the right direction
+- | i saw a dog chasing a balloon in the park
+- | the sky turned orange just before dinner time
+- | i don’t know why i keep fixing things that don’t need fixing
+- | i walked past the bakery and smelled fresh bread
+- | i overheard someone complain about their washing machine
+- | i looked up at the stars and thought about how small things feel
+- | i found a tiny piece of metal near the floor that wasn’t there before
+- | the kids woke up early and i had to rush to the store for milk
+- | i saw a man riding his bike through the parking lot with a dog on a leash
+- | the weather is weird today it’s sunny but feels like rain
+- | my wife said she didn’t sleep well and just kept thinking about the garden
+- | we passed a guy doing yoga on the sidewalk and i thought it was strange
+- | the coffee machine broke again and i had to brew a pot from scratch
+- | someone left a note on the fridge saying they’re moving next week
+- | i found a flyer about a free community art class in the corner of the shop
+- | the dog in the next yard barked at me three times and then just stared
+- | we argued about who should take the trash out and then both gave up
+- | the store manager gave me a weird look when i asked about the new display
+- | i watched the mailman walk past with a red hat and i didn’t know why i felt sad
+- | the neighbor’s cat ran across the street and scared my son
+- | i forgot my keys at home and had to run back to pick them up
+- | a woman yelled at the cashier about her receipt and then walked away
+- | the phone rang twice and i didn’t answer because i was trying to fix the light
+- | i saw a couple laughing on the bench and it made me smile for no reason
+- | the price of tomatoes went up and i started to hate the supermarket
+- | someone dropped a sandwich on the floor and just walked away
+- | my daughter told me she saw a squirrel in the tree outside her window
+- | the bus driver said he had a bad toothache and refused to give a ride
+Personal | i was born in a small town near the lake
+Personal | my mom still bakes cinnamon rolls every saturday
+Personal | my little brother loves to build forts in the backyard
+Personal | i studied mechanical engineering at the university of georgia
+Personal | my dad works as a mechanic and fixes old trucks
+Personal | i have three robots that i built over the past two years
+Personal | one of my robots can clean the kitchen floor by itself
+Personal | i keep my favorite sketchbooks under the bed
+Personal | i hate loud concerts and find them overwhelming
+Personal | i used to run five miles every morning but now i walk
+Personal | my sister moved to seattle last year and we talk weekly
+Personal | i saved up $1500 for a new drone camera this month
+Personal | i don’t drink coffee anymore because it makes me jittery
+Personal | i always keep my keys in the silver pocket of my jacket
+Personal | my birthday is in late september and i’m turning thirty next year
+Personal | i love watching old sci fi movies on sunday nights
+Personal | the only place i feel calm is in my backyard garden
+Personal | i got a new solar panel for my garage last winter
+Personal | i used to play piano when i was six but i haven’t touched it since
+Personal | i’m seeing a friend named leah for coffee on friday
+Personal | we’ve been planning that date since september
+Personal | i have a pet hamster named spark who lives in a wheel cage
+Personal | my favorite meal is homemade chicken soup with rice and herbs
+- | What happens when a reminder is moved to tomorrow?
+- | Can the assistant show me the top three tasks that are due today?
+- | How does the system decide which task is the most urgent?
+- | Is there a way to see all tasks in a specific category?
+- | What if I set a reminder but don’t want it to repeat?
+- | Can I check if a task is already listed before adding it?
+- | Does the assistant save changes to tasks after I finish editing?
+- | How does the volume level affect the sound when using the calculator?
+- | Can I search for a video on YouTube without opening a new tab?
+- | Is it possible to see which Chrome tabs are open right now?
+- | Can the assistant show me all the reminders that were created this week?
+- | What happens if I cancel a reminder that was set for tomorrow?
+- | Is there a limit on how many tasks the assistant can store?
+- | Can I open Notepad and start typing without having to press any keys?
+- | Does the assistant track how long tasks take to complete?
+- | How are reminders sorted when multiple are scheduled for the same day?
+- | Can I view the list of tasks without seeing the reminder details?
+- | What happens to a task when I finish it in the list?
+- | Does the assistant remember my last used volume level?
+- | Is there a way to search for content in YouTube without using the search bar?
+- | Can I see a summary of today’s tasks and reminders in one view?
+- | How does the system know which app to open when I say "open calculator"?
+- | Can I view all the tasks that were added last month?
+- | What happens if a task is already marked as complete before I finish it?
+- | i finished my homework and opened youtube to relax
+- | the volume on my phone is broken
+- | my friend uses chrome and i use firefox
+- | i was searching for a video on youtube all day
+- | she set a reminder and forgot about it
+- | notepad is so simple and i like it
+- | i think the calculator gave a wrong answer in class
+- | we moved the reminder board to the lab
+- | youtube is full of ads and chrome is slow
+- | i cancelled my plan and finished the book
+- | my mother told me to add salt to the list
+- | the sound of rain is nice and i open the window to hear it
+- | i wish i could finish all my tasks today
+- | why is chrome using so much memory
+- | what is the best calculator app for engineers
+- | do you think youtube is good for learning
+- | he said open chrome and search for shoes
+- | i do not want to open notepad
+- | never mute the volume when i am in a call
+- | if i am late remind me and mute the volume
+- | tell me a story about a task that never ends
+- | write a poem about a calculator and a notepad
+- | how do i open chrome and search for something
+- | explain how reminders work and what a task is
+- | the teacher asked us to open notepad and write a program
+- | i opened chrome and it crashed
+- | yesterday i searched youtube for soldering videos
+- | what does mute the volume mean
+- | open source projects are great and chrome is one of them
+- | search engines are changing the world

@@ -1,0 +1,54 @@
+# Expected kind | sentence. "-" means LYA must not save it, "?" is not scored. Written by a small language model (Qwen3 4B).
+# Labelled and saved before the sorter was changed. Used only for the score.
+Personal | i used to play piano when i was six and still love the sound of it even now
+Personal | my dad drives a yellow oldsmobile that he bought in 1989 and refuses to sell
+Personal | we keep the family photos in a wooden box under the stairs in the back of the house
+Personal | i studied engineering but switched to environmental science because i care more about nature
+Personal | my sister works as a nurse in the city hospital and she always says i have the best eyesight
+Personal | i left my phone charger in the kitchen drawer next to the blue mug that has my birthday on it
+Personal | we have a small dog named baxter who sleeps in my bed every night when i come home
+Personal | i can't stand the taste of citrus in food but i still eat apples because they’re healthy
+Personal | my mother used to knit sweaters for christmas and she still has the pattern book in the closet
+Personal | i save my old concert tickets in a sealed envelope labeled “never lose” in my desk drawer
+Personal | i only wear blue jeans on days when the weather is above 60 degrees because that’s how i feel then
+Personal | i’ve been going to the same yoga class every monday since last year and it’s my favorite time
+Personal | my brother lives in the mountains and he sends me hand-drawn maps every spring
+Personal | we never go out on saturdays because my wife says it’s too hot and she needs rest
+Personal | i own a vintage record player from the 70s and it only plays three songs i love
+Personal | last month i bought a plant that now grows in the corner by the window and it’s full of green
+Personal | i never take coffee before 9 a.m. because my body needs time to wake up
+- | the rain was pouring today and i ended up walking home with a cup of coffee in one hand and my phone in the other
+- | i saw a squirrel trying to climb a tree and it kept falling over like it was drunk
+- | the kids in the classroom were all whispering about the new science project and i could tell they were excited
+- | i had to repeat my morning greeting three times because my phone kept turning off mid-sentence
+- | the librarian said she’s been doing more reading lately and i told her that’s a good thing
+- | someone left a note on my desk that said i look like a movie character from the 90s
+- | the coffee shop near the school had a new playlist that’s full of sad songs and i hate that
+- | i felt like a robot today because everything just happened in order and no surprises
+- | i caught a kid drawing a dinosaur with three legs and he didn’t even seem to know it was wrong
+- | the sky turned purple after 3 pm and i just stared at it like it was a warning sign
+- | my neighbor asked me if i saw the new mural on the side of the building and i said i didn’t know it was there
+- | the bus stopped for five minutes and everyone started talking about their pets and i was bored
+- | i forgot to bring my water bottle and had to drink from a plastic bag
+- | a student said they didn’t sleep well and i told them that’s not good for studying
+- | i walked past a bakery and the smell of cinnamon hit me and i suddenly remembered my grandma’s kitchen
+- | the principal said she’s trying to reduce stress in the staff and i think she’s just trying to look busy
+- | i walked to the market and saw a man selling marigolds
+- | the teacher told me to sit in the back because of my phone
+- | i felt really tired after finishing my 3 hour lecture
+- | the bus stopped at the wrong stop and i missed my friend
+- | i saw a dog chasing a ball in the park and it made me smile
+- | my roommate kept making noise all night and i couldn’t sleep
+- | the sky turned orange during the sunset and it felt warm
+- | someone at the cafeteria said they were going to leave after exams
+- | i got stuck in traffic and it took me two hours to reach college
+- | the weather is so hot today and i feel like i’m in a sauna
+- | i heard a group of students singing in the library during study hours
+- | my friend told me he’s moving to another city next month
+- | i saw a boy trying to fix a bike with no tools and it looked funny
+- | the college food tasted like cardboard and i almost threw it away
+- | i forgot my notebook at home and had to write everything down again
+- | a girl at the gate said she was going to take a gap year
+- | the sun was shining and it felt like summer had come early
+- | i saw a man dancing in the rain and i thought it was sweet
+- | the

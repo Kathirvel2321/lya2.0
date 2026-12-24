@@ -1,7 +1,8 @@
 """Identity -> permission -> relevant memory -> bounded reasoning -> answer.
 
-No automatic sensors, enrollment or model-directed tool execution. Optional local
-project memory can record clear owner-reported outcomes. Session binding is an internal authentication-adapter boundary, never
+No automatic sensors, enrollment or model-directed tool execution. For a phone-verified
+owner, brain/librarian.py files useful statements and checks saved notes before an answer.
+Optional local project memory can record clear owner-reported outcomes. Session binding is an internal authentication-adapter boundary, never
 a command a user/model can issue. Public trace names expose stages, not hidden
 model reasoning. Run each Brain from one worker; do not share it across threads.
 """
@@ -93,6 +94,7 @@ class Brain:
         self.local_client = local_client or (client if isinstance(client, LocalModel) else LocalModel())
         self.researcher = researcher
         self.website_opener = website_opener
+        self.body = None  # The surface describes LYA's connected parts for each turn.
         self.archive = archive
         self.shared_memory = shared_memory
         self._shared_pending = None
@@ -109,8 +111,15 @@ class Brain:
         self._context_lock = threading.RLock()
         self._context_generation = 0
         self._public_presence = None
+        self._about_owner = []  # Approved facts used in the current chat history.
+        self.skill_state = {}  # Lets "at 6" answer a skill's own question. Never saved.
+        from brain.librarian import Librarian
+        self.librarian = Librarian(self)
+        from brain.core import Core
+        self.core = Core(self)  # Several jobs in one sentence, checks, undo and the action diary.
         self.last_activity = clock()
         self.private_mode = False
+        self._cancelled = None  # The running request's stop signal.
         from security.visitors import Visitors
         self.visitors = Visitors(clock)
 
@@ -120,6 +129,10 @@ class Brain:
             self.session_notes.clear()
             self._shared_pending = None
             self.history.clear()
+            self._about_owner = []
+            self.skill_state.clear()
+            self.librarian.clear()
+            self.core.clear()
             self.last_diagnostic = None
             self.pending_research = None
             self.phone_topic = False
@@ -150,7 +163,69 @@ class Brain:
                 verified = False
         return help_text(verified=verified, session=self.session)
 
-    def _authorize(self, action, text, *, project_capture=False):
+    def _files_itself(self):
+        """Automatic filing works only for the owner who signed in with their phone."""
+        return bool(self.session.owner_binding and self.session.role == 'admin' and self._identified())
+
+    def may_ask_model(self, text):
+        """True when these words may leave the laptop, as in ordinary public chat."""
+        from brain import filing, project_memory, spoken_memory
+        return not (self.private_mode or private_query(text) or project_memory.enabled() and self.active_project
+                    or not self._identified() or self.session.role != 'admin'
+                    or filing.SECRET.search(text) or spoken_memory.CREDENTIAL.search(text)
+                    or filing.private_turn(text, self.librarian.today()))
+
+    def ask_public_model(self, messages):
+        """One small question to the chat model about the owner's own words, without any saved context."""
+        target, cancelled = self.client, self._cancelled
+        if hasattr(target, 'invoke_cancellable'):
+            return target.invoke_cancellable(messages, cancelled=cancelled, task='general', sensitivity='public')
+        return target.invoke(messages, task='general', sensitivity='public') if hasattr(target, 'invoke') else target(messages)
+
+    def look_up(self, text, check):
+        """Check the owner's own notes before anything else answers. Return None when they do not help."""
+        from brain import filing
+        if not self._files_itself() or filing.question(text) is None:
+            return None
+        person = self._authorize('memory_read', text)
+        check()
+        try:
+            return self.librarian.answer(text, person, check, private=self.private_mode)
+        except (InterruptedError, PermissionError):
+            raise
+        except Exception:
+            return None  # A damaged or busy place must not stop ordinary conversation.
+
+    def file(self, text, check):
+        """Save what is useful in an ordinary statement. Return None for ordinary talk."""
+        if not self._files_itself() or self.private_mode or not self.librarian.on():
+            return None
+        from brain import filing
+        if not filing.sort(text, self.librarian.today(), (), 'any'):
+            return None
+        person = self._authorize('memory_write', text, filing=True)
+        check()
+        try:
+            return self.librarian.file(text, person, check)
+        except (InterruptedError, PermissionError):
+            raise
+        except ValueError as problem:
+            from brain.librarian import Filed
+            return Filed(f'I could not save that. {problem}')
+        except Exception:
+            from brain.librarian import Filed
+            return Filed('I could not save that just now.')
+
+    def _project_named(self, turn, text, check):
+        """Use the project named in the sentence itself, so the owner is not asked for it."""
+        from dataclasses import replace
+        from brain import filing
+        self._authorize('memory_read', text)
+        named = filing.project_in(text, self.librarian.projects(check))
+        slug = re.sub(r'[^a-z0-9_-]+', '-', named.casefold()).strip('-')
+        return replace(turn, project=slug) if re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', slug) else turn
+
+    def _authorize(self, action, text, *, project_capture=False, filing=False):
         request_session = self.session
         if not self._identified():
             if self.request_phone_owner and action in (OWNER | TRUSTED):
@@ -170,9 +245,9 @@ class Brain:
         command = text.lstrip().casefold()
         local_read = action == 'memory_read' and not command.startswith(('public archive ', 'shared memory'))
         local_save = action == 'memory_write' and (
-            project_capture and os.environ.get('LYA_PROJECT_MEMORY_AUTO') == '1'
+            filing or project_capture and os.environ.get('LYA_PROJECT_MEMORY_AUTO') == '1'
             or matches('note_save', command) or re.match(r'^project [a-z0-9_-]+:\s*remember\b', command))
-        approved = (action not in OWNER or phone_session and (local_read or local_save or action == 'tasks') or
+        approved = (action not in OWNER or phone_session and (local_read or local_save or action in ('tasks', 'reminders')) or
                     self.approve is not None and self.approve(action, text, self.session) is True)
         if self.session != request_session:
             self.clear_temporary()
@@ -187,13 +262,52 @@ class Brain:
             raise PermissionError("Identity expired while waiting for approval.")
         return person["person_id"]
 
+    def _run_filing_command(self, wish, text, check):
+        self.librarian.chosen = None  # The setup tool may have changed something while LYA was open.
+        if not wish.startswith(('connect', 'disconnect')):
+            changes = wish in ('undo', 'on', 'off')
+            person = self._authorize('memory_write' if changes else 'memory_read', text, filing=changes)
+            check()
+            reply = self.librarian.run(wish, person, check)
+            if wish == 'undo' and reply.startswith('Undone'):
+                self.core.filing_undone()
+            return reply
+        connecting, place = wish.startswith('connect'), wish.split()[-1]
+        self._authorize('memory_read', text)
+        check()
+        setup = self.librarian.choices().get(place)
+        name = place.capitalize()
+        if not connecting:
+            self._authorize('memory_write', text, filing=True)
+            if setup:
+                self.librarian.choose(place, {**setup, 'on': False}, check)
+            return f'I stopped using {name}. What is already there stays there.'
+        if not setup:
+            return f'First run connect-lya-storage.cmd in the LYA folder and choose {name}. Then say "connect {name}" again.'
+        if place == 'notion':
+            person = self._authorize('memory_share', 'Let LYA save your ideas, plans and lists by itself in the Notion page '
+                                     'you chose, and read them back. Notion can see them. Private facts stay on the laptop.')
+        else:
+            from storage import backup
+            if not backup.status(self.session.person_id, self.db_path):
+                return 'First say "daily backup" and choose a folder and a passphrase. The same passphrase protects the Backblaze copy.'
+            person = self._authorize('memory_backup', 'Send one encrypted copy of your notes, tasks and Obsidian notes to your '
+                                     'private Backblaze bucket each day. Only your backup passphrase opens it.')
+        check()
+        self.librarian.choose(place, {**setup, 'on': True, 'person': person}, check)
+        return ('Notion is connected. Ideas, plans and lists go there now.' if place == 'notion' else
+                'Backblaze is connected. The first encrypted copy goes within an hour while LYA is open, then one each day.')
+
     def respond(self, text, cancelled=None):
         text = text.strip()
+        self._cancelled = cancelled
         if self.session.person_id and self.session.verified_until <= self.clock():
             self.bind_session(Session(id='guest'))
         request_session = self.session
+        own_body = self.body
         stages = ["identify", "classify"]
         diagnostic = None
+        own_notes = filed = None
         approved_research = False
         private_request = self.private_mode or text.casefold().startswith(('private:', 'secret:'))
         context_generation = None
@@ -441,6 +555,70 @@ class Brain:
                 reply = memory.respond(desktop_turn(self, {'id': packet_id, 'text': text}, cancelled))
                 if action != 'memory_read':self._shared_pending = None
                 return result(reply['text'], 'shared-memory', reply.get('records', []))
+            if own_body is not None:
+                from brain.body import reflex
+                known = reflex(text, own_body)
+                if known:
+                    return result(known, 'body')
+            from skills import registry
+            known_skills = registry.describe(text)
+            if known_skills:
+                return result(known_skills, 'skills')
+            wanted = None if approved_research else self.core.wants(text)
+            if wanted:
+                before, private_request = private_request, True  # Tasks, reminders and the diary stay on the laptop.
+                stages.append('plan')
+                reply = self.core.run(wanted, text, check, stages)
+                if reply:
+                    return result(*reply)
+                private_request = before  # Nothing had been done, so this is ordinary talk.
+            wanted = registry.find(text, self.clock(), self.skill_state)
+            if wanted:
+                private_request = True  # A skill's words never become model input or chat history.
+                skill, order = wanted
+                stages.append('authorize')
+                pid = self._authorize(skill.action, text)
+                check()
+                stages.append('skill_' + skill.name)
+                if skill.name == 'reminders':
+                    return result(self.core.single('reminder', text, pid, check, request=order), skill.name)
+                return result(skill.run(order, pid, db_path=self.db_path, now=self.clock(), state=self.skill_state,
+                                        check=check), skill.name)
+            self.skill_state.clear()  # The owner moved on to something else.
+            from brain import about_me, spoken_memory
+            personal = about_me.parse(re.sub(r'^private:\s*', '', text, flags=re.I))
+            if personal:
+                private_request = True  # Saved facts never enter this turn's model input or history.
+                stages.append('authorize')
+                return result(about_me.run(self, personal, text, check=check), 'about-me')
+            natural = spoken_memory.parse(re.sub(r'^private:\s*', '', text, flags=re.I), self.clock())
+            if natural:
+                private_request = True  # A personal note never becomes model input or chat history.
+                if natural.action == 'credential':
+                    return result(spoken_memory.run(natural, None)[0], 'blocked')
+                stages.append('authorize')
+                pid = self._authorize({'recall': 'memory_read', 'upcoming': 'memory_read',
+                                       'limit': 'memory_forget'}.get(natural.action, 'memory_write'),
+                                      f'remember {natural.kept}: {natural.label} = {natural.value}'
+                                      if natural.action == 'save' else
+                                      f"remember forever: {natural.label or 'my newest note'}"
+                                      if natural.action == 'keep' else text)
+                check()
+                if natural.action == 'save':
+                    reply, rows = self.core.single('note', text, pid, check, request=natural), []
+                else:
+                    reply, rows = spoken_memory.run(natural, pid, db_path=self.db_path, now=self.clock(), check=check)
+                name = about_me.provider(self.client)
+                if (natural.action == 'save' and natural.until is None and reply.startswith('I will remember until you')
+                        and name and not about_me.private_reason(natural.value)):
+                    reply += f' Say "use it in chat" if {name} may see it.'
+                return result(reply, 'spoken-memory', rows)
+            from brain import librarian
+            wish = librarian.command(text)
+            if wish:
+                private_request = True
+                stages.append('authorize')
+                return result(self._run_filing_command(wish, text, check), 'filing')
             if matches("help", low):
                 return result(self.capability_help())
             mobile_command=low.rstrip('.!?')
@@ -600,7 +778,9 @@ class Brain:
                     reply=launch(low.removeprefix('open '))
                 except (OSError,ValueError):
                     return result('That limited app could not be opened. No alternate browser or command was tried.','blocked')
-                if not self._identified():
+                if self._identified():
+                    self.core.opened(text, low.removeprefix('open '))
+                else:
                     self.visitors.record('limited_apps')
                 return result(reply,'limited-app')
             volume_direction = volume_action(low)
@@ -608,10 +788,9 @@ class Brain:
                 stages.append("authorize")
                 if not self._identified() and not self.request_phone_owner:
                     return result("Volume control is locked. Sign in with a verified identity first.", "blocked")
-                self._authorize("volume", text)
+                pid = self._authorize("volume", text)
                 check()
-                from skills.device import volume
-                reply = volume(volume_direction)
+                reply = self.core.single('volume', text, pid, check, way=volume_direction)
                 return result(reply, "blocked" if reply.startswith("Could not") else "local-device")
             if matches("volume", low):
                 return result("Say volume up, volume down, or mute volume. No volume was changed.", "blocked")
@@ -671,12 +850,16 @@ class Brain:
                 from brain import tasks
                 if matches("task_add", low):
                     task_id = tasks.add(pid, text[9:], db_path=self.db_path, now=self.clock())
+                    self.core.task_changed(text, pid, task_id, ' '.join(text[9:].split()), added=True)
                     return result(f"Task #{task_id} added.", "local-tasks")
                 if matches("task_done", low):
                     number = text[10:].strip()
                     if not number.isdecimal():
                         raise ValueError("Use task done followed by a task number.")
+                    named = {row['id']: row['text'] for row in tasks.list_tasks(pid, db_path=self.db_path)}
                     done = tasks.complete(pid, int(number), db_path=self.db_path, now=self.clock())
+                    if done:
+                        self.core.task_changed(text, pid, int(number), named.get(int(number), ''), added=False)
                     return result(f"Task #{number} completed." if done else "No matching open task for this person.", "local-tasks")
                 rows = tasks.list_tasks(pid, include_done=low == "tasks all", db_path=self.db_path)
                 lines = [f"#{row['id']} {'Done' if row['done'] else 'Open'} - {row['text']}" for row in rows]
@@ -698,6 +881,12 @@ class Brain:
             if re.search(r'\bzero[- ]spend\b', low) and re.search(r'\b(model|api|plan)\b', low):
                 return result("Use deterministic local commands first. For private model requests, test a quantized local model against actual free RAM, quality and power before activation; stay loopback-only and fail closed if it cannot run. For public hard tasks, use only configured free-only API routes whose current eligibility is verified. Enforce daily attempt and token limits, disable paid billing and paid fallback, and fail closed when quota or eligibility is uncertain.", "provisional-plan")
 
+            if self._files_itself() and not self.private_mode:
+                from brain import filing
+                if filing.SECRET.search(text):
+                    private_request = True
+                    return result(self.file(text, check).text if self.librarian.on() else
+                                  'That looks like a password or key, so I did not send it to chat.', 'filing')
             if re.search(r'\b(my|saved)\b.*\b(password|secret|api[ _-]?key|credential)\b', low):
                 return result("I can't reveal secrets through chat. Use a protected vault action with fresh authorization.", "blocked")
             if low in {"activate skill", "confirm skill"}:
@@ -751,8 +940,6 @@ class Brain:
                     return result(f"Public source material (unverified): {item['title']}\nSource: {item['source']}\n{item['text']}", 'public-archive', [item])
                 except ArchiveUnavailable as exc:
                     return result(str(exc), 'blocked')
-            if low.startswith("remind me "):
-                return result("Reminders are not connected in this desktop flow. Nothing was saved.", "blocked")
             website_request = text.split(':',1)[1].strip() if low.startswith(('private:', 'secret:')) else text
             if self.website_opener is not None:
                 from brain import website_action
@@ -798,6 +985,10 @@ class Brain:
                 return result("That action is not connected in this brain route. Nothing was changed.", "blocked")
 
             if re.search(r'\bwhat did i say about\b', low):
+                own_notes = self.look_up(text, check)
+                if own_notes and own_notes.complete:
+                    private_request = True
+                    return result(own_notes.text, 'own-notes')
                 return result("I'm not sure — I don't have that conversation saved.", "abstain")
             if re.fullmatch(r'is (?:that|my|the) .+ still on\??', low):
                 return result("I'm not sure whether it is still on. A saved schedule alone would not verify its current status.", "abstain")
@@ -809,12 +1000,25 @@ class Brain:
                 subject, attribute = fact_request.groups()
                 wanted = subject + (attribute or "")
                 records = notes.retrieve(pid, subject + " " + (attribute or ""), db_path=self.db_path, now=self.clock())
-                matching = [row for row in records if re.sub(r'\W|_', '', row['key'].casefold()) == wanted]
+                matching = [row for row in records if wanted in (re.sub(r'\W|_', '', row['key'].casefold()),
+                                                                 re.sub(r"['’]s\b|\W|_", '', row['key'].casefold()))]
                 if not matching:
+                    own_notes = self.look_up(text, check)
+                    if own_notes and own_notes.complete:
+                        return result(own_notes.text, 'own-notes')
                     return result("I'm not sure — I don't have that saved.", "abstain")
                 row = matching[0]
                 return result(f"{row['value']} (saved as {row['key']}; user-provided, revision {row['revision']}).",
                               "saved-fact", [row])
+
+            if self.session.owner_binding and about_me.QUESTION.match(text.strip()):
+                # A phone-verified owner asks about themself: answer from their own words, on the laptop.
+                pid = self._authorize('memory_read', text)
+                check()
+                own = about_me.answer(text, about_me.listing(pid, '', db_path=self.db_path, now=self.clock()))
+                if own:
+                    return result(own, 'about-me')
+                pid = None  # Nothing was used, so this stays an ordinary question.
 
             project_id, memory_text, memory_low = "", text, low
             if re.match(r"project\s+\S+:", text, re.IGNORECASE):
@@ -868,14 +1072,25 @@ class Brain:
                     key, sep, value = memory_text[8:].partition("=")
                     if not sep:
                         raise ValueError("Use correct label = replacement.")
-                    saved = notes.save(pid, key, value, db_path=self.db_path, now=now, correct=True, project_id=project_id)
+                    from brain import retention
+                    moved = None if project_id else retention.decide(value, now).until
+                    saved = notes.save(pid, key, value, db_path=self.db_path, now=now, correct=True, project_id=project_id,
+                                       extend_until=moved)
                     self.clear_temporary()  # Old statements must not survive in model history.
+                    if moved and saved['expires_at'] == moved:
+                        return result(f"Corrected note #{saved['id']}. The date moved, so it now stays "
+                                      f"{retention.decide(value, now).kept}. Temporary context cleared.")
                     return result(f"Corrected note #{saved['id']}; revision increased and expiry preserved. Temporary context cleared.")
                 if forget:
                     key = memory_text[7:].strip()
                     # Do not allow the conversational interface to delete auth records.
                     records = store.recall(pid, limit=notes.MAX_NOTES, db_path=self.db_path, now=now, project_id=project_id)
                     matching = [r for r in records if r['key'].casefold() == key.casefold()]
+                    if not matching:
+                        from brain.spoken_memory import topic
+                        named = [r for r in records if r['key'].casefold() == topic(key).casefold()]
+                        if len(named) == 1:
+                            matching, key = named, named[0]['key']  # "forget my sister's birthday"
                     if any(r['kind'] not in notes.KINDS for r in matching):
                         raise PermissionError("That label belongs to a protected record.")
                     count = store.forget(pid, key, db_path=self.db_path, project_id=project_id)
@@ -903,6 +1118,9 @@ class Brain:
                 return result("\n".join(lines) or "No matching active memories. I won't invent a saved fact.", "recall", rows)
 
             turn = project_memory.classify(text, self.active_project) if auto_memory else None
+            filing_itself = self._files_itself() and not self.private_mode and self.librarian.on()
+            if turn is not None and turn.action == 'capture' and filing_itself:
+                turn = self._project_named(turn, text, check)
             if turn is not None:
                 private_request = True
                 if turn.action == 'sensitive':
@@ -929,6 +1147,11 @@ class Brain:
                 scope = turn.project or project_memory.latest_project(owner_id, db_path=self.db_path, now=now,
                                                                       legacy=turn.action == 'recap')
                 check()
+                own_notes = None if writing_note or scope and turn.action == 'start' else self.look_up(text, check)
+                if not scope and own_notes and own_notes.complete and not own_notes.missing:
+                    return result(own_notes.text, 'own-notes')
+                if not scope and turn.action == 'capture' and (filed := self.file(text, check)):
+                    return result(filed.text, 'filing')  # Project updates stay on the laptop, as before.
                 if not scope:
                     message = ('Which project is that for? Name the project when you repeat the update.' if writing_note
                                else 'Which project are we continuing?')
@@ -950,20 +1173,43 @@ class Brain:
                     if changes_focus:
                         self.active_project = scope
                     state = 'Already recorded' if saved.get('existing') else 'Recorded'
-                    return result(f"{state} under {scope} as note #{saved['id']} on this desktop.", 'project-memory')
+                    copied = self.librarian.mirror(scope, turn.label, turn.value, check) if filing_itself else ''
+                    return result(f"{state} under {scope} as note #{saved['id']} on this desktop.{' ' * bool(copied)}{copied}", 'project-memory')
                 if writing_note:
                     message = project_memory.update_note(owner_id, scope, turn, db_path=self.db_path, now=now, check=check)
+                    if filing_itself and message.startswith('Completed next step'):
+                        self.librarian.mirror(scope, 'Next step', 'Completed: ' + (turn.value or 'the last step'), check)
+                    elif filing_itself and message.startswith('Updated decision'):
+                        self.librarian.mirror(scope, 'Decision', turn.value, check)
                     return result(message, 'project-memory')
                 rows = notes.retrieve(owner_id, turn.value, db_path=self.db_path, now=now,
                                       limit=1 if turn.label == 'Next step' else 4, project_id=scope,
                                       label_prefix=f'{turn.label} · ' if turn.label else '', current_only=True)
                 if not rows:
+                    if own_notes and own_notes.complete and not own_notes.missing:
+                        return result(own_notes.text, 'own-notes')
                     if turn.label == 'Next step':
                         return result(f'I found no open next step for {scope}.', 'project-memory')
                     return result(f'I found no matching saved project notes for {scope}.', 'project-memory')
                 select_project()
                 return result(f'Saved project context for {scope}\n\n' + project_memory.format_notes(rows),
                               'project-memory', rows)
+
+            own_notes = own_notes or self.look_up(text, check)
+            if own_notes and own_notes.complete:
+                private_request = True  # The owner's words never become model input or chat history.
+                return result(own_notes.text, 'own-notes')
+            filed = None if self.core.order(text) and self.may_ask_model(text) else self.file(text, check)
+            if filed and not (filed.new or filed.local):
+                filed = None  # Nothing worth saying.
+            if filed and filed.local:
+                private_request = True
+                return result(filed.text, 'filing')
+
+            from brain import filing
+            if not self.private_mode and not low.startswith(('private:', 'secret:')) and filing.private_turn(text, self.librarian.today()):
+                private_request = True
+                return result(filed.text if filed else 'That sounds private, so I kept it out of public chat.', 'filing')
 
             one_shot_private = low.startswith("private:") or low.startswith("secret:")
             if one_shot_private:
@@ -1024,6 +1270,23 @@ class Brain:
                       "Do not invent performance measurements, free-tier entitlements, download URLs or deployment results. Mark estimates as unmeasured. "
                       "Security examples must use a trusted authenticated session, never treat a caller-supplied identity header as authentication. "
                       "Important decisions need current reliable evidence; ask for missing facts. Never reveal hidden reasoning.\nEVIDENCE DATA:\n" + evidence)
+            if own_body is not None and task != 'research':
+                from brain.body import prompt as body_prompt
+                prompt += body_prompt(own_body)
+            if (public_context and task != 'research' and not approved_research
+                    and self._identified() and self.session.role == 'admin'):
+                try:
+                    shared = about_me.facts(self.session.person_id, about_me.provider(self.client),
+                                            db_path=self.db_path, now=self.clock())
+                except Exception:
+                    shared = []  # Ordinary chat still works without them.
+                with self._context_lock:
+                    if set(self._about_owner) - set(shared):
+                        self.history.clear()  # A withdrawn fact must not return through old answers.
+                    self._about_owner = shared
+                if shared:
+                    stages.append('about_owner')
+                    prompt += about_me.prompt(shared)
             familiar = None if approved_research else self.visitors.current()
             if not approved_research and not self._identified():
                 # Reuse existing observations; this never opens a sensor or grants identity.
@@ -1086,6 +1349,12 @@ class Brain:
                     detail = target.last_diagnostic if isinstance(target, (LocalModel, OracleModel)) else None
                     if detail:
                         diagnostic = detail
+            if (public_context and task == 'general' and not approved_research and not own_notes and not filed
+                    and self._identified() and self.session.role == 'admin' and self.core.unclear(text)):
+                planned = self.core.translate(text, check, stages)
+                if planned:
+                    private_request = True
+                    return result(*planned)
             def research_check():
                 check()
                 with self._context_lock:
@@ -1174,6 +1443,10 @@ class Brain:
                 answer = answer.replace('{LYA_OWNER_NAME}', address)
             if rows:
                 answer += "\n\nSaved context: " + ", ".join(f"#{r['id']} (revision {r['revision']})" for r in rows) + ". User-provided; not independently verified."
+            if own_notes:
+                answer = own_notes.text + '\n\n' + answer  # Added on the laptop, after the model answered.
+            if filed:
+                answer += '\n\n' + filed.text
             with self._context_lock:
                 if self._context_generation != context_generation:
                     raise InterruptedError('Working context cleared during inference.')
@@ -1194,6 +1467,9 @@ class Brain:
                     remember_issue(diagnostic or provider_issue(''))
             if not self._identified():
                 self.visitors.record('blocked')
+            known = '\n\n'.join(part.text for part in (own_notes, filed) if part)
+            if known and self.session == request_session and not (cancelled and cancelled.is_set()):
+                return Answer(f'{known}\n\n{exc}', 'offline', stages=stages + ['answer'])
             return Answer(str(exc), 'blocked', stages=stages)
         except (PermissionError, ValueError) as exc:
             if not self._identified():

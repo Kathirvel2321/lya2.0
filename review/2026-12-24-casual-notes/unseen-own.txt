@@ -1,0 +1,51 @@
+# Expected kind | sentence. Written by the developer before the sorter was changed. One-time events that matter, and ones that do not.
+Personal | my uncle opened a bakery in Trichy
+Personal | i changed my phone number last month
+Personal | my sister finished her degree in may
+Personal | i gave my old bike to Karthik
+Personal | we adopted a puppy last week
+Personal | my grandfather had a stroke in march
+Personal | i stopped eating sugar after my blood test
+Personal | my best friend went abroad for his studies
+Personal | i grew up in Madurai
+Personal | i hid the birthday gift in the wardrobe
+Personal | my brother bought a second hand car
+Personal | i was born in 2004
+Personal | we moved to a rented house in june
+Personal | i lost my college id card
+Personal | my landlord raised the rent by 500 rupees
+Personal | i broke my wrist when i was ten
+Personal | my father retired last year
+Personal | i got 86 percent in my semester exams
+Personal | i kept the spare charger in the bottom drawer
+Personal | my doctor told me to avoid salt
+Personal | my teacher said the project is due on 4 january
+Personal | i lent my calculator to Meena
+Personal | my cousin got engaged on sunday
+Personal | i quit the gym in november
+Personal | my friend borrowed 2000 rupees from me
+- | i dropped my spoon under the table
+- | my friend laughed at my haircut
+- | we waited for the bus for an hour
+- | the shopkeeper gave me the wrong change
+- | i cleaned my table and washed my shoes
+- | my sister shouted at me for no reason
+- | i opened the window and a bird came in
+- | he told me the movie was boring
+- | my classmates talked during the whole lecture
+- | i tried to fix the fan but gave up
+- | my phone rang in the middle of the class
+- | i called my friend but he did not pick up
+- | the food at the canteen tasted strange
+- | my dad asked me to turn off the lights
+- | i spent the evening scrolling through reels
+- | we laughed so much at the old photos
+- | the lights in my room are flickering
+- | my charger cable is loose
+- | the fan in my room is making a strange noise
+- | i ran to class and still came late
+- | my mother said the soup needs more salt
+- | somebody took my seat in the library
+- | i forgot what i wanted to say
+- | the auto driver took a longer route
+- | i played two games and lost both

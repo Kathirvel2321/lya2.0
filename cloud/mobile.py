@@ -133,6 +133,9 @@ class Connection:
     screen_share = None
     native_phone = None
     website_opener = None
+    # The hosted bundle has no body module; the laptop service supplies its real parts.
+    know_body = staticmethod(lambda text, spoken: (None, ''))
+    owner_notes = None  # Set only on the laptop, where the encrypted store lives.
     website_researcher = None
     stream_speaker = None
 
@@ -440,13 +443,17 @@ class Connection:
             from brain import website_action
             website_text = re.sub(r'^\s*(?:private|secret):\s*', '', text, flags=re.I)
             website = website_action.parse(website_text)
+            if website is not None and self.owner_notes is not None and self.owner_notes.plans(text):
+                website = None  # "Open Chrome and search for ..." names an app, not a website.
         shared=re.match(r'^shared memory\b',text.strip(),re.I) is not None
         with (self.links.turn() if self.links and not shared else nullcontext(),
               self.job(token,request_id,shared_digest=digest(text) if shared else None) as (s,cancel)):
             with self.lock:
                 self.session(token)
                 if cancel.is_set():raise InterruptedError('Cancelled.')
-                if shared or website is not None:s['history'].clear()
+                if shared or website is not None:
+                    s['history'].clear()
+                    if 'core' in s:s['core'].waiting=None  # A later "yes" must not answer an older question.
                 system=('You are LYA. Give a direct, helpful answer. This is public conversation only. '
                 'No tools, private memories, files, cameras or web search are connected to this phone route. '
                 'Never claim you executed an action or saved a fact. Say clearly when a requested action is unavailable.')
@@ -456,12 +463,26 @@ class Connection:
                     system=system.replace('No tools, private memories, files, cameras or web search are connected to this phone route. ',
                         'Public web research is available for routed research requests. No new search was performed on this ordinary chat turn. '
                         'No private memories, files, cameras or device actions are connected. ')
+                if self.owner_notes is not None:system=system.replace('private memories, ','')
+                known,own_body=(None,'') if shared or website is not None else self.know_body(text,spoken)
+                system+=own_body
                 if self.links and not shared:
                     self.links.check_turn(s['stamp'],request_id)
                     history=self.links.history(s['stamp'])
                 else:history=s['history']
                 messages=[] if shared else messages_for(system,history,text.strip())
-            mode=None if shared else research_mode(text) or ('smart' if needs_current_sources(text) else None)
+            personal=self.owner_notes is not None and not shared and website is None and self.owner_notes.wants(text)
+            own=None
+            researching=research_mode(text) or ('smart' if needs_current_sources(text) else None)
+            ask=lambda plan:self.infer(plan,cancel)
+            if self.owner_notes is not None and not (shared or website is not None or personal or known):
+                def check_notes():
+                    with self.lock:
+                        if self.session(token) is not s or cancel.is_set():raise InterruptedError('Cancelled.')
+                own=self.owner_notes.aside(text.strip(),s,check_notes,self.about_owner,None if researching else ask)
+                if own.saved:
+                    messages[0]['content']+=' LYA is saving this message by herself. Reply to it normally and do not mention saving or memory.'
+            mode=None if shared or personal or known or own and own.answer else researching
             if website is not None:
                 from cloud.web_research import private_query
 
@@ -479,6 +500,14 @@ class Connection:
                 else:
                     answer = website_action.run(website, opener=self.website_opener,
                                                 researcher=self.website_researcher, check=check_website)
+            elif personal and not known:
+                with self.lock:
+                    if self.session(token) is not s or cancel.is_set():raise InterruptedError('Cancelled.')
+                    fresh=self.clock()<s['owner_until']
+                answer=(self.owner_notes.respond(text.strip(),s['stamp'],s['owner_until'],cancel,s,ask) if fresh else
+                        'Choose Verify owner in Connection, then ask me again. Your notes stay on the laptop.')
+            elif known:answer=known
+            elif own and own.answer:answer=own.answer
             elif shared:
                 if self.shared_memory is None:raise ValueError('Shared memory is not configured on this connection.')
                 from brain.conversation import phone_turn
@@ -499,9 +528,18 @@ class Connection:
                 with self.measure('inference'):raw=self.infer(messages,cancel)
                 answer=render_research(raw,report)
             else:
-                with self.measure('inference'):answer=self.infer(messages,cancel)
+                try:
+                    with self.measure('inference'):answer=self.infer(messages,cancel)
+                except (InterruptedError,PermissionError):raise
+                except Exception:
+                    if not own or not (own.before or own.after):raise
+                    own.answer=answer='Chat did not answer just now.'  # The owner still hears what the notes say or what was saved.
             if type(answer) is not str or not answer.strip() or len(answer)>8000:raise ValueError('No usable answer.')
-            result={'text':answer,'id':request_id}
+            said=answer  # The history below keeps only the model's own words.
+            if own and (own.before or own.after):
+                extra=len(own.before)+len(own.after)+4
+                said='\n\n'.join(part for part in (own.before,answer[:8000-extra],own.after) if part)
+            result={'text':said,'id':request_id}
             if (emit is not None and spoken and self.laptop_hosted and self.stream_speaker is not None
                     and self.links is None and not (shared or website is not None or mode)):
                 def deliver(packet):
@@ -513,7 +551,7 @@ class Connection:
                 try:
                     with self.measure('tts'):
                         with self.audio_job():
-                            for audio in self.stream_speaker(answer,cancel):
+                            for audio in self.stream_speaker(said,cancel):
                                 deliver({'audio':audio})
                 except (InterruptedError,OSError,PermissionError):raise
                 except Exception:result['voice_unavailable']=True
@@ -524,7 +562,7 @@ class Connection:
                 try:
                     if self.speaker is None:raise ValueError('LYA voice unavailable.')
                     with self.measure('tts'):
-                        with self.audio_job():audio=self.speaker(answer,cancel)
+                        with self.audio_job():audio=self.speaker(said,cancel)
                     if type(audio) is not str or len(audio)>10600000:raise ValueError('Oversize voice response.')
                     raw=base64.b64decode(audio,validate=True)
                     if not 44<len(raw)<=180*22050*2+44:raise ValueError('Invalid reply audio.')
@@ -542,6 +580,7 @@ class Connection:
                     if expiry is not None and self.clock()>=expiry:raise PermissionError('Shared memory expired before delivery.')
                 if type(answer) is not str or not answer.strip() or len(answer)>8000:raise ValueError('No usable answer.')
                 if shared or website is not None:s['history'].clear()
+                elif personal or own and own.answer:pass  # Saved notes never join the history sent to the chat provider.
                 elif self.links:
                     self.links.save(s['stamp'],completed_history(history,text.strip(),answer),request_id,s.get('device'))
                 else:s['history']=completed_history(history,text.strip(),answer)
