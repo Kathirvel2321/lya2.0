@@ -4,7 +4,7 @@ Read [the current project brain](../lya-project-brain.md) and [owner requirement
 
 | Area | Documents |
 | --- | --- |
-| Native iPhone laptop viewer | [xtool build, pairing and physical device test](../native/ios/README.md) |
+| Native iPhone laptop viewer | [Cloud build, installing from Windows, pairing and physical device test](../native/ios/README.md) |
 | What LYA stores | [Whose information, where, format and lifetime](architecture/LYA_STORAGE_MAP.md) |
 | Body, fast hearing and spoken memory | [Cause, design, measurements and open checks](../review/2026-12-23-body-voice-memory/README.md) |
 | Voice choice for this laptop | [Options, turn-detection test and early recognition](../review/2026-12-23-voice-choice/README.md) |
