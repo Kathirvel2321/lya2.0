@@ -1,14 +1,14 @@
 # The Jarvis Core: LYA's biggest task
 
-Studied and planned on 24 December 2026. Nothing here is built yet. It needs the owner's go-ahead, stage by stage.
+Studied and planned on 24 December 2026. **Stage 1 is built** and passes its isolated tests; it is untested on the real laptop. See [what it does and how it scored](../../review/2026-12-24-jarvis-core/README.md). Stages 2 to 6 are not built. Each needs the owner's go-ahead.
 
 ## The task in one sentence
 
 Give LYA one central loop that **understands, plans, asks, acts, checks and then speaks**, and let every part she already has be used by it.
 
-Today her parts work one at a time. Each sentence is compared with fixed phrases. If none fits, the chat model answers, and that model cannot see her tasks or use her hands. So she can talk about work without doing it.
+Before stage 1 her parts worked one at a time. Each sentence was compared with fixed phrases. If none fitted, the chat model answered, and that model cannot see her tasks or use her hands. So she could talk about work without doing it.
 
-## Proof from today's code
+## Proof from the code before stage 1
 
 I wrote [20 Jarvis-style requests](../../review/2026-12-24-jarvis-study/requests.txt) and gave them to the real brain with a [test](../../review/2026-12-24-jarvis-study/try_requests.py) that uses a fake owner and fake notes.
 

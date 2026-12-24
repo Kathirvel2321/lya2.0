@@ -115,8 +115,11 @@ class Brain:
         self.skill_state = {}  # Lets "at 6" answer a skill's own question. Never saved.
         from brain.librarian import Librarian
         self.librarian = Librarian(self)
+        from brain.core import Core
+        self.core = Core(self)  # Several jobs in one sentence, checks, undo and the action diary.
         self.last_activity = clock()
         self.private_mode = False
+        self._cancelled = None  # The running request's stop signal.
         from security.visitors import Visitors
         self.visitors = Visitors(clock)
 
@@ -129,6 +132,7 @@ class Brain:
             self._about_owner = []
             self.skill_state.clear()
             self.librarian.clear()
+            self.core.clear()
             self.last_diagnostic = None
             self.pending_research = None
             self.phone_topic = False
@@ -162,6 +166,21 @@ class Brain:
     def _files_itself(self):
         """Automatic filing works only for the owner who signed in with their phone."""
         return bool(self.session.owner_binding and self.session.role == 'admin' and self._identified())
+
+    def may_ask_model(self, text):
+        """True when these words may leave the laptop, as in ordinary public chat."""
+        from brain import filing, project_memory, spoken_memory
+        return not (self.private_mode or private_query(text) or project_memory.enabled() and self.active_project
+                    or not self._identified() or self.session.role != 'admin'
+                    or filing.SECRET.search(text) or spoken_memory.CREDENTIAL.search(text)
+                    or any(item.private for item in filing.sort(text, self.librarian.today(), (), 'any')))
+
+    def ask_public_model(self, messages):
+        """One small question to the chat model about the owner's own words, without any saved context."""
+        target, cancelled = self.client, self._cancelled
+        if hasattr(target, 'invoke_cancellable'):
+            return target.invoke_cancellable(messages, cancelled=cancelled, task='general', sensitivity='public')
+        return target.invoke(messages, task='general', sensitivity='public') if hasattr(target, 'invoke') else target(messages)
 
     def look_up(self, text, check):
         """Check the owner's own notes before anything else answers. Return None when they do not help."""
@@ -249,7 +268,10 @@ class Brain:
             changes = wish in ('undo', 'on', 'off')
             person = self._authorize('memory_write' if changes else 'memory_read', text, filing=changes)
             check()
-            return self.librarian.run(wish, person, check)
+            reply = self.librarian.run(wish, person, check)
+            if wish == 'undo' and reply.startswith('Undone'):
+                self.core.filing_undone()
+            return reply
         connecting, place = wish.startswith('connect'), wish.split()[-1]
         self._authorize('memory_read', text)
         check()
@@ -278,6 +300,7 @@ class Brain:
 
     def respond(self, text, cancelled=None):
         text = text.strip()
+        self._cancelled = cancelled
         if self.session.person_id and self.session.verified_until <= self.clock():
             self.bind_session(Session(id='guest'))
         request_session = self.session
@@ -541,6 +564,14 @@ class Brain:
             known_skills = registry.describe(text)
             if known_skills:
                 return result(known_skills, 'skills')
+            wanted = None if approved_research else self.core.wants(text)
+            if wanted:
+                before, private_request = private_request, True  # Tasks, reminders and the diary stay on the laptop.
+                stages.append('plan')
+                reply = self.core.run(wanted, text, check, stages)
+                if reply:
+                    return result(*reply)
+                private_request = before  # Nothing had been done, so this is ordinary talk.
             wanted = registry.find(text, self.clock(), self.skill_state)
             if wanted:
                 private_request = True  # A skill's words never become model input or chat history.
@@ -549,6 +580,8 @@ class Brain:
                 pid = self._authorize(skill.action, text)
                 check()
                 stages.append('skill_' + skill.name)
+                if skill.name == 'reminders':
+                    return result(self.core.single('reminder', text, pid, check, request=order), skill.name)
                 return result(skill.run(order, pid, db_path=self.db_path, now=self.clock(), state=self.skill_state,
                                         check=check), skill.name)
             self.skill_state.clear()  # The owner moved on to something else.
@@ -571,7 +604,10 @@ class Brain:
                                       f"remember forever: {natural.label or 'my newest note'}"
                                       if natural.action == 'keep' else text)
                 check()
-                reply, rows = spoken_memory.run(natural, pid, db_path=self.db_path, now=self.clock(), check=check)
+                if natural.action == 'save':
+                    reply, rows = self.core.single('note', text, pid, check, request=natural), []
+                else:
+                    reply, rows = spoken_memory.run(natural, pid, db_path=self.db_path, now=self.clock(), check=check)
                 name = about_me.provider(self.client)
                 if (natural.action == 'save' and natural.until is None and reply.startswith('I will remember until you')
                         and name and not about_me.private_reason(natural.value)):
@@ -742,7 +778,9 @@ class Brain:
                     reply=launch(low.removeprefix('open '))
                 except (OSError,ValueError):
                     return result('That limited app could not be opened. No alternate browser or command was tried.','blocked')
-                if not self._identified():
+                if self._identified():
+                    self.core.opened(text, low.removeprefix('open '))
+                else:
                     self.visitors.record('limited_apps')
                 return result(reply,'limited-app')
             volume_direction = volume_action(low)
@@ -750,10 +788,9 @@ class Brain:
                 stages.append("authorize")
                 if not self._identified() and not self.request_phone_owner:
                     return result("Volume control is locked. Sign in with a verified identity first.", "blocked")
-                self._authorize("volume", text)
+                pid = self._authorize("volume", text)
                 check()
-                from skills.device import volume
-                reply = volume(volume_direction)
+                reply = self.core.single('volume', text, pid, check, way=volume_direction)
                 return result(reply, "blocked" if reply.startswith("Could not") else "local-device")
             if matches("volume", low):
                 return result("Say volume up, volume down, or mute volume. No volume was changed.", "blocked")
@@ -813,12 +850,16 @@ class Brain:
                 from brain import tasks
                 if matches("task_add", low):
                     task_id = tasks.add(pid, text[9:], db_path=self.db_path, now=self.clock())
+                    self.core.task_changed(text, pid, task_id, ' '.join(text[9:].split()), added=True)
                     return result(f"Task #{task_id} added.", "local-tasks")
                 if matches("task_done", low):
                     number = text[10:].strip()
                     if not number.isdecimal():
                         raise ValueError("Use task done followed by a task number.")
+                    named = {row['id']: row['text'] for row in tasks.list_tasks(pid, db_path=self.db_path)}
                     done = tasks.complete(pid, int(number), db_path=self.db_path, now=self.clock())
+                    if done:
+                        self.core.task_changed(text, pid, int(number), named.get(int(number), ''), added=False)
                     return result(f"Task #{number} completed." if done else "No matching open task for this person.", "local-tasks")
                 rows = tasks.list_tasks(pid, include_done=low == "tasks all", db_path=self.db_path)
                 lines = [f"#{row['id']} {'Done' if row['done'] else 'Open'} - {row['text']}" for row in rows]
@@ -1158,7 +1199,7 @@ class Brain:
             if own_notes and own_notes.complete:
                 private_request = True  # The owner's words never become model input or chat history.
                 return result(own_notes.text, 'own-notes')
-            filed = self.file(text, check)
+            filed = None if self.core.order(text) and self.may_ask_model(text) else self.file(text, check)
             if filed and not (filed.new or filed.local):
                 filed = None  # Nothing worth saying.
             if filed and filed.local:
@@ -1303,6 +1344,12 @@ class Brain:
                     detail = target.last_diagnostic if isinstance(target, (LocalModel, OracleModel)) else None
                     if detail:
                         diagnostic = detail
+            if (public_context and task == 'general' and not approved_research and not own_notes and not filed
+                    and self._identified() and self.session.role == 'admin' and self.core.unclear(text)):
+                planned = self.core.translate(text, check, stages)
+                if planned:
+                    private_request = True
+                    return result(*planned)
             def research_check():
                 check()
                 with self._context_lock:

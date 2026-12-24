@@ -157,7 +157,7 @@ class Librarian:
                 check()
                 block = page.add(line)
                 self.page[1].append(line)
-                self.saved.append((value, 'Notion', lambda check: self.take_from_notion(page, block)))
+                self.remember(value, 'Notion', lambda check: self.take_from_notion(page, block))
                 return f'Saved in Notion, as {"an" if item.kind == "Idea" else "a"} {item.kind.casefold()}.'
             except places.PlaceUnavailable as error:
                 problem = f'{error} '
@@ -178,7 +178,7 @@ class Librarian:
         if not line:
             return ''
         name = source.split('/')[-1][:-3]
-        self.saved.append((value, f'Obsidian, under {name}', lambda check: obsidian.remove_line(source, line, created, check)))
+        self.remember(value, f'Obsidian, under {name}', lambda check: obsidian.remove_line(source, line, created, check))
         return f'Saved in Obsidian, under {name}.'
 
     def mirror(self, project, kind, value, check=lambda: None):
@@ -226,7 +226,7 @@ class Librarian:
             def back(check):
                 notes.save(person, label, old['value'], db_path=self.db, now=self.brain.clock(), correct=True, check=check)
                 notes.set_expiry(person, old['id'], old['expires_at'], db_path=self.db, now=self.brain.clock(), check=check)
-            self.saved.append((value, 'your locked notes', back))
+            self.remember(value, 'your locked notes', back)
             return f"Updated in your locked notes. Before, it was: {old['value'].rstrip(' .!')}."
         if old:
             label = ' '.join(value.split()[:12])[:150]
@@ -239,10 +239,15 @@ class Librarian:
             check()
             with store.store_connection(self.db, erase=True) as db:
                 db.execute("DELETE FROM memories WHERE id=? AND person_id=? AND project_id=''", (note['id'], person))
-        self.saved.append((value, 'your locked notes', remove))
+        self.remember(value, 'your locked notes', remove)
         kept = f' until {retention.day_of(until, now)}' if until else ''
         return (f'Kept only on the laptop, in your locked notes{kept}: {value}.' if item.private
                 else f'Saved in your locked notes{kept}.')
+
+    def remember(self, text, place, back):
+        """Keep the way back for "undo that", and tell the action diary where the note went."""
+        self.saved.append((text, place, back))
+        self.brain.core.filed(place)
 
     # Looking up
 

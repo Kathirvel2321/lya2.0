@@ -332,8 +332,9 @@ class OrbDesktop(Desktop):
         def run():
             problem = ''
             try:
-                from brain import notes
+                from brain import diary, notes
                 notes.expire_all(db_path=self.brain.db_path)
+                diary.expire(db_path=self.brain.db_path, now=time.time())
             except Exception:
                 pass  # Finished notes are already hidden; the next hour or save removes them.
             try:

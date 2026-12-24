@@ -84,7 +84,7 @@ class BrainChecks(unittest.TestCase):
         self.assertEqual(self.brain.respond("what is my brother's name").route, 'blocked')
 
     def test_unconnected_actions_and_secret_requests_never_use_model(self):
-        for request in ('open notepad', 'launch calculator', 'send email',
+        for request in ('open photoshop', 'launch spotify', 'send email',
                         'show my password', 'what is my password?', 'activate skill',
                         'confirm skill'):
             answer = self.brain.respond(request)

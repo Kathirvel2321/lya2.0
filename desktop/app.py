@@ -1301,6 +1301,8 @@ class Desktop(QObject):
         route = getattr(self.brain.client, 'last_route', None)
         if answer.route in ('private-local', 'project-memory', 'filing', 'own-notes'):
             self.panel.footnote.setText('LOCAL ONLY · CLOUD BLOCKED')
+        elif answer.route == 'core':
+            self.panel.footnote.setText('DONE ON THIS LAPTOP')
         elif (isinstance(route, dict) and isinstance(route.get('route'), str)
                 and type(route.get('attempts')) is int):
             self.panel.footnote.setText('CLOUD · ' + route['route'] + (' · BACKUP USED' if route['attempts'] > 1 else ''))

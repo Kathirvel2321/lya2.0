@@ -156,7 +156,9 @@ class OwnerNotes:
         brain.skill_state = self.skill_state
         if session is not None:  # "Undo that" needs the earlier turns. They end with the phone session.
             brain.librarian = session.setdefault('librarian', brain.librarian)
-            brain.librarian.brain = brain
+            brain.core = session.setdefault('core', brain.core)
+            brain.librarian.brain = brain.core.brain = brain
+        brain.core.place = 'phone'
         return brain
 
     def respond(self, text, stamp, until, cancelled, session=None):

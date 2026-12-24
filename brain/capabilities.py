@@ -55,6 +55,9 @@ COMMANDS = {
     "skills": Capability("what skills do you have", exact=("skills", "what skills do you have")),
     "reminders": Capability("remind me at 6 to call the bank / what are my reminders / cancel my bank reminder", "reminders",
                             exact=("reminders", "what are my reminders"), prefixes=("remind me ",)),
+    "core": Capability("several jobs in one sentence, such as: volume down and open calculator / what is left today / "
+                       "pick the most urgent task and remind me about it at 7 pm / open chrome and search for ...", "tasks"),
+    "diary": Capability("what did you do today / why did you do that / undo that / do the same thing you did yesterday / clear your diary", "memory_read"),
     "filing": Capability("I save useful things by myself / undo that / where did you save that / stop saving automatically / where do you keep my data",
                          "memory_write", exact=("undo that", "stop saving automatically", "start saving automatically")),
     "note_link": Capability("link 1 depends_on 2", "memory_write", prefixes=("link ",)),
