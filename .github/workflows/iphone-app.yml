@@ -23,9 +23,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      # persist-credentials: false fails here: lya-external-work is a folder link without an address.
+      - uses: actions/checkout@v5
       - name: Show the tools
         run: xcodebuild -version && swift --version
       - name: Build for iPhone
@@ -47,7 +46,7 @@ jobs:
         run: |
           native/ios/build-app.sh iphonesimulator build/simulator
           native/ios/check-simulator.sh build/simulator/LYA.app build/screenshot.png
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: LYA-iPhone-app
           path: |
@@ -55,7 +54,7 @@ jobs:
             build/LYA.ipa.sha256
           if-no-files-found: error
           retention-days: 90
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: virtual-iphone-screenshot
