@@ -1,0 +1,36 @@
+# Written before scoring. How a person may really type or dictate on the phone. Now is Wednesday 23 December 2026, 2 PM.
+Remind me tomorrow at 7 AM to go for a walk => tomorrow at 7 AM | go for a walk
+remind me at 5 to call mom => today at 5 PM | call mom
+Remind me in 10 minutes to turn off the motor => today at 2:10 PM | turn off the motor
+remind me to take medicine every day at 9 pm => every day at 9 PM | take medicine
+remind me to take my tablets at 8 in the morning => tomorrow at 8 AM | take my tablets
+buy milk tomorrow at 6 pm => tomorrow at 6 PM | buy milk
+tomorrow 6 pm buy milk => tomorrow at 6 PM | buy milk
+call ravi at 4:30 => today at 4:30 PM | call ravi
+Hey LYA remind me to charge the robot battery tonight => today at 9 PM | charge the robot battery
+remind me on Saturday to clean my room => on Saturday, 26 December at 9 AM | clean my room
+remind me every Sunday at 10 am to back up LYA => every Sunday at 10 AM | back up LYA
+set an alarm for 6 am => tomorrow at 6 AM | your alarm
+wake me up at 6:30 => tomorrow at 6:30 AM | wake up
+set a timer for 5 minutes => today at 2:05 PM | your timer
+remind me to pay the electricity bill on the 5th of every month => on day 5 of every month at 9 AM | pay the electricity bill
+remind me on 14 March every year to wish Arun => every year on 14 March at 9 AM | wish Arun
+remind me when I reach home to charge my laptop => ask | charge my laptop
+exam on 4 January at 10 am => on Monday, 4 January 2027 at 10 AM | exam
+remind me before the exam to carry my hall ticket => ask | carry my hall ticket
+remind me to study for 2 hours => ask | study for 2 hours
+remind me to submit the project by Friday 5pm => on Friday, 25 December at 5 PM | submit the project
+remind me after lunch to call the shop => ask | call the shop
+remind me day after tomorrow at 11 to visit the bank => on Friday, 25 December at 11 AM | visit the bank
+remind me today evening to water the plants => today at 6 PM | water the plants
+remind me tomorrow evening 7 to call sir => tomorrow at 7 PM | call sir
+remind me privately tomorrow at 9 to see the doctor => tomorrow at 9 AM | see the doctor
+remind me 1 hour before my 6 pm class => ask | 1 hour before my 6 pm class
+remind me to order part number 5512 at 3 => today at 3 PM | order part number 5512
+Remind me next week to renew the bus pass => ask | renew the bus pass
+remind me at 15:45 to join the meeting => today at 3:45 PM | join the meeting
+# Added after the first scoring, which got 29 of the 30 sentences above right.
+remind me to call mom at 6, thanks LYA => today at 6 PM | call mom
+remind me to call mom at 6 please, buddy => today at 6 PM | call mom
+remind me tomorrow to update LYA. => tomorrow at 9 AM | update LYA
+remind me tonight to read chapter 5 at quarter past 12 => tomorrow at 12:15 AM | read chapter 5

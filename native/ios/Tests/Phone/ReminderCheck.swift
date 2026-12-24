@@ -1,12 +1,21 @@
 // Use the reminders page like the owner: type, allow notifications, leave LYA and wait for the ring.
-// check-simulator.sh installs LYA on a new virtual iPhone first. The steps run in order.
+// check-simulator.sh installs LYA on a new virtual iPhone first.
 import XCTest
 
 final class ReminderCheck: XCTestCase {
     private let app = XCUIApplication(bundleIdentifier: "app.lya.laptop")
     private let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    override func setUp() { continueAfterFailure = false }
+    private static var warm = false
+
+    override func setUp() {
+        continueAfterFailure = false
+        guard !Self.warm else { return }
+        Self.warm = true
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        XCTExpectFailure("The first opening on a new virtual iPhone can take longer than the test tool waits.", options: options) { app.launch() }
+    }
 
     private func find(_ words: String, in place: XCUIApplication) -> XCUIElement {
         place.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch
@@ -24,6 +33,22 @@ final class ReminderCheck: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
     }
 
+    private func openReminders() {
+        app.launch()
+        let page = app.tabBars.buttons["Reminders"]
+        expect(page, "reminders page button", within: 30)
+        page.tap()
+    }
+
+    /// iPhone asks once, after the first reminder.
+    private func allow() {
+        let allow = phone.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) {
+            print("CHECK iPhone asked to allow notifications")
+            allow.tap()
+        }
+    }
+
     private func write(_ sentence: String) {
         let box = app.textFields["new-reminder"]
         expect(box, "new reminder box")
@@ -33,15 +58,13 @@ final class ReminderCheck: XCTestCase {
 
     func test1RingsWhileLYAIsInTheBackground() {
         app.launch()
-        expect(app.buttons["Connect with passkey"], "laptop page still opens first")
-        app.tabBars.buttons["Reminders"].tap()
+        expect(app.buttons["Connect with passkey"], "laptop page opens first", within: 30)
+        openReminders()
         write("remind me in 30 seconds to drink water")
         expect(find("drink water, Today at", in: app), "time shown before adding")
         picture("1-typing")
         app.buttons["Add"].tap()
-        let allow = phone.buttons["Allow"]
-        expect(allow, "iPhone asks to allow notifications", on: phone)
-        allow.tap()
+        allow()
         expect(find("Coming up", in: app), "list")
         XCUIDevice.shared.press(.home)
         let ring = find("drink water", in: phone)
@@ -56,8 +79,9 @@ final class ReminderCheck: XCTestCase {
     }
 
     func test2RingsWhenLYAIsClosedAndSnoozes() {
-        app.launch()
-        write("remind me in 20 seconds to stretch\n")
+        openReminders()
+        write("remind me in 25 seconds to stretch\n")
+        allow()
         expect(find("stretch, Today at", in: app), "saved with the return key")
         app.terminate()
         let ring = find("stretch", in: phone)
@@ -74,8 +98,9 @@ final class ReminderCheck: XCTestCase {
     }
 
     func test3KeepsPrivateWordsOffTheLockScreen() {
-        app.launch()
-        write("remind me privately in 20 seconds to see the doctor\n")
+        openReminders()
+        write("remind me privately in 25 seconds to see the doctor\n")
+        allow()
         expect(find("see the doctor, Today at", in: app), "words are shown inside LYA")
         XCUIDevice.shared.press(.home)
         expect(find("Private reminder", in: phone), "rings without the words", within: 50, on: phone)
@@ -83,8 +108,9 @@ final class ReminderCheck: XCTestCase {
     }
 
     func test4KeepsRemindersAndAsksForAMissingTime() {
-        app.launch()
+        openReminders()
         write("remind me tomorrow at 6 pm to call the bank\n")
+        allow()
         expect(find("call the bank, Tomorrow at 6 PM", in: app), "tomorrow")
         write("remind me every Monday at 9 am to send the report\n")
         expect(find("send the report, Every Monday at 9 AM", in: app), "every week")
@@ -98,7 +124,7 @@ final class ReminderCheck: XCTestCase {
         XCTAssertFalse(app.buttons["Save"].isEnabled, "A secret can't be saved")
         app.buttons["Cancel"].tap()
         app.terminate()
-        app.launch()
+        app.launch()  // LYA opens on the page used last.
         for words in ["call the bank, Tomorrow at 6 PM", "send the report, Every Monday at 9 AM", "buy milk, To"] {
             expect(find(words, in: app), "kept after closing")
         }

@@ -30,7 +30,8 @@ jobs:
       - name: Check how reminder sentences are read
         run: |
           swiftc -O -swift-version 5 native/ios/Sources/LYA/Phrase.swift native/ios/Tests/Phrases/main.swift -o "$RUNNER_TEMP/phrases"
-          "$RUNNER_TEMP/phrases" review/2026-12-24-reminders/final.txt review/2026-12-24-reminders/final-2.txt
+          "$RUNNER_TEMP/phrases" review/2026-12-24-reminders/final.txt \
+            review/2026-12-24-reminders/final-2.txt review/2026-12-24-iphone-reminders/phone.txt
       - name: Build for iPhone
         run: |
           native/ios/build-app.sh iphoneos build/Payload

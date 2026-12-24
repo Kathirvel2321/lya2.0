@@ -21,7 +21,8 @@ struct Phrase: Equatable {
 
     init(_ input: String, now: Date = .now, calendar: Calendar = .current) {
         var said = input.replacing("’", with: "'").split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        said = said.replacing(#/(?:[, ]+(?:please|thanks|thank you|okay|ok|buddy|lya))*[ .!?,]*$/#.ignoresCase(), with: "")
+        // "Thanks LYA" and ", buddy" speak to LYA. The name in "back up LYA" belongs to the reminder.
+        said = said.replacing(#/(?:[, ]+(?:please|thanks|thank you|okay|ok)(?:[, ]+(?:buddy|lya))?|, ?(?:buddy|lya))*[ .!?,]*$/#.ignoresCase(), with: "")
         let polite = #/^(?:(?:hey )?(?:lya|laya|leya|liya|buddy)[, ]+)?(?:please )?(?:(?:can|could|would) you )?(?:please )?(?:i (?:want|need) you to |don't forget to )?/#
         said.trimPrefix(polite.ignoresCase())
         var spare = "", morning = false, timer = false
