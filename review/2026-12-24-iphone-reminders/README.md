@@ -42,12 +42,12 @@ The [cloud test](https://github.com/Kathirvel2321/lya2.0/actions/runs/5152123760
 | --- | --- |
 | [30 new sentences](phone.txt), first scoring | 29. The miss was fixed, and four more were added afterwards |
 | The laptop's [two](../2026-12-24-reminders/final.txt) [sets](../2026-12-24-reminders/final-2.txt), 60 sentences | 59. LYA asks for the time of "every Tuesday and Friday" |
-| About 8,000 generated sentences at each of four different dates | Same answer as the laptop, apart from the cases below |
+| About 8,000 generated sentences at each of four different dates | Same answer as the laptop before its fix, apart from the cases below |
 
-In those 8,000 sentences, the iPhone asks where the laptop picks a time in 5. It accepts 29 February 2028, which the laptop asks about. It also reads "read chapter 5 at midnight" correctly in two sentences where the laptop loses the 5. Four more sentences stop the laptop's reader and were left out of the comparison.
+In those 8,000 sentences, the iPhone asks where the laptop picks a time in 5. It accepts 29 February 2028, which the laptop asks about. It also read "read chapter 5 at midnight" correctly in two sentences where the laptop lost the 5. Four more sentences stopped the laptop's reader and were left out of the comparison.
 
 **Not tested:** a real iPhone, iOS 27, sound and vibration, silent mode, dictation, and alerts after the 7 days end.
 
-## Found on the laptop, not changed
+## Known fault
 
-[`skills/when.py`](../../skills/when.py) misreads a number right before a spoken time when the day comes first. "Remind me tonight to read chapter 5 at quarter past 12" fails and saves nothing. "Remind me every Tuesday evening to read chapter 5 at midnight" loses the 5. This waits for the owner's approval.
+"Remind me tonight to read chapter 5" is read as "today at 5 PM: read chapter". After "tonight", "tomorrow night" or "every evening", a number at the end of the words becomes the time. The box shows the wrong time before **Add**. Writing the time, as in "tonight at 9 to read chapter 5", avoids it. The laptop had the same fault and is [fixed](../2026-12-24-reminders/README.md#how-times-are-read). The iPhone fix waits for the owner's approval.

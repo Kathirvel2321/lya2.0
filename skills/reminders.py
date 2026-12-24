@@ -90,7 +90,8 @@ def split(rest):
         return phrase, CONNECTOR.sub('', body, count=1), ''
     for begin in spans(body, False):
         ending, left = body[begin:], body[:begin].rstrip(' ,;-')
-        parts = when.read(f'{phrase} {ending}'.strip())
+        # The ending must be a time by itself, or "tonight to read chapter 5" would ring at 5.
+        parts = when.read(ending) and when.read(f'{phrase} {ending}'.strip())
         if parts and not DANGLING.search(left) and not (phrase and not CLOCKS & set(parts)):
             named = (when.DAY_KINDS | when.REPEATS | {'after', 'odd'}) & set(parts)
             if EVENT.match(left) or not named and OTHER_DAY.search(left):

@@ -43,6 +43,28 @@ class TimeTests(unittest.TestCase):
                 with self.subTest(sentence=sentence):
                     self.assertEqual(score.read(sentence), wanted)
 
+    def test_a_number_in_the_words_is_not_the_time(self):
+        for sentence, time, words in (
+                ('remind me tonight to read chapter 5', 'today at 9 PM', 'read chapter 5'),
+                ('remind me tomorrow night to read chapter 5', 'tomorrow at 9 PM', 'read chapter 5'),
+                ('remind me tomorrow morning to buy bread 2', 'tomorrow at 9 AM', 'buy bread 2'),
+                ('remind me tonight to read chapter 5 at 10', 'today at 10 PM', 'read chapter 5'),
+                ('remind me tonight to read chapter 5 at quarter past 12', 'tomorrow at 12:15 AM', 'read chapter 5'),
+                ('remind me tomorrow night to read chapter 5 at quarter to 7', 'tomorrow at 6:45 PM', 'read chapter 5'),
+                ('remind me tonight to read chapter 5 at midnight', 'tonight at midnight', 'read chapter 5'),
+                ('remind me every Tuesday evening to read chapter 5 at midnight', 'every Tuesday at midnight', 'read chapter 5'),
+                # A number beside the day is still the time.
+                ('remind me tonight 10 to call Ravi', 'today at 10 PM', 'call Ravi'),
+                ('remind me to call Ravi tomorrow evening 7', 'tomorrow at 7 PM', 'call Ravi'),
+                ('remind me tomorrow at 12:00 noon to eat', 'tomorrow at noon', 'eat')):
+            with self.subTest(sentence=sentence):
+                request = reminders.find(sentence, NOW, {})
+                moment = settle(request.phrase)
+                self.assertEqual((when.say(moment.due, NOW, moment.repeat), request.text), (time, words))
+        for text in ('tonight 5 at quarter past 12', 'at 5 at midnight', 'at noon at 5'):
+            with self.subTest(text=text):
+                self.assertIsNone(when.read(text, bare=True))  # Two different times are never settled by a guess.
+
     def test_a_bare_hour_means_the_next_sensible_one(self):
         for hour, text, wanted in ((14, 'at 6', (23, 18)), (20, 'at 6', (24, 6)), (20, 'at 2', (24, 14)), (8, 'at 9', (23, 9)),
                                    (23, 'at 11', (24, 11)), (14, 'at 12', (24, 12)), (1, 'at 6', (23, 6))):

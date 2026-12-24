@@ -42,6 +42,8 @@ At the time, a card opens and LYA says the reminder. Choose **Done**, **In 10 mi
 
 The first miss dropped a "to" from the reminder's words. In the second, "next Monday" landed a week late; the expected answer had the same mistake, and both were corrected. The command below now shows every sentence right. These sentences were written by the developer, so real speech will find other gaps.
 
+A later comparison with the iPhone app found another gap. After "tonight" or "every evening", a number at the end of the words became the time: "remind me tonight to read chapter 5" was set for 5 PM without the 5. Now it is 9 PM and keeps the 5. Of 32,268 generated answers, 156 changed, and each one got back its lost number.
+
 ```bash
 python review/2026-12-24-reminders/score.py review/2026-12-24-reminders/final-2.txt
 ```

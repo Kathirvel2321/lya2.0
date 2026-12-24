@@ -99,7 +99,15 @@ def read(text, bare=False):
             return None
         parts[name] = match
         text = text[(match[1] if name == 'date' else match).end():].lstrip(' ,')
-    return parts or None
+    return parts if parts and not two_times(parts) else None
+
+
+def two_times(parts):
+    """True for "5 at midnight". "12:00 midnight" is one time said twice."""
+    clock = parts.get('clock')
+    if clock and 'named' in parts and number(clock['hour']) == 12 and not clock['said'] and clock['minute'] in (None, '00'):
+        return 'past' in parts
+    return len({'clock', 'past', 'named'} & set(parts)) > 1
 
 
 def allowed(name, match, parts, bare):
