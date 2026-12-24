@@ -25,7 +25,8 @@ echo 'LYA opened and stayed open.'
 swift "$here/read-screen.swift" "$pictures/0-first-page.png" 'LYA Laptop' 'Laptop address' 'Connect with passkey'
 
 project=$(mktemp -d)
-xcodegen --quiet --spec "$here/Tests/Phone/project.yml" --project "$project"
+cp "$here"/Tests/Phone/* "$project"
+xcodegen --quiet --spec "$project/project.yml"
 TEST_RUNNER_PICTURES=$pictures xcodebuild test -project "$project/ReminderCheck.xcodeproj" -scheme ReminderCheck \
   -destination "id=$phone" -derivedDataPath "$project/build"
 echo 'Reminders ring on the virtual iPhone.'
