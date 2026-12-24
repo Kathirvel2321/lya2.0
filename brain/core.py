@@ -285,7 +285,7 @@ class Core:
         if self.story:
             # A reason such as "I have been staring at the screen for ages" is not worth keeping. An exam date or a decision is.
             today = self.brain.librarian.today()
-            worth = abilities.due_day(self.story, today) or any(item.kind != 'Personal' for item in filing.sort(self.story, today, (), 'any'))
+            worth = abilities.due_day(self.story, today) or any(item.kind not in ('Personal', filing.PASSED) for item in filing.sort(self.story, today, (), 'any'))
             filed = self.brain.file(self.story, check) if worth else None
             said, route = self.do(detail, text, check, stages) if kind == 'steps' else self.partly(*detail, text, check, stages)
             return f'{said}\n\n{filed.text}' if filed and (filed.new or filed.local) else said, route

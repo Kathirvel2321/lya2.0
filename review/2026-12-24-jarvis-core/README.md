@@ -47,7 +47,7 @@ All tests use a fake owner, temporary stores and fake hands. The chat model was 
 - After the fixes, no list opens, changes, adds or removes a wrong thing. On the first try, one web search carried extra words from the sentence.
 - Earlier, 46 practice sentences by the same small model showed worse mistakes. "Set a reminder for 6 PM, open calculator" became one reminder called "open calculator". That was fixed before the last three lists were made.
 - [54 sentences](talk.txt) that only talk about tasks and apps caused no action.
-- Automatic memory still keeps too much. It saved 7 of those 54 sentences as notes, and 2 sentences on the lists above. That is the earlier feature, not this one, and it was left unchanged.
+- When stage 1 was finished, automatic memory saved 7 of those 54 sentences as notes, and 2 sentences on the lists above. [A later fix](../2026-12-24-casual-notes/README.md) brought that to 1 and 1.
 - The model step was tried on 22 unusual sentences with a small model, Qwen3 4B. It suggested useful orders for some of them, and nothing changed without a yes. Some suggestions were poor, such as "volume up" five times for "volume to 30". Repeated orders, a lost day and an unexplained "it" are now refused. LYA's real chat model has not been measured.
 
 Run them again from the project folder:

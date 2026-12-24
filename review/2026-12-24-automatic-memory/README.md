@@ -14,7 +14,7 @@ This works in the desktop after you verify with your phone, and in [Phone Chat](
 | "I learned that wet batteries drain fast" | Lesson | Obsidian, `Learned` |
 | "I have an idea, the robot could water plants", "I need to buy solder" | Idea, plan, list | Notion once connected. Until then Obsidian, `Ideas` |
 | "My wifi password is ..." | Secret | Nowhere. LYA points to Bitwarden and does not send it to chat |
-| "I am tired", "what is gravity?" | Ordinary talk | Not saved |
+| "I am tired", "what is gravity?", "I saw a dog in the park" | Ordinary talk | Not saved. [How she tells](../2026-12-24-casual-notes/README.md) |
 | Encrypted daily copy of notes, tasks and Obsidian notes | Copy | Backblaze once connected |
 
 One thousand locked notes and one thousand Obsidian lines took 2.5 MB on the laptop, including the automatic copies.
@@ -76,7 +76,7 @@ Backblaze also needs the daily backup, because its passphrase protects the copy.
 | [Family, health and money](sealed-private.txt) | 6 of 12 | 0 of 10 |
 | [The same topics after a fix](sealed-private-2.txt) | 11 of 12 | 1 of 10 |
 
-These are first scores on each list. The later lists exist because the first two missed problems: 17 of 40 passing moments such as "I am bored today" were saved as facts, "I have an idea the robot could water the plants" was missed without its comma, and private news such as "my sister is pregnant" went to chat as ordinary talk. Several of these mistakes were then fixed, so the command below can show better numbers. A private sentence she does not recognize still goes to the chat provider. The developer wrote every list, so real speech will find more mistakes. Say "undo that" for a wrong one and "remember that ..." for a missed one.
+These are first scores on each list. None of them had stories about the day, and she saved 43 of 99 such sentences. [After a later fix](../2026-12-24-casual-notes/README.md) it was 8 of 99. The later lists exist because the first two missed problems: 17 of 40 passing moments such as "I am bored today" were saved as facts, "I have an idea the robot could water the plants" was missed without its comma, and private news such as "my sister is pregnant" went to chat as ordinary talk. Several of these mistakes were then fixed, so the command below can show better numbers. A private sentence she does not recognize still goes to the chat provider. The developer wrote every list, so real speech will find more mistakes. Say "undo that" for a wrong one and "remember that ..." for a missed one.
 
 ```bash
 python review/2026-12-24-automatic-memory/check.py sealed-spoken

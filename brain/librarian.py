@@ -130,6 +130,8 @@ class Librarian:
         first, said = not self.saved, []
         for item in items:
             check()
+            if item.kind == filing.PASSED:
+                continue
             if item.project and item.kind != 'Personal':
                 self.project = item.project
             reply = self.keep(item, person, check)
@@ -137,6 +139,8 @@ class Librarian:
                 said.append(reply)
         alone = len(items) == len(filing.sentences(text))
         local = alone and all(item.private for item in items)
+        if all(item.kind == filing.PASSED for item in items):
+            return Filed('That sounds private, so I did not send it to chat. I did not save it either. To keep it, say "remember that" and then the sentence.', local, new=False)
         if not said:
             return Filed('I already have that.', local, new=False)
         if first and self.saved:

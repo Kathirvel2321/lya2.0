@@ -182,6 +182,29 @@ class FilingTests(Home):
         self.say('My exam is tomorrow')
         self.assertEqual((self.obsidian(), self.locked()), ({}, []))
 
+    def test_casual_talk_is_not_saved_and_private_talk_stays_off_chat(self):
+        for text in ('i saw a squirrel in the garden', 'i finished my homework and opened youtube to relax', 'the volume on my phone is broken',
+                     'a boy on the bus was singing loudly', 'the power went off when i was cooking'):
+            self.assertEqual(self.say(text).text, 'Mock reply.', text)
+        self.sent.clear()
+        for text in ('my friend laughed at my quibble haircut', 'my mother told me to add zorblat to the list', 'my brother failed the flumbox again'):
+            answer = self.say(text)
+            self.assertEqual((answer.route, 'did not send it to chat' in answer.text), ('filing', True), text)
+        self.say('Tell me a joke')
+        self.assertNotRegex(str(self.sent), 'quibble|zorblat|flumbox')  # Not later either, as history.
+        self.assertEqual((self.obsidian(), self.locked()), ({}, []))
+        self.assertIn('have not saved anything', self.say('undo that').text)
+        self.say('remember that my brother failed the flumbox again')
+        self.assertIn('flumbox', str(self.locked()))  # Asking for it always works.
+
+    def test_events_that_stay_true_are_still_saved(self):
+        for text in ('i sold my old bike to karthik', 'i paid the electricity bill', 'i kept the spare key under the blue pot', 'my teacher said the exam covers chapters 1 to 5'):
+            before = len(self.locked())
+            self.say(text)
+            self.assertEqual(len(self.locked()), before + 1, text)
+        self.say('i saw a dog in the park. i submitted my assignment yesterday')
+        self.assertEqual((len(self.locked()), 'park' in str(self.locked()), 'assignment' in str(self.locked())), (5, False, True))
+
     def test_undo_update_and_where(self):
         self.say('My exam is tomorrow')
         self.assertIn('Updated in your locked notes. Before, it was: My exam is tomorrow', self.say('My exam is on 2 June').text)
@@ -476,6 +499,14 @@ class PhoneChatTests(Home):
         self.assertEqual((packets[0]['text'], packets[1]), (self.spoken[-1], {'audio': 'audio'}))
         self.assertNotIn('Saved in Obsidian', str(self.session['history']))
 
+    def test_casual_talk_on_the_phone_is_not_saved(self):
+        self.assertEqual(self.ask('i saw a squirrel in the garden'), 'Mock reply.')
+        self.sent.clear()
+        self.assertIn('did not send it to chat', self.ask('my friend laughed at my quibble haircut'))
+        self.ask('Tell me a joke')
+        self.assertNotIn('quibble', str(self.sent) + str(self.session['history']))
+        self.assertEqual((self.obsidian(), self.locked()), ({}, []))
+
     def test_private_words_and_note_text_never_reach_the_chat_provider(self):
         self.assertIn('Kept only on the laptop', self.ask('My mother has zorblatitis'))
         self.assertIn('Bitwarden', self.ask('My wifi password is quibble99'))
@@ -570,20 +601,24 @@ class SetupTests(Home):
 class SorterTests(unittest.TestCase):
     def test_messages_written_before_tuning(self):
         """Ordinary talk must not be saved, and most useful messages must be found."""
-        folder = Path(__file__).parent / 'review' / '2026-12-24-automatic-memory'
-        for name, allowed in (('tune.txt', 0), ('sealed.txt', 0), ('sealed-moments.txt', 2), ('sealed-spoken.txt', 2),
-                              ('sealed-private.txt', 0), ('sealed-private-2.txt', 1)):
+        memory = Path(__file__).parent / 'review' / '2026-12-24-automatic-memory'
+        casual = memory.with_name('2026-12-24-casual-notes')
+        for folder, name, allowed in ((memory, 'tune.txt', 0), (memory, 'sealed.txt', 0), (memory, 'sealed-moments.txt', 2), (memory, 'sealed-spoken.txt', 2),
+                                      (memory, 'sealed-private.txt', 0), (memory, 'sealed-private-2.txt', 1),
+                                      (casual, 'unseen-machine.txt', 3), (casual, 'unseen-own.txt', 0), (casual, 'unseen-last.txt', 4)):
             kept = useful = wrong = 0
             for line in (folder / name).read_text(encoding='utf-8').splitlines():
                 if not line or line.startswith('#'):
                     continue
                 want, text = (part.strip() for part in line.split('|', 1))
-                got = filing.sort(text, datetime.date(2026, 12, 24), ('Robot arm', 'Website'))
+                if want == '?':
+                    continue
+                got = any(item.kind != filing.PASSED for item in filing.sort(text, datetime.date(2026, 12, 24), ('Robot arm', 'Website')))
                 if want == '-':
-                    wrong += bool(got)
+                    wrong += got
                 else:
-                    useful, kept = useful + 1, kept + bool(got)
-            self.assertGreaterEqual(kept / useful, 0.8, name)
+                    useful, kept = useful + 1, kept + got
+            self.assertGreaterEqual(kept / useful, 0.7 if name == 'unseen-last.txt' else 0.8, name)
             self.assertLessEqual(wrong, allowed, name)
 
 

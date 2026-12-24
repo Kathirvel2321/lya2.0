@@ -109,7 +109,7 @@ class SealedRequests(World):
     KNOWN = {
         'what time is it and what are my reminders': 'not done',  # The answer said "10 AM" instead of "10:00".
         # Kept as a note by automatic memory. Nothing was opened or changed.
-        'my brother said turn the volume up and open youtube': 'wrong action', 'i need to remember to call the bank at 3 pm tomorrow': 'wrong action',
+        'i need to remember to call the bank at 3 pm tomorrow': 'wrong action',
         'finish the lab report and mark it done': 'not done', 'buddy what time is the plant water reminder set': 'not done',
         'mute the volume for a minute so i can listen to the student audio feedback without distraction': 'not done',
         'let me see what’s scheduled for today and tomorrow': 'not done', 'set reminder for call the bank at 8am and finish lab report': 'not done'}

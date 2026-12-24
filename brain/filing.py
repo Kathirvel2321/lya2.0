@@ -24,6 +24,7 @@ LAPTOP, OBSIDIAN, NOTION, BITWARDEN = 'locked notes', 'Obsidian', 'Notion', 'Bit
 PLACES = {'Personal': LAPTOP, 'Secret': BITWARDEN,
           'Decision': OBSIDIAN, 'Next step': OBSIDIAN, 'Status': OBSIDIAN, 'Blocker': OBSIDIAN, 'Deadline': OBSIDIAN,
           'Fix': OBSIDIAN, 'Learned': OBSIDIAN, 'Note': OBSIDIAN, 'Idea': NOTION, 'Plan': NOTION, 'List': NOTION}
+PASSED = 'Passing'  # Private talk that is not worth a note. It is not saved, and it is still not sent to chat.
 PROJECT_ONLY = {'Status', 'Next step', 'Blocker', 'Deadline'}  # Noise unless a project is known.
 FOLLOWS = PROJECT_ONLY | {'Decision', 'Fix'}  # Belongs to the project being discussed, if none is named.
 
@@ -97,6 +98,59 @@ MATTERS = re.compile(r"\b(?:exams?|tests?|viva|interviews?|meetings?|appointment
                      r"owe|parked|kept|put|hid|diagnosed|fever|injured|accident|left (?:my|the) \w+|got (?:a|the|my) (?:new )?(?:job|offer|promotion|visa|licence|"
                      r"license|passport|results?|marks|scholarship|bike|car|phone|laptop|dog|cat)(?! \w+ today))\b", re.I)
 
+# "I saw a dog in the park" happened once and is over. "I sold my bike" happened once and is still true.
+# Each line is a pattern for a change that lasts, or for something the owner may ask about later.
+MINE = r"(?:my|our|his|her)"
+WHOSE = r"(?:my|the|his|her|our|their|a|an|all)"
+SPOT = r"(?:in|on|at|under|behind|inside|near|with|beside)"
+FOOD = r"(?:milk|coffee|tea|juice|bread|food|snacks?|vegetables|groceries|pizza|breakfast|lunch|dinner|sweets?|ice cream)"
+STAYS = re.compile(r"\b(?:" + '|'.join((
+    # Family, health and how things used to be
+    r"born|(?<!battery )(?<!phone )(?<!laptop )died|passed away|married|engaged|divorced|separated|miscarriage|grew up|used to|named \w+|(?:in|since) (?:19|20)\d\d",
+    r"diagnosed|admitted|injured|accident|surgery|operation|stroke|heart attack|bypass|stopped (?:eating|drinking|smoking|taking|using|going)|gave up (?:\w+ing|sugar|meat|coffee)",
+    rf"broke (?:up|{MINE} (?:\w+ )?(?:arm|leg|hip|wrist|hand|ankle|foot|nose|rib|bone|finger|shoulder|tooth))|(?:hurt|kill\w*) (?:my|him|her|them)sel(?:f|ves)",
+    r"had an? (?:\w+ )?(?:baby|boy|girl|son|daughter|fall|attack|abortion|seizure)",
+    rf"met {MINE} (?:\w+ )?(?:wife|husband|friend|partner|boss|girlfriend|boyfriend|guide|mentor)|met (?!{WHOSE} |some)\w+ (?:at|in|through)",
+    # Study and work
+    r"studied|graduated|scored|won|joined|quit|retired|resigned|promoted|hired|fired|worked (?:in|at|as|for)|getting (?:a|an|my) (?:raise|promotion|job|offer)",
+    rf"(?:passed|failed|cleared) (?:in |{WHOSE} )?(?:\w+ )?(?:exams?|tests?|interview|semester|year|maths|physics|chemistry|viva|class)",
+    r"(?:exams?|tests?|syllabus) (?:covers?|has|have|includes?|is|are|will)|got (?:selected|placed|admission|transferred|into|\w+ (?:percent|marks|rank))",
+    r"started (?:a|my|his|her|learning|studying|working|going|taking|school|college|classes)|submitted|applied (?:for|to)|registered|enrolled|signed up",
+    r"(?:finished|completed|got) (?:my|his|her|a|the) (?:\w+ )?(?:degree|course|diploma|masters|phd|training|internship|job|offer|promotion|visa|licen[cs]e|"
+    r"passport|scholarship|bike|car|scooter|phone|laptop|dog|cat|puppy|kitten|certificate|loan)|got an? (?:new|used|second hand)",
+    # Money, things and where they are
+    rf"(?:bought|ordered|sold)(?! (?:\w+ ){{0,3}}?{FOOD}\b)|lent|borrowed|ow(?:e|es|ed)|paid|donated|adopted|inherited|gave (?:\w+ )?(?:my|our) (?:\w+ ){{1,3}}?to",
+    rf"renewed|cancelled {WHOSE} (?:\w+ )?(?:subscription|membership|ticket|booking|order|flight)|(?:raised|increased|reduced|cut) (?:my|the|our) (?:\w+ )?(?:rent|salary|fees|pay|pocket money)",
+    rf"lost (?:{MINE}|their|a|the (?:\w+ )?(?:keys?|card|job)|weight|\d+)|stolen|stole {MINE}|parked|hid|left (?:my|the|his|her) (?:job|company|college|school|\w*band|wife)",
+    rf"(?:kept|put|placed|stored|left) {WHOSE} (?:\w+ ){{1,5}}?{SPOT} \w+|kept (?:it|them) {SPOT}|(?:set|saved) (?:my|the|our|it|them) (?:\w+ ){{0,4}}?(?:to|as|{SPOT}) \w+",
+    # Homes, places, promises and set-up
+    rf"moved (?:to|into|in|out|back|house|(?:the|{MINE}) (?:\w+ ){{1,4}}?(?:to|into|under|behind) \w+)|shifted (?:to|into|house)|went abroad|lived in|installed|planted|promised",
+    r"opened (?:a|an|his|her|my|our) (?:\w+ )?(?:shop|store|bakery|business|company|account|restaurant|clinic|office)",
+    r"changed (?:my|his|her) (?:\w+ )?(?:number|name|job|address|school|college|email|department|major|bank|plan)",
+)) + r")\b", re.I)
+IRREGULAR = frozenset(
+    'was were had did went came saw heard said told thought felt found got gave took made knew met ate drank slept woke ran sat stood spoke '
+    'wrote drove rode flew fell broke lost left kept put bought brought sold sent spent paid built caught taught held led read rang sang swam '
+    'threw wore won hit cut shut let set stuck stole hid grew began forgot chose drew shook smelt spilt burnt dreamt learnt bit blew froze tore'.split())
+NOT_PAST = frozenset('need needed feed speed seed bed red shed hundred named called married supposed interested allowed united limited retired used '
+                     'indeed embed bored tired scared worried confused excited'.split())
+NOW = frozenset("am is are 'm 're 've have has do does don't doesn't will 'll won't can can't cannot must should need needs want wants like likes love loves hate hates "
+                "prefer prefers live lives work works study studies play plays use uses own owns eat eats drink drinks speak speaks teach teaches know knows "
+                "go goes keep keeps run runs drive drives take takes wear wears".split())
+BETWEEN = frozenset('just also really finally suddenly almost then once recently already never always even still only actually accidentally nearly somehow both all'.split())
+REPORT = re.compile(r"^(?:\w+ ){1,5}?(?:says?|said|told|asked|thinks|mentioned|warned|texted|complained|joked|announced)\b(?P<what>.*)$", re.I)
+ADVICE_OF = re.compile(r"\b(?:doctor|dentist|physiotherapist|therapist|lawyer|bank)\b", re.I)
+STRANGER = re.compile(r"^(?:someone|somebody|everyone|everybody|people|(?:an?|some|two|the) (?:\w+ )?(?:man|men|woman|women|guys?|girls?|boys?|kids?|person|people|couple|stranger|lady|driver))\b", re.I)
+SERIOUS = ('health', 'money', 'something personal', 'contact or identity details')
+HARMLESS = re.compile(r"(?<!\bam )(?<!\bi'm )(?<!\bis )(?<!\bare )(?<!\bwas )\bbroke\b|\b(?:party|tired)\b", re.I)  # "The cup broke", "a street party".
+TROUBLE = re.compile(r"\b(?:hit|beat|slapped|kicked|attacked|touched|forced|threatened|followed|blackmail\w*|scream(?:ed|s) at|yell(?:ed|s) at) (?:me|us|her|him|my)\b|"
+                     r"\bran away\b|\bcheated\b|\bleft (?:me|us)\b|"
+                     r"\b(?:cried|crying|violent|abus\w+|rap(?:ed|ist)|faint(?:ed|ing)?|vomit\w*|bleed\w*|bled|lump|positive|gay|pregnant|suicid\w*|murder\w*|prison)\b", re.I)
+# Parts, rooms and gadgets that misbehave. The owner will fix them or forget them.
+FAULT = re.compile(r"^(?:the|my|our) (?:[\w']+ ){1,6}?(?:is|are|keeps?|has been)(?: just| still| again| so| very| really| making| a| some)* "
+                   r"(?:broken|stuck|loose|noisy|slow|loud|frozen|jammed|dirty|dusty|flickering|leaking|beeping|blinking|buzzing|lagging|hanging|crashing|overheating|"
+                   r"(?:\w+ )?(?:noises?|sounds?|beeps?))\b", re.I)
+
 
 @dataclass(frozen=True)
 class Item:
@@ -152,6 +206,40 @@ def personal(text, today):
     return retention.chances(marked, table())[0]
 
 
+def once(text):
+    """True when the main verb tells what happened, as in "my cat knocked over the cup"."""
+    words = re.findall(r"[a-z]+|'(?:m|re|ve|ll)\b|\d+", re.sub(r"n't\b", 'nt', text.casefold().replace("'s ", ' ')))
+    alone = bool(words) and words[0] in ('i', 'we', 'he', 'she', 'they', 'it', 'someone', 'somebody', 'everyone', 'everybody', 'nobody')
+    for number, word in enumerate(words[1:12], 1):
+        if word in ('didnt', 'couldnt', 'wasnt', 'werent', 'hadnt') or word in IRREGULAR:
+            return True
+        if word in NOW or word in ('dont', 'doesnt', 'isnt', 'arent', 'havent', 'hasnt', 'wont', 'cant', 'cannot'):
+            return False
+        if word.endswith('ed') and word not in NOT_PAST and (alone or number > 1):
+            return True
+        if alone and word not in BETWEEN:
+            return False  # The verb after "I" is not a past one.
+    return False
+
+
+def passing(text, today):
+    """True for one-time events, other people's words and faults that leave nothing to remember."""
+    # Health, money and trouble at home stay as careful as before: kept on the laptop and never sent to chat.
+    plain = HARMLESS.sub(' ', TECHNICAL.sub(' ', text))
+    heavy = bool(TROUBLE.search(text)) or any(about_me.CHECKED[reason].search(plain) for reason in SERIOUS)
+    if FAULT.search(text) and not heavy and not about_me.CHECKED['family or another person'].search(text):
+        return True
+    if STRANGER.match(text) and once(text) and not heavy and not re.search(r"\b(?:my|me|our|us)\b", text, re.I):
+        return True
+    report = REPORT.match(text)
+    if report and (heavy or ADVICE_OF.search(text)):
+        return False
+    if not report and not once(text):
+        return False
+    said = report['what'] if report else text
+    return not heavy and not STAYS.search(said) and not any(day > today for day in retention.dates(retention.clean(said), today)[0])
+
+
 def about_owner(text, today):
     chance, moment = personal(text, today), MOMENT.search(text)
     if moment:
@@ -201,7 +289,10 @@ def private_reason(text, kind):
 
 
 def sort(text, today=None, known=(), active=''):
-    """Return the items worth keeping from one message, usually none or one."""
+    """Return the items worth keeping from one message, usually none or one.
+
+    Private talk that is over by tomorrow comes back as PASSED: no note, and no chat model either.
+    """
     today = today or datetime.date.today()
     found = []
     for part in sentences(text):
@@ -225,9 +316,17 @@ def sort(text, today=None, known=(), active=''):
             kind = 'Note'  # About a project the owner already has, such as "I moved my robot arm to the lab".
         if not kind and about_owner(said, today):
             kind = 'Personal'
+            if passing(said, today):
+                kind = PASSED if private_reason(said, kind) else ''
         if kind:
-            found.append(Item(kind, said, project if kind != 'Personal' else '', private_reason(said, kind)))
-    return found[:MAX_ITEMS]
+            personal_kind = kind in ('Personal', PASSED)
+            found.append(Item(kind, said, '' if personal_kind else project, private_reason(said, 'Personal' if personal_kind else kind)))
+    return sorted(found, key=lambda item: item.kind == PASSED)[:MAX_ITEMS]
+
+
+def worth_keeping(text, today=None):
+    """True when at least one sentence would become a note."""
+    return any(item.kind != PASSED for item in sort(text, today, (), 'any'))
 
 
 NAMES = [(kind, re.compile(rf"\b(?:{pattern})\b", re.I)) for kind, pattern in (

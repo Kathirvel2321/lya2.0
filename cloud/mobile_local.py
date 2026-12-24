@@ -200,7 +200,7 @@ class OwnerNotes:
             approved = any(asked.words & set(filing.words_of(fact)) for fact in about_owner)
             return Aside(VERIFY if asked.recall and (asked.words or asked.kind) and not approved else '')
         today = datetime.date.fromtimestamp(self.clock())
-        if session.get('told') or not filing.sort(text, today, (), 'any'):
+        if session.get('told') or not filing.worth_keeping(text, today):
             return Aside()
         try:
             on = places.choices(self.db_path).get('automatic') != 'off'

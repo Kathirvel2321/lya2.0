@@ -11,12 +11,14 @@ KNOWN = ('Robot arm', 'Website')  # The owner's projects in these examples.
 
 def score(name, show=True):
     keep = found = right = talk = wrong = 0
-    for line in Path(__file__).with_name(name + '.txt').read_text(encoding='utf-8').splitlines():
+    for line in (Path(__file__).parent / (name + '.txt')).read_text(encoding='utf-8').splitlines():
         if not line or line.startswith('#'):
             continue
         want, text = (part.strip() for part in line.split('|', 1))
+        if want == '?':
+            continue
         items = filing.sort(text, datetime.date(2026, 12, 24), KNOWN)
-        got = items[0].kind if items else '-'
+        got = items[0].kind if items and items[0].kind != filing.PASSED else '-'
         if want == '-':
             talk, wrong = talk + 1, wrong + (got != '-')
         else:
