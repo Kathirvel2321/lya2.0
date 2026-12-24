@@ -1,0 +1,45 @@
+# 40 things to say on the phone about the laptop, written before the owner's "Allow laptop control" was built. "||" means the next thing the owner says.
+# Same fake world and words as sealed-phone.txt. New word:
+#   asks = LYA asks a question that names the laptop, and nothing has been done yet
+[after Verify owner]
+open chrome on my laptop => open chrome
+open the calculator on my laptop => open calculator
+lya can you open notepad in my laptop please => open notepad
+turn the volume down on my laptop => volume down
+mute my laptop => volume mute
+turn up the laptop volume => volume up
+on my laptop open youtube => open youtube
+on my laptop, open file explorer => open file explorer
+open chrome on my laptop and search for bus timings => web bus timings
+open chrome and search for bus timings on my laptop => web bus timings
+open youtube on my laptop and search for soldering tips => web soldering tips
+turn the volume down and open notepad on my laptop => volume down; open notepad
+open notepad on the laptop and turn the volume up => open notepad; volume up
+open the calculator on my laptop and add buy tape to my tasks => open calculator; +task buy tape
+mute my laptop and remind me at 5 pm to unmute it => volume mute; +reminder unmute @ 5 17:00; says ring on the laptop
+open the calculator => asks
+turn the volume down => asks
+open the calculator || yes => open calculator
+turn the volume down || no => says changed nothing
+open chrome and search for bus timings || yes => web bus timings
+open notepad and add call the plumber to my tasks => asks
+open notepad and add call the plumber to my tasks || yes => open notepad; +task call the plumber
+open youtube || tell me a joke || yes => chat
+turn the volume down on my laptop || undo that => volume down; volume up
+open notepad on my laptop || did it open => open notepad; says Yes
+open notepad on my laptop || why did you do that => open notepad; says you said
+open notepad on my laptop || do it again => open notepad; open notepad
+remind me at 6 pm to open chrome on my laptop => +reminder open chrome @ 5 18:00
+add update python on my laptop to my tasks => +task update python on my laptop
+my laptop is slow today => nothing
+i opened chrome on my laptop and it crashed => chat
+how do i mute my laptop => chat
+why is chrome so slow on my laptop => chat
+search for how to install python on my laptop => web research
+delete my files on my laptop => chat
+[without Verify owner]
+open chrome on my laptop => verify
+turn the volume down on my laptop => verify
+open the calculator => verify
+mute my laptop => verify
+i opened chrome on my laptop and it crashed => chat
