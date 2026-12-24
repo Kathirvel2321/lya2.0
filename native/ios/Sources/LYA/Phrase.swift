@@ -79,8 +79,9 @@ struct Phrase: Equatable {
         if let start, start.hasClock || start.length != nil { return (start, body(left)) }
         for count in stride(from: min(10, left.count), to: 0, by: -1) {
             let before = Array(left.dropLast(count))
-            guard let whole = TimeWords(join([lead] + left.suffix(count)).trimmingCharacters(in: .whitespaces)),
-                  start == nil || whole.hasClock else { continue }
+            let ending = join(left.suffix(count))
+            // The ending must be a time by itself, or "tonight to read chapter 5" would ring at 5.
+            guard TimeWords(ending) != nil, let whole = TimeWords("\(lead) \(ending)"), start == nil || whole.hasClock else { continue }
             let previous = before.last?.lowercased().trimmingCharacters(in: .punctuationCharacters) ?? ""
             if joining.contains(previous) { continue }  // "Book a table for Friday" keeps its Friday.
             if !whole.hasDay, join(before).contains(otherDay) { break }  // "Tomorrow's meeting at 9" could mean another day.
