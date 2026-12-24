@@ -20,6 +20,7 @@ Every note belongs to one person. LYA does not search one person's notes for ano
 | Which of those notes chat may use | Same file, table `chat_facts` | Note number, provider name and a digest of the approved sentence | Until you stop it, edit the note or the note ends | The approved sentence goes to that chat provider with your questions |
 | Project decisions, fixes and next steps | Same table, with a project name | Same | 90 days unless pinned | No |
 | Tasks | `lya.db.enc`, table `tasks` | Encrypted SQLite | Until removed | No |
+| Reminders | `lya.db.enc`, table `reminders` | Encrypted SQLite. The words are also encrypted one by one | Until done or cancelled. Repeating ones until cancelled | No |
 | People, passkey record, preferences | `lya.db.enc` | Encrypted SQLite | Until removed | No |
 | Face and voice patterns | `lya.db.enc` | Encrypted numbers, not photos or recordings | Until removed | No |
 | Passwords and API keys | Bitwarden or Windows Credential Manager | Their own encryption | Until you remove them | Bitwarden syncs through its own service |
@@ -45,6 +46,7 @@ The database is `%LOCALAPPDATA%\LYA\lya.db.enc`, or in the folder set by `LYA_DA
 | "Always remember that I prefer short answers" | Saves until removed |
 | "What do you remember about my sister's birthday?" | Reads the matching notes |
 | "What do you remember?" | Reads up to six recent notes |
+| "Remind me at 6 to call the bank" | Saves a reminder. [More phrases and limits](../../review/2026-12-24-reminders/README.md) |
 | "Open about me" | Shows every fact, and lets you tick the ones chat may use |
 | "What do you know about me?" | Reads up to eight facts aloud and counts the rest |
 | "Use it in chat" / "Use my goal in chat" | Asks your phone to approve that exact sentence for Groq |
@@ -85,5 +87,5 @@ These requests follow fixed rules and never go to a chat model. Facts you approv
 
 ## Still open
 
-- **Backup is off until you turn it on:** the database and its automatic copies are tied to this Windows account. Say "daily backup" to keep an encrypted copy that opens on another computer. See the [storage safety guide](../../review/2026-12-23-storage-safety/README.md).
+- **Backup is off until you turn it on:** the database and its automatic copies are tied to this Windows account. Say "daily backup" to keep an encrypted copy that opens on another computer. It does not include reminders. See the [storage safety guide](../../review/2026-12-23-storage-safety/README.md).
 - **Other computers:** there is no live sync between computers.

@@ -268,6 +268,10 @@ def _init_schema(db: sqlite3.Connection, *, use_search: bool = True):
     db.execute("""CREATE TABLE IF NOT EXISTS chat_facts (
         note_id INTEGER PRIMARY KEY REFERENCES memories(id) ON DELETE CASCADE,
         provider TEXT NOT NULL, digest TEXT NOT NULL, approved_at TEXT NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, person_id TEXT NOT NULL REFERENCES people(person_id),
+        text_enc TEXT NOT NULL, due_at REAL NOT NULL, repeat TEXT NOT NULL DEFAULT '',
+        private INTEGER NOT NULL DEFAULT 0 CHECK(private IN (0,1)), created_at REAL NOT NULL)""")
     db.execute("CREATE INDEX IF NOT EXISTS memory_owner_expiry ON memories(person_id, expires_at)")
     db.execute("CREATE INDEX IF NOT EXISTS memory_owner_project ON memories(person_id, project_id, expires_at)")
 

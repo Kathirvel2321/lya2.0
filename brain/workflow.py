@@ -111,6 +111,7 @@ class Brain:
         self._context_generation = 0
         self._public_presence = None
         self._about_owner = []  # Approved facts used in the current chat history.
+        self.skill_state = {}  # Lets "at 6" answer a skill's own question. Never saved.
         self.last_activity = clock()
         self.private_mode = False
         from security.visitors import Visitors
@@ -123,6 +124,7 @@ class Brain:
             self._shared_pending = None
             self.history.clear()
             self._about_owner = []
+            self.skill_state.clear()
             self.last_diagnostic = None
             self.pending_research = None
             self.phone_topic = False
@@ -175,7 +177,7 @@ class Brain:
         local_save = action == 'memory_write' and (
             project_capture and os.environ.get('LYA_PROJECT_MEMORY_AUTO') == '1'
             or matches('note_save', command) or re.match(r'^project [a-z0-9_-]+:\s*remember\b', command))
-        approved = (action not in OWNER or phone_session and (local_read or local_save or action == 'tasks') or
+        approved = (action not in OWNER or phone_session and (local_read or local_save or action in ('tasks', 'reminders')) or
                     self.approve is not None and self.approve(action, text, self.session) is True)
         if self.session != request_session:
             self.clear_temporary()
@@ -450,6 +452,21 @@ class Brain:
                 known = reflex(text, own_body)
                 if known:
                     return result(known, 'body')
+            from skills import registry
+            known_skills = registry.describe(text)
+            if known_skills:
+                return result(known_skills, 'skills')
+            wanted = registry.find(text, self.clock(), self.skill_state)
+            if wanted:
+                private_request = True  # A skill's words never become model input or chat history.
+                skill, order = wanted
+                stages.append('authorize')
+                pid = self._authorize(skill.action, text)
+                check()
+                stages.append('skill_' + skill.name)
+                return result(skill.run(order, pid, db_path=self.db_path, now=self.clock(), state=self.skill_state,
+                                        check=check), skill.name)
+            self.skill_state.clear()  # The owner moved on to something else.
             from brain import about_me, spoken_memory
             personal = about_me.parse(re.sub(r'^private:\s*', '', text, flags=re.I))
             if personal:
@@ -785,8 +802,6 @@ class Brain:
                     return result(f"Public source material (unverified): {item['title']}\nSource: {item['source']}\n{item['text']}", 'public-archive', [item])
                 except ArchiveUnavailable as exc:
                     return result(str(exc), 'blocked')
-            if low.startswith("remind me "):
-                return result("Reminders are not connected in this desktop flow. Nothing was saved.", "blocked")
             website_request = text.split(':',1)[1].strip() if low.startswith(('private:', 'secret:')) else text
             if self.website_opener is not None:
                 from brain import website_action

@@ -111,10 +111,14 @@ class OwnerNotes:
     """
     def __init__(self, db_path=None, clock=time.time):
         self.db_path, self.clock = db_path, clock
+        self.skill_state = {}  # A skill's open question, such as "When should I remind you?".
 
-    @staticmethod
-    def wants(text):
+    def wants(self, text):
         from brain.spoken_memory import owner_note
+        from skills import registry
+        if registry.find(text, self.clock(), self.skill_state):
+            return True
+        self.skill_state.clear()
         return owner_note(text)
 
     def respond(self, text, stamp, until, cancelled):
@@ -133,7 +137,10 @@ class OwnerNotes:
         brain = Brain(Session(person['role'], 'Owner', secrets.token_hex(16), owner['person_id'], until, stamp),
                       approve=lambda *request: False, client=no_model, local_client=no_model,
                       db_path=self.db_path, clock=self.clock)
-        return brain.respond(text, cancelled).text
+        brain.skill_state = self.skill_state
+        answer = brain.respond(text, cancelled)
+        rings = answer.route == 'reminders' and self.skill_state.get('id')  # Set only when one was just saved or moved.
+        return answer.text + (' It will ring on the laptop while LYA is open there, not on this phone.' if rings else '')
 
 
 class ExistingOwner:

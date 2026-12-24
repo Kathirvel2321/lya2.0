@@ -72,6 +72,35 @@ class ExperienceChecks(unittest.TestCase):
             self.d.about_dialog.reject()
         self.assertEqual(self.d.brain.session, before)
 
+    def test_reminder_rings_for_a_guest_and_done_closes_it(self):
+        import tempfile
+        from skills import reminders, when
+        from storage import store
+        with tempfile.TemporaryDirectory() as folder:
+            path, now, d = Path(folder) / 'lya.db.enc', 2000000000.0, self.d
+            owner = store.create_person('Fake Owner', 'admin', db_path=path)
+            reminders.save(owner, 'call the bank', when.When(now - 5), db_path=path, now=now - 60)
+            before = d.brain.session
+            d.speech = Mock(busy=False, pending=None)
+            d.spoken, d.first_run_setup, d.brain_busy = True, False, False
+            d.wake_timer.stop()
+            with patch.object(d.brain, 'db_path', path), patch.object(d.brain, 'clock', lambda: now):
+                def look():
+                    d.reminders.tick()
+                    for _ in range(500):
+                        QTest.qWait(10)
+                        if not d.reminders.reading:
+                            return
+                look()
+                self.assertTrue(d.reminders.card.isVisible())
+                self.assertEqual(d.speech.say.call_args.args[0], 'Reminder: call the bank.')
+                d.command('Done.')
+                self.assertEqual(d.panel.answer.toPlainText(), 'Okay, done.')
+                look()
+                self.assertFalse(d.reminders.card.isVisible())
+                self.assertEqual(reminders.rows(owner, db_path=path), [])
+            self.assertEqual(d.brain.session, before)
+
     def test_admin_setup_opens_without_granting_session(self):
         before = self.d.brain.session
         self.d.open_panel()

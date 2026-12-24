@@ -320,6 +320,8 @@ class OrbDesktop(Desktop):
         self.backup_timer.timeout.connect(self.start_daily_backup)
         self.backup_timer.start()
         QTimer.singleShot(60_000, self.start_daily_backup)
+        from desktop.reminders import ReminderAlerts
+        self.reminders = ReminderAlerts(self)
         self.panel.set_mode('input')
 
     def start_daily_backup(self):
@@ -1167,6 +1169,14 @@ class OrbDesktop(Desktop):
         if getattr(self, 'credential_cancel', None) is not None and low not in (
                 'stop', 'cancel', 'close', 'close panel', 'close chat', 'close chat box', 'sleep', 'guest mode', 'quit', 'exit'):
             return
+        answered = self.reminders.handle(text)  # "Done" or "snooze" for the reminder on screen.
+        if answered:
+            self.set_state(task='idle')
+            self.panel.show_answer('Reminder', answered)
+            self.speak_reply(answered)
+            if self.voice_dispatch:
+                self.panel.hide()  # As for every other spoken request.
+            return
         phone = phone_intent(text, followup=self.brain.phone_topic)
         if phone == 'retry':
             dialog = getattr(self, 'owner_dialog', None)
@@ -1554,6 +1564,7 @@ class OrbDesktop(Desktop):
         self.stop_observation()
         self.visitor_expiry.stop()
         self.backup_timer.stop()
+        self.reminders.shutdown()
         self.brain.visitors.discard()
         self.brain.visitors.end_presence()
         if hasattr(self,'visitor_review'):
