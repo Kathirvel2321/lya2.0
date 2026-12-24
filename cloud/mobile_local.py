@@ -34,10 +34,12 @@ class LaptopPhone(Connection):
     def know_body(self, text, spoken):
         """Describe the parts connected to this phone turn for LYA's mind."""
         from brain.body import Body, prompt, reflex
+        hands = [part for part, connected in (('your tasks and reminders', self.owner_notes is not None),
+                                              ('opening a public website on your laptop', self.website_opener)) if connected]
         body = Body('phone', heard=spoken, speaks=spoken and self.speaker is not None,
                     ears=self.transcriber is not None, voice=self.speaker is not None,
                     memory=self.owner_notes is not None,
-                    hands='opening a public website on your laptop after you verify' if self.website_opener else '')
+                    hands=f"{', and '.join(hands)}, after you verify" if hands else '')
         return reflex(text, body), prompt(body) + self.know_owner()
 
     provider = ''  # The chat provider's name, as the owner's approvals record it.
@@ -106,6 +108,8 @@ def stream_speech(text, cancelled):
 
 
 VERIFY = 'Choose Verify owner in Connection, then ask me again. Your notes stay on the laptop.'
+ON_LAPTOP = 'Say that to LYA on the laptop. It needs your approval there.'
+RINGS = ' It will ring on the laptop while LYA is open there, not on this phone.'
 
 
 @dataclass
@@ -136,13 +140,14 @@ class OwnerNotes:
         self.skill_state.clear()
         return bool(owner_note(text) or command(text))
 
-    def brain(self, stamp, until, session=None):
-        """The desktop's memory rules for one phone turn, without a model."""
-        from brain.workflow import Brain
-        from security.policy import Session
+    def plans(self, text):
+        """True when LYA's planner reads all of these words as jobs from her list."""
+        from brain import core
+        return core.plan(text, self.clock()) is not None
 
-        def no_model(messages):
-            raise RuntimeError('Saved notes never use a model.')
+    def brain(self, stamp, until, session=None, ask=None):
+        """The desktop's memory and planning rules for one phone turn. `ask` is used only to rewrite an unusual order."""
+        from security.policy import Session
 
         owner = store.get_owner_passkey(self.db_path)
         if not owner or binding(owner) != stamp:
@@ -150,9 +155,26 @@ class OwnerNotes:
         person = store.get_person(owner['person_id'], db_path=self.db_path)
         if not person:
             raise PermissionError('Owner changed.')
-        brain = Brain(Session(person['role'], 'Owner', secrets.token_hex(16), owner['person_id'], until, stamp),
-                      approve=lambda *request: False, client=no_model, local_client=no_model,
-                      db_path=self.db_path, clock=self.clock)
+        return self.joined(Session(person['role'], 'Owner', secrets.token_hex(16), owner['person_id'], until, stamp), session, ask)
+
+    def joined(self, who, session, ask=None):
+        from brain.workflow import Brain, ModelUnavailable
+
+        def no_model(messages):
+            raise RuntimeError('Saved notes never use a model.')
+
+        def rewrite(messages):
+            try:
+                return ask(messages)
+            except (InterruptedError, PermissionError):
+                raise
+            except Exception:  # Also when there is no `ask`.
+                raise ModelUnavailable('The planner has no model just now.') from None
+
+        # The five-minute approval also covers taking back a note. Everything else that needs its own approval is refused.
+        brain = Brain(who, approve=lambda action, text, owner: action == 'memory_write' and text.startswith('undo: '),
+                      client=no_model, local_client=no_model, db_path=self.db_path, clock=self.clock)
+        brain.ask_public_model = rewrite
         brain.skill_state = self.skill_state
         if session is not None:  # "Undo that" needs the earlier turns. They end with the phone session.
             brain.librarian = session.setdefault('librarian', brain.librarian)
@@ -161,34 +183,88 @@ class OwnerNotes:
         brain.core.place = 'phone'
         return brain
 
-    def respond(self, text, stamp, until, cancelled, session=None):
+    def respond(self, text, stamp, until, cancelled, session=None, ask=None):
         from brain.librarian import command
         if command(text).startswith('connect'):
-            return 'Say that to LYA on the laptop. It needs your approval there.'
-        answer = self.brain(stamp, until, session).respond(text, cancelled)
+            return ON_LAPTOP
+        brain = self.brain(stamp, until, session, ask)
+        before = brain.core.done
+        answer = brain.respond(text, cancelled)
         rings = answer.route == 'reminders' and self.skill_state.get('id')  # Set only when one was just saved or moved.
-        return answer.text + (' It will ring on the laptop while LYA is open there, not on this phone.' if rings else '')
+        return answer.text + RINGS if rings else self.where_it_rings(answer.text, brain.core, before) if answer.route == 'core' else answer.text
 
-    def aside(self, text, session, check, about_owner=()):
-        """Check the owner's notes before the chat model answers, and save what is useful."""
+    @staticmethod
+    def where_it_rings(text, core, before):
+        """Add that the laptop rings, if the planner saved or moved a reminder in this turn. A question stays last."""
+        new = [step for entry in core.done if not any(entry is old for old in before) for step in entry['steps']]
+        saved = any(step['name'] == 'reminder' and (step['undo'] or {}).keys() & {'added', 'moved'} for step in new)
+        return text + RINGS if saved and not text.endswith('?') else text
+
+    def order(self, brain, text, check, verified):
+        """Do what the planner understands. None means that the words are for another part of LYA."""
+        core = brain.core
+        waiting, before = core.waiting, core.done
+        wanted = core.wants(text)
+        if not wanted:
+            return None
+        kind, detail = wanted
+        if not verified and kind != 'no' and not (kind == 'steps' and core.open_to_all(detail)):
+            if kind in ('why', 'again', 'proof') and not detail and not core.done:
+                return None  # "Why did you do that?" is about the talk.
+            core.waiting = waiting
+            return VERIFY
+        try:
+            reply = core.run(wanted, text, check, [])
+        except PermissionError:
+            if self.clock() >= brain.session.verified_until:
+                raise
+            return ON_LAPTOP
+        except InterruptedError:
+            raise
+        except Exception:  # A busy or damaged store must not end the phone call.
+            return 'I could not finish that just now. Please check it on the laptop.'
+        return reply and self.where_it_rings(reply[0], core, before)
+
+    def aside(self, text, session, check, about_owner=(), ask=None):
+        """Do the owner's orders and check their notes before the chat model answers, and save what is useful."""
         from brain import filing
         if filing.SECRET.search(text):
             return Aside('That looks like a password or key, so I did not save it or send it to chat. '
                          'To keep it in Bitwarden, say "save a secret" to LYA on the laptop.')
         if self.clock() >= session['owner_until']:
-            return self.unverified(text, session, about_owner)
-        brain = self.brain(session['stamp'], session['owner_until'], session)
+            from security.policy import Session
+            done = self.order(self.joined(Session(id='guest'), session), text, check, False)
+            return Aside(done) if done else self.unverified(text, session, about_owner)
+        brain = self.brain(session['stamp'], session['owner_until'], session, ask)
         try:
+            done = self.order(brain, text, check, True)
+            if done:
+                return Aside(done)
             found = brain.look_up(text, check)
             if found and found.complete:
                 return Aside(found.text)
-            filed = brain.file(text, check)
+            unusual = ask is not None and brain.may_ask_model(text)
+            filed = None if unusual and brain.core.order(text) else brain.file(text, check)
+            if filed and filed.local:
+                return Aside(filed.text)
+            if unusual and not found and not (filed and filed.new) and brain.core.unclear(text):
+                done = self.rewritten(brain, text, check)
+                if done:
+                    return Aside(done)
         except PermissionError:
             return Aside(VERIFY)  # The approval ended during this turn.
-        if filed and filed.local:
-            return Aside(filed.text)
         saved = bool(filed and filed.new)
         return Aside(before=found.text if found else '', after=filed.text if saved else '', saved=saved)
+
+    @staticmethod
+    def rewritten(brain, text, check):
+        """An order in unusual words, after the chat model put it in LYA's own. She asks before any change."""
+        from brain.workflow import ModelUnavailable
+        try:
+            reply = brain.core.translate(text, check, [])
+        except ModelUnavailable:
+            return None
+        return reply and reply[0]
 
     def unverified(self, text, session, about_owner):
         """Say what is missing, without opening any note."""

@@ -11,7 +11,7 @@ Read [the current project brain](../lya-project-brain.md) and [owner requirement
 | Free live voice trial | [Setup, limits, privacy and checks](../review/2026-12-23-live-voice/README.md) |
 | iPhone reminders | [What to type, how it rings, limits and results](../review/2026-12-24-iphone-reminders/README.md) |
 | Skills and reminders | [What to say, how times are read, limits and adding a skill](../review/2026-12-24-reminders/README.md) |
-| Jarvis Core: the biggest task | [What the real projects do, what LYA lacks and the building order](plans/LYA_JARVIS_CORE.md). Stage 1 is built: [what to say, results and limits](../review/2026-12-24-jarvis-core/README.md) |
+| Jarvis Core: the biggest task | [What the real projects do, what LYA lacks and the building order](plans/LYA_JARVIS_CORE.md). Stage 1 is built: [what to say, results and limits](../review/2026-12-24-jarvis-core/README.md), also [on the phone](../review/2026-12-24-jarvis-phone/README.md) |
 | Automatic memory: where LYA files things and how she looks them up | [Places, phrases, setup, results and limits](../review/2026-12-24-automatic-memory/README.md). [What counts as small talk](../review/2026-12-24-casual-notes/README.md) |
 | About me: facts chat may use | [How to use it, what is shared and limits](../review/2026-12-23-about-me/README.md) |
 | What LYA keeps or forgets | [How it decides, training and results](../review/2026-12-23-smart-forgetting/README.md) |

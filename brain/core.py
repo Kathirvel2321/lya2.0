@@ -268,6 +268,10 @@ class Core:
     def alone(self, step, text):
         """True when a single step is not already handled by an exact command elsewhere."""
         low = text.strip().casefold()
+        if self.place != 'laptop' and step.name in ('time', 'tasks', 'volume', 'open'):
+            return True  # The exact commands belong to the laptop.
+        if self.place != 'laptop' and step.name == 'search':
+            return bool(abilities.START.match(clean(text)))  # "Search for ..." is public research there.
         if step.name == 'reminder':
             wanted = step.args['request']
             if any(form.fullmatch(clean(tidy(text))) for form in (abilities.SET_FOR, abilities.MOVE_TO)) or SPOKEN_CLOCK.search(text):
@@ -309,7 +313,7 @@ class Core:
         if max(Counter((step.name, step.words.casefold()) for step in steps).values()) > TWICE:
             return 'You asked for the same thing more than twice. Nothing was done.', 'core'
         if self.place != 'laptop' and any(step.name in HANDS for step in steps):
-            return 'I can only change the volume or open things when you ask me on the laptop. Nothing was done.', 'core'
+            return self.without_hands(steps, asked, check, stages)
         # Every permission comes first, so a refusal in the middle cannot leave a half-done job.
         person, looked = self.brain.session.person_id, set()
         for step in steps:
@@ -340,6 +344,23 @@ class Core:
                 said.append(outcome.text)
         failed = all(outcome.state == 'failed' for _, outcome in results)
         return ' '.join(said), 'blocked' if failed else 'core'
+
+    def without_hands(self, steps, asked, check, stages, left=()):
+        """Away from the laptop: say what cannot be done there, and keep the rest of the request."""
+        cannot = 'I open apps and change the volume only when you ask me on the laptop.'
+        if left:
+            cannot += f" I cannot do this part yet: {joined([quoted(part) for part in left])}."
+        rest = [step for step in steps if step.name not in HANDS]
+        if not rest or any(re.search(rf'\b{IT}\b', step.words, re.I) for step in rest):  # "It" may be what was not opened.
+            return f'{cannot} Nothing was done.', 'core'
+        if any(ABILITIES[step.name].changes and not looks(step) for step in rest):
+            return self.ask(rest, asked, f"{cannot} I can do this: {joined([step.words for step in rest], MOST)}. Should I do that?")
+        said, route = self.do(rest, asked, check, stages)
+        return f'{cannot} {said}', route
+
+    def open_to_all(self, steps):
+        """True when nothing of the owner's is read or changed, so no approval is needed."""
+        return all(step.name == 'time' or step.name in HANDS and self.place != 'laptop' for step in steps)
 
     def attempt(self, turn, step):
         try:
@@ -554,6 +575,8 @@ class Core:
 
     def partly(self, steps, left, text, check, stages):
         """Some parts are orders LYA knows and some are not. Say so, instead of doing half of it silently."""
+        if self.place != 'laptop' and any(step.name in HANDS for step in steps):
+            return self.without_hands(steps, text, check, stages, left)
         if self.brain.may_ask_model(text):
             from brain.workflow import ModelUnavailable
             try:
@@ -575,7 +598,8 @@ class Core:
         steps = self.read(answer, text)
         if not steps:
             return None
-        if not any(ABILITIES[step.name].changes and not looks(step) for step in steps):
+        if (not any(ABILITIES[step.name].changes and not looks(step) for step in steps)
+                or self.place != 'laptop' and any(step.name in HANDS for step in steps)):
             return self.do(steps, text, check, stages)
         return self.ask(steps, text, f"I understood: {joined([step.words for step in steps], MOST)}. Should I do it?")
 

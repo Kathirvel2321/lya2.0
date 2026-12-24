@@ -86,7 +86,7 @@ Your own words win: "always", "forever", "for two weeks" and "until Friday". Cor
 
 ## Asking from the phone
 
-On the phone, choose **Verify owner** in Connection first. That approval lasts five minutes. During it LYA also saves useful things and checks your notes by herself, and "undo that" takes the last one back. Removing, limiting and correcting notes stays on the desktop. LYA refuses notes that look like passwords, PINs, keys or card numbers. This check uses patterns, so it can miss an unusual secret.
+On the phone, choose **Verify owner** in Connection first. That approval lasts five minutes. During it LYA also saves useful things and checks your notes by herself, and "undo that" takes the last one back. [Tasks, reminders and the diary](../../review/2026-12-24-jarvis-phone/README.md) work there too. Removing, limiting and correcting notes stays on the desktop. LYA refuses notes that look like passwords, PINs, keys or card numbers. This check uses patterns, so it can miss an unusual secret.
 
 These requests follow fixed rules and never go to a chat model. Facts you approved in About me are the only exception, and only for ordinary chat. Only the phrases above and close variants are recognized. Other wording is an ordinary message. LYA answers it from your notes when they hold the answer, and otherwise it goes to the chat provider.
 

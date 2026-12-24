@@ -1,6 +1,6 @@
 # Jarvis Core, stage 1: plan, act, check
 
-Built on 24 December 2026 after the owner said "Build stage 1". It is stage 1 of [the Jarvis Core plan](../../docs/plans/LYA_JARVIS_CORE.md). It works in the desktop conversation, spoken or typed. Phone Chat does not use it yet.
+Built on 24 December 2026 after the owner said "Build stage 1". It is stage 1 of [the Jarvis Core plan](../../docs/plans/LYA_JARVIS_CORE.md). It works in the desktop conversation, spoken or typed, and in [Phone Chat](../2026-12-24-jarvis-phone/README.md) without the apps and the volume.
 
 ## What to say
 

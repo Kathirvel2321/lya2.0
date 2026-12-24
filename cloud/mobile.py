@@ -443,13 +443,17 @@ class Connection:
             from brain import website_action
             website_text = re.sub(r'^\s*(?:private|secret):\s*', '', text, flags=re.I)
             website = website_action.parse(website_text)
+            if website is not None and self.owner_notes is not None and self.owner_notes.plans(text):
+                website = None  # "Open Chrome and search for ..." names an app, not a website.
         shared=re.match(r'^shared memory\b',text.strip(),re.I) is not None
         with (self.links.turn() if self.links and not shared else nullcontext(),
               self.job(token,request_id,shared_digest=digest(text) if shared else None) as (s,cancel)):
             with self.lock:
                 self.session(token)
                 if cancel.is_set():raise InterruptedError('Cancelled.')
-                if shared or website is not None:s['history'].clear()
+                if shared or website is not None:
+                    s['history'].clear()
+                    if 'core' in s:s['core'].waiting=None  # A later "yes" must not answer an older question.
                 system=('You are LYA. Give a direct, helpful answer. This is public conversation only. '
                 'No tools, private memories, files, cameras or web search are connected to this phone route. '
                 'Never claim you executed an action or saved a fact. Say clearly when a requested action is unavailable.')
@@ -469,14 +473,16 @@ class Connection:
                 messages=[] if shared else messages_for(system,history,text.strip())
             personal=self.owner_notes is not None and not shared and website is None and self.owner_notes.wants(text)
             own=None
+            researching=research_mode(text) or ('smart' if needs_current_sources(text) else None)
+            ask=lambda plan:self.infer(plan,cancel)
             if self.owner_notes is not None and not (shared or website is not None or personal or known):
                 def check_notes():
                     with self.lock:
                         if self.session(token) is not s or cancel.is_set():raise InterruptedError('Cancelled.')
-                own=self.owner_notes.aside(text.strip(),s,check_notes,self.about_owner)
+                own=self.owner_notes.aside(text.strip(),s,check_notes,self.about_owner,None if researching else ask)
                 if own.saved:
                     messages[0]['content']+=' LYA is saving this message by herself. Reply to it normally and do not mention saving or memory.'
-            mode=None if shared or personal or known or own and own.answer else research_mode(text) or ('smart' if needs_current_sources(text) else None)
+            mode=None if shared or personal or known or own and own.answer else researching
             if website is not None:
                 from cloud.web_research import private_query
 
@@ -498,7 +504,7 @@ class Connection:
                 with self.lock:
                     if self.session(token) is not s or cancel.is_set():raise InterruptedError('Cancelled.')
                     fresh=self.clock()<s['owner_until']
-                answer=(self.owner_notes.respond(text.strip(),s['stamp'],s['owner_until'],cancel,s) if fresh else
+                answer=(self.owner_notes.respond(text.strip(),s['stamp'],s['owner_until'],cancel,s,ask) if fresh else
                         'Choose Verify owner in Connection, then ask me again. Your notes stay on the laptop.')
             elif known:answer=known
             elif own and own.answer:answer=own.answer
