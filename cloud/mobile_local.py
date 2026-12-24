@@ -1,6 +1,8 @@
 """Laptop-hosted phone chat and local English voice using the owner passkey."""
 import base64
 import ctypes
+from dataclasses import dataclass
+import datetime
 from functools import partial
 import json
 import secrets
@@ -103,25 +105,39 @@ def stream_speech(text, cancelled):
         yield base64.b64encode(as_wav(pcm)).decode('ascii')
 
 
+VERIFY = 'Choose Verify owner in Connection, then ask me again. Your notes stay on the laptop.'
+
+
+@dataclass
+class Aside:
+    """What LYA's own notes add to one phone turn. None of it is sent to the chat model."""
+    answer: str = ''  # A complete answer. No model is asked.
+    before: str = ''  # A matching note, shown above the model's answer.
+    after: str = ''   # What was saved, shown below it.
+    saved: bool = False
+
+
 class OwnerNotes:
     """Saved notes for the phone, in the same encrypted store as the desktop.
 
-    Only parsed memory requests arrive here, after a fresh Verify owner. No model
-    is attached, so a note cannot reach the chat provider.
+    Notes are read and written only after a fresh Verify owner. No model is
+    attached, so a note cannot reach the chat provider.
     """
     def __init__(self, db_path=None, clock=time.time):
         self.db_path, self.clock = db_path, clock
         self.skill_state = {}  # A skill's open question, such as "When should I remind you?".
 
     def wants(self, text):
+        from brain.librarian import command
         from brain.spoken_memory import owner_note
         from skills import registry
         if registry.find(text, self.clock(), self.skill_state):
             return True
         self.skill_state.clear()
-        return owner_note(text)
+        return bool(owner_note(text) or command(text))
 
-    def respond(self, text, stamp, until, cancelled):
+    def brain(self, stamp, until, session=None):
+        """The desktop's memory rules for one phone turn, without a model."""
         from brain.workflow import Brain
         from security.policy import Session
 
@@ -138,9 +154,58 @@ class OwnerNotes:
                       approve=lambda *request: False, client=no_model, local_client=no_model,
                       db_path=self.db_path, clock=self.clock)
         brain.skill_state = self.skill_state
-        answer = brain.respond(text, cancelled)
+        if session is not None:  # "Undo that" needs the earlier turns. They end with the phone session.
+            brain.librarian = session.setdefault('librarian', brain.librarian)
+            brain.librarian.brain = brain
+        return brain
+
+    def respond(self, text, stamp, until, cancelled, session=None):
+        from brain.librarian import command
+        if command(text).startswith('connect'):
+            return 'Say that to LYA on the laptop. It needs your approval there.'
+        answer = self.brain(stamp, until, session).respond(text, cancelled)
         rings = answer.route == 'reminders' and self.skill_state.get('id')  # Set only when one was just saved or moved.
         return answer.text + (' It will ring on the laptop while LYA is open there, not on this phone.' if rings else '')
+
+    def aside(self, text, session, check, about_owner=()):
+        """Check the owner's notes before the chat model answers, and save what is useful."""
+        from brain import filing
+        if filing.SECRET.search(text):
+            return Aside('That looks like a password or key, so I did not save it or send it to chat. '
+                         'To keep it in Bitwarden, say "save a secret" to LYA on the laptop.')
+        if self.clock() >= session['owner_until']:
+            return self.unverified(text, session, about_owner)
+        brain = self.brain(session['stamp'], session['owner_until'], session)
+        try:
+            found = brain.look_up(text, check)
+            if found and found.complete:
+                return Aside(found.text)
+            filed = brain.file(text, check)
+        except PermissionError:
+            return Aside(VERIFY)  # The approval ended during this turn.
+        if filed and filed.local:
+            return Aside(filed.text)
+        saved = bool(filed and filed.new)
+        return Aside(before=found.text if found else '', after=filed.text if saved else '', saved=saved)
+
+    def unverified(self, text, session, about_owner):
+        """Say what is missing, without opening any note."""
+        from brain import filing
+        from storage import places
+        asked = filing.question(text)
+        if asked:
+            # The model may answer from facts the owner approved for it. It must not guess the others.
+            approved = any(asked.words & set(filing.words_of(fact)) for fact in about_owner)
+            return Aside(VERIFY if asked.recall and (asked.words or asked.kind) and not approved else '')
+        today = datetime.date.fromtimestamp(self.clock())
+        if session.get('told') or not filing.sort(text, today, (), 'any'):
+            return Aside()
+        try:
+            on = places.choices(self.db_path).get('automatic') != 'off'
+        except Exception:
+            on = False
+        session['told'] = True  # Once in each phone session is enough.
+        return Aside(after='I did not save that. Choose Verify owner in Connection if you want me to keep such things.' if on else '')
 
 
 class ExistingOwner:

@@ -16,7 +16,8 @@ from brain import about_me, retention, spoken_memory
 
 MODEL = Path(__file__).with_name('filing_model.json')
 SURE = 0.8            # A sentence is a personal fact only above this chance.
-SURE_BASIC = 0.5      # Enough when About me also knows the topic, such as studies or likes.
+SURE_BASIC = 0.5      # Enough for a topic About me knows, such as studies, and for family, health or money,
+                      # where a missed sentence would go to chat.
 MAX_ITEMS, MAX_CHARS = 3, 340  # One dated Obsidian line must stay under 400 characters.
 
 LAPTOP, OBSIDIAN, NOTION, BITWARDEN = 'locked notes', 'Obsidian', 'Notion', 'Bitwarden'
@@ -85,6 +86,8 @@ SOON = re.compile(r"\b(?:today|tonight|tomorrow|day after tomorrow|(?:next )?(?:
 PASSING = re.compile(r"^(?:i|we)(?:'m| am|'re| are| was| were| feel| felt)(?: (?:so|very|really|too|a (?:bit|little)|just|still|now|feeling|also))* "
                      r"(?:bored|tired|sleepy|hungry|thirsty|busy|happy|sad|angry|lazy|late|excited|confused|stressed|free|fine|okay|ready|"
                      r"looking|asking|talking|thinking|waiting|listening|sitting|standing|walking|telling|speaking)\b|"
+                     r"^my \w+ (?:is|are)(?: just| still| now)* (?:calling|sleeping|cooking|laughing|watching|sitting|standing|eating|shouting|talking|singing|"
+                     r"playing|crying|waiting|asking|resting|reading|here|there|outside|funny|right|wrong)\b|"
                      r"^(?:the|that|this|your|my) idea (?:is|was|sounds|looks) (?:so |very |really |not )?(?:good|bad|nice|great|cool|awesome|wrong|fine|okay|better|crazy)\b", re.I)
 # What only happened today is small talk, unless it is an appointment or changes something.
 MOMENT = re.compile(r"\b(?:today|tonight|this (?:morning|afternoon|evening)|last night|yesterday|(?:right|just) now)\b", re.I)
@@ -154,6 +157,7 @@ def about_owner(text, today):
     if moment:
         return bool(MATTERS.search(text)) and chance >= SURE_BASIC
     lasting = retention.ALWAYS.search(retention.clean(text)) and about_me.FIRST.match(text)
+    lasting = lasting or any(pattern.search(text) for pattern in (about_me.DETAILS, *about_me.CHECKED.values()))
     vague = re.search(r"\b(?:it|this|that|these|those|something|anything|more)$|^i (?:\w+ )?(?:it|this|that)\b", text, re.I)
     return chance >= SURE or not vague and chance >= SURE_BASIC and bool(lasting or about_me.BASIC.match(text))
 

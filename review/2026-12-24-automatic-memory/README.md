@@ -2,7 +2,7 @@
 
 You talk normally. LYA decides whether something is worth keeping, what kind it is and where it belongs. Before she answers a question, she looks in your own notes. Nobody has to say "store this in Obsidian".
 
-This works in the desktop after you verify with your phone. It is on by default.
+This works in the desktop after you verify with your phone, and in [Phone Chat](#in-phone-chat) after Verify owner. It is on by default.
 
 ## Where each thing goes
 
@@ -37,6 +37,16 @@ One thousand locked notes and one thousand Obsidian lines took 2.5 MB on the lap
 | "Stop saving automatically" / "Start saving automatically" | Turns it off or on. "Remember that" always works |
 | "Connect Notion" / "Connect Backblaze" | Asks your phone once, then uses it. "Disconnect ..." stops |
 
+## In Phone Chat
+
+Choose **Verify owner** in Connection first. It lasts five minutes. Then everything above works by voice or typing, in the same places as the desktop.
+
+- After the five minutes, LYA saves nothing and opens no note. A question that only your notes can answer gets "Choose Verify owner". Other questions go to chat as before, and so do private sentences.
+- Passwords and keys are held back even without Verify owner.
+- "Undo that" works for things saved in the same phone session, which ends after 15 minutes or when you sign out.
+- "Connect Notion" and "Connect Backblaze" must be said on the laptop. Disconnecting works from the phone.
+- "Stop saving automatically" applies to the phone and the desktop together.
+
 ## Connect Notion and Backblaze
 
 Double-click `connect-lya-storage.cmd` in the LYA folder and choose a number. It explains each step, hides the keys while you paste them, checks them and keeps them in Windows Credential Manager. Then say "connect Notion" or "connect Backblaze" to LYA.
@@ -50,12 +60,12 @@ Backblaze also needs the daily backup, because its passphrase protects the copy.
 - **Ordinary conversation still goes to your chat provider**, including the sentence she files. Only private sentences and secrets are held back.
 - **Backblaze copies stay until you delete them there.** Something you asked LYA to forget can remain in an older copy.
 - Obsidian lines are only added at the end of a note. Your own text is never changed. "Undo that" removes only the line LYA added.
-- Phone Chat, the iPhone app and the live voice trial do not do this yet. Older notes are not moved.
+- The iPhone app and the live voice trial do not do this yet. Older notes are not moved.
 - English only. Other languages are treated as ordinary talk.
 
 ## How well she sorts
 
-[Fixed phrases](../../brain/filing.py) and a 40 KB table of word weights run on the laptop. The table was trained on [invented sentences](../../tools/filing_examples.txt) and does not learn from your notes.
+[Fixed phrases](../../brain/filing.py) and a 42 KB table of word weights run on the laptop. The table was trained on [invented sentences](../../tools/filing_examples.txt) and does not learn from your notes.
 
 | List | Useful messages kept | Ordinary messages saved by mistake |
 | --- | --- | --- |
@@ -63,8 +73,10 @@ Backblaze also needs the daily backup, because its passphrase protects the copy.
 | [Written before tuning, scored at the end](sealed.txt) | 44 of 49 | 0 of 48 |
 | [Everyday moments](sealed-moments.txt) | 14 of 15 | 2 of 30 |
 | [Spoken style without punctuation](sealed-spoken.txt) | 13 of 13 | 2 of 10 |
+| [Family, health and money](sealed-private.txt) | 6 of 12 | 0 of 10 |
+| [The same topics after a fix](sealed-private-2.txt) | 11 of 12 | 1 of 10 |
 
-These are first scores on each list. The last two lists exist because the first two missed problems: 17 of 40 passing moments such as "I am bored today" were saved as facts, and "I have an idea the robot could water the plants" was missed without its comma. The mistakes in the last two lists were then fixed as well, so the command below shows none of them. The developer wrote every list, so real speech will find more mistakes. Say "undo that" for a wrong one and "remember that ..." for a missed one.
+These are first scores on each list. The later lists exist because the first two missed problems: 17 of 40 passing moments such as "I am bored today" were saved as facts, "I have an idea the robot could water the plants" was missed without its comma, and private news such as "my sister is pregnant" went to chat as ordinary talk. Several of these mistakes were then fixed, so the command below can show better numbers. A private sentence she does not recognize still goes to the chat provider. The developer wrote every list, so real speech will find more mistakes. Say "undo that" for a wrong one and "remember that ..." for a missed one.
 
 ```bash
 python review/2026-12-24-automatic-memory/check.py sealed-spoken
@@ -73,5 +85,6 @@ python review/2026-12-24-automatic-memory/check.py sealed-spoken
 ## Checks
 
 - [Tests](../../test_automatic_memory.py) use a fake owner, temporary folders, and pretend Notion and Backblaze services. They cover each place, undo, updates, secrets, guests, private mode, failures, restarts, unsafe file names, public buckets, a wrong passphrase, and bringing everything back with another Windows key.
-- With 1,000 locked notes and 1,000 Obsidian lines on a cloud Linux machine, looking up an answer took about 0.06 seconds and filing a project line 0.004 seconds.
-- **Not tested:** the real Notion and Backblaze services, Windows, the setup tool on Windows, the Obsidian app, real speech and the owner's own notes.
+- Phone Chat has its own tests for speech, sessions, the five-minute limit, a model that is down, and what reaches the chat provider.
+- With 1,000 locked notes and 1,000 Obsidian lines on a cloud Linux machine, looking up an answer took about 0.06 seconds. A phone turn needed at most 0.12 seconds before the chat model.
+- **Not tested:** the real Notion and Backblaze services, Windows, a real iPhone, the setup tool on Windows, the Obsidian app, real speech and the owner's own notes.

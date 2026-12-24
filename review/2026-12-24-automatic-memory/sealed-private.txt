@@ -1,0 +1,23 @@
+# Family, health and money news, written on 2026-12-24 before the sorter learned such news. Used once.
+Personal | my cousin had a miscarriage
+Personal | my father was admitted for a bypass
+Personal | my aunt has thyroid problems
+Personal | I have been diagnosed with sleep apnea
+Personal | my brother failed his exams
+Personal | my grandmother passed away in June
+Personal | I am taking tablets for blood pressure
+Personal | my sister left her husband
+Personal | I lost my job
+Personal | my mother has gallstones
+Personal | I am in debt
+Personal | my friend tried to hurt himself
+- | my brother is calling me
+- | my friend is laughing
+- | my mother is cooking dinner
+- | my sister said hello
+- | my friend asked the same thing
+- | I am sick of this error
+- | my dad is watching TV
+- | my friend is sitting next to me
+- | my cousin is here
+- | that joke was sick

@@ -163,7 +163,7 @@ class Brain:
         """Automatic filing works only for the owner who signed in with their phone."""
         return bool(self.session.owner_binding and self.session.role == 'admin' and self._identified())
 
-    def _look_up(self, text, check):
+    def look_up(self, text, check):
         """Check the owner's own notes before anything else answers. Return None when they do not help."""
         from brain import filing
         if not self._files_itself() or filing.question(text) is None:
@@ -177,7 +177,7 @@ class Brain:
         except Exception:
             return None  # A damaged or busy place must not stop ordinary conversation.
 
-    def _file(self, text, check):
+    def file(self, text, check):
         """Save what is useful in an ordinary statement. Return None for ordinary talk."""
         if not self._files_itself() or self.private_mode or not self.librarian.on():
             return None
@@ -844,7 +844,7 @@ class Brain:
                 from brain import filing
                 if filing.SECRET.search(text):
                     private_request = True
-                    return result(self._file(text, check).text if self.librarian.on() else
+                    return result(self.file(text, check).text if self.librarian.on() else
                                   'That looks like a password or key, so I did not send it to chat.', 'filing')
             if re.search(r'\b(my|saved)\b.*\b(password|secret|api[ _-]?key|credential)\b', low):
                 return result("I can't reveal secrets through chat. Use a protected vault action with fresh authorization.", "blocked")
@@ -944,7 +944,7 @@ class Brain:
                 return result("That action is not connected in this brain route. Nothing was changed.", "blocked")
 
             if re.search(r'\bwhat did i say about\b', low):
-                own_notes = self._look_up(text, check)
+                own_notes = self.look_up(text, check)
                 if own_notes and own_notes.complete:
                     private_request = True
                     return result(own_notes.text, 'own-notes')
@@ -962,7 +962,7 @@ class Brain:
                 matching = [row for row in records if wanted in (re.sub(r'\W|_', '', row['key'].casefold()),
                                                                  re.sub(r"['’]s\b|\W|_", '', row['key'].casefold()))]
                 if not matching:
-                    own_notes = self._look_up(text, check)
+                    own_notes = self.look_up(text, check)
                     if own_notes and own_notes.complete:
                         return result(own_notes.text, 'own-notes')
                     return result("I'm not sure — I don't have that saved.", "abstain")
@@ -1106,10 +1106,10 @@ class Brain:
                 scope = turn.project or project_memory.latest_project(owner_id, db_path=self.db_path, now=now,
                                                                       legacy=turn.action == 'recap')
                 check()
-                own_notes = None if writing_note or scope and turn.action == 'start' else self._look_up(text, check)
+                own_notes = None if writing_note or scope and turn.action == 'start' else self.look_up(text, check)
                 if not scope and own_notes and own_notes.complete and not own_notes.missing:
                     return result(own_notes.text, 'own-notes')
-                if not scope and turn.action == 'capture' and (filed := self._file(text, check)):
+                if not scope and turn.action == 'capture' and (filed := self.file(text, check)):
                     return result(filed.text, 'filing')  # Project updates stay on the laptop, as before.
                 if not scope:
                     message = ('Which project is that for? Name the project when you repeat the update.' if writing_note
@@ -1154,11 +1154,11 @@ class Brain:
                 return result(f'Saved project context for {scope}\n\n' + project_memory.format_notes(rows),
                               'project-memory', rows)
 
-            own_notes = own_notes or self._look_up(text, check)
+            own_notes = own_notes or self.look_up(text, check)
             if own_notes and own_notes.complete:
                 private_request = True  # The owner's words never become model input or chat history.
                 return result(own_notes.text, 'own-notes')
-            filed = self._file(text, check)
+            filed = self.file(text, check)
             if filed and not (filed.new or filed.local):
                 filed = None  # Nothing worth saying.
             if filed and filed.local:

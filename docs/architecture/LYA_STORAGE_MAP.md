@@ -1,6 +1,6 @@
 # What LYA stores, for whom, where and how
 
-This is the current rule for private information. The laptop's encrypted store is its home, and copies leave the laptop only after encryption. In the phone-verified desktop, LYA [files things by herself](../../review/2026-12-24-automatic-memory/README.md): private facts here, project news in Obsidian, ideas and lists in Notion once connected. Synthetic note copies in Obsidian, Notion and Telegram stay separate, as described in [storage without Oracle](../../cloud/portable_notes/README.md).
+This is the current rule for private information. The laptop's encrypted store is its home, and copies leave the laptop only after encryption. In the phone-verified desktop and in Phone Chat after Verify owner, LYA [files things by herself](../../review/2026-12-24-automatic-memory/README.md): private facts here, project news in Obsidian, ideas and lists in Notion once connected. Synthetic note copies in Obsidian, Notion and Telegram stay separate, as described in [storage without Oracle](../../cloud/portable_notes/README.md).
 
 ## Whose information
 
@@ -86,9 +86,9 @@ Your own words win: "always", "forever", "for two weeks" and "until Friday". Cor
 
 ## Asking from the phone
 
-On the phone, choose **Verify owner** in Connection first. That approval lasts five minutes. Removing, limiting and correcting notes stays on the desktop. LYA refuses notes that look like passwords, PINs, keys or card numbers. This check uses patterns, so it can miss an unusual secret.
+On the phone, choose **Verify owner** in Connection first. That approval lasts five minutes. During it LYA also saves useful things and checks your notes by herself, and "undo that" takes the last one back. Removing, limiting and correcting notes stays on the desktop. LYA refuses notes that look like passwords, PINs, keys or card numbers. This check uses patterns, so it can miss an unusual secret.
 
-These requests follow fixed rules and never go to a chat model. Facts you approved in About me are the only exception, and only for ordinary chat. Only the phrases above and close variants are recognized. Other wording is an ordinary question, which goes to the chat provider.
+These requests follow fixed rules and never go to a chat model. Facts you approved in About me are the only exception, and only for ordinary chat. Only the phrases above and close variants are recognized. Other wording is an ordinary message. LYA answers it from your notes when they hold the answer, and otherwise it goes to the chat provider.
 
 ## Still open
 

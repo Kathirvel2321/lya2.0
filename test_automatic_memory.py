@@ -15,8 +15,10 @@ from urllib.parse import unquote, urlsplit
 from cryptography.fernet import Fernet
 
 from test_body_memory_hearing import ORIGIN, Fixture
-from brain import filing, librarian, notes, obsidian
+from brain import about_me, filing, librarian, notes, obsidian
 from brain.workflow import ModelUnavailable
+from cloud import mobile_local
+from cloud.mobile import digest
 from security import vault
 from security.owner_push import binding
 from security.policy import Session
@@ -159,7 +161,7 @@ class FilingTests(Home):
         for text in ('My mother has zorblatitis and takes insulin', "I decided to lend my sister's flumbox money", 'My salary is 47000 rupees'):
             answer = self.say(text)
             self.assertEqual(answer.route, 'filing')
-            self.assertIn('Kept only on this laptop', answer.text)
+            self.assertIn('Kept only on the laptop', answer.text)
         for text in ('My wifi password is quibble99', 'the pin for my card is 4421', 'my key is gsk_zorblat1234567890'):
             answer = self.say(text)
             self.assertEqual(answer.route, 'filing')
@@ -422,6 +424,126 @@ class BackblazeTests(Home):
         self.assertIsNone(self.run_due())
 
 
+class PhoneChatTests(Home):
+    """The same memory through LYA Phone Chat, which has its own path to the chat model."""
+    def setUp(self):
+        super().setUp()
+        self.app = mobile_local.create_app(ORIGIN, 'GROQ_API_KEY', self.db, voice=True)
+        self.app.infer = lambda messages, cancelled: self.model(messages)
+        self.app.clock = self.app.owner_notes.clock = lambda: self.now
+        self.spoken, self.count = [], 0
+        self.app.speaker = lambda text, cancelled: self.spoken.append(text) or ''
+        self.sign_in()
+
+    def sign_in(self, token='a' * 43, verified=True):
+        self.token = token
+        self.app.sessions[digest(token)] = dict(
+            until=self.now + 900, credential='fake', stamp=binding(self.passkey), active=None,
+            history=[], used=set(), owner_until=self.now + 300 if verified else 0)
+
+    @property
+    def session(self):
+        return self.app.sessions[digest(self.token)]
+
+    def ask(self, text, spoken=False):
+        self.count += 1
+        return self.app.chat(self.token, f'{self.count:032x}', text, spoken)['text']
+
+    def test_phone_files_and_answers_like_the_desktop(self):
+        self.assertEqual(self.ask('We decided to use zorblat motors for my robot arm project', spoken=True),
+                         'Mock reply.\n\nSaved in Obsidian, under Robot arm. Say "undo that" if you do not want it.')
+        self.assertIn('Say "undo that"', self.spoken[-1])
+        self.assertIn('do not mention saving', self.sent[-1][0]['content'])
+        self.assertEqual(self.ask('the next step is to test the gripper'), 'Mock reply.\n\nSaved in Obsidian, under Robot arm.')
+        self.ask('My exam is tomorrow')
+        self.sent.clear()
+        self.assertIn('zorblat motors', self.ask('what did we decide about the robot arm'))
+        self.assertIn('test the gripper', self.ask("What's the next step for the robot arm?"))
+        self.assertIn('exam is tomorrow', self.ask('When is my exam?'))
+        self.assertIn("don't have that saved", self.ask('Where did I put my flumbox?'))
+        self.assertEqual(self.sent, [])
+        self.assertIn('zorblat motors', self.say('What did we decide about the robot arm?').text)  # Shared with the desktop.
+        self.assertIn('in your locked notes', self.ask('where did you save that?'))
+        self.assertIn('Undone', self.ask('undo that'))
+        self.assertEqual(self.locked(), [])
+        self.assertEqual(self.ask('Tell me a joke'), 'Mock reply.')
+
+    def test_streamed_speech_says_the_same_as_the_screen(self):
+        packets = []
+        self.app.stream_speaker = lambda text, cancelled: self.spoken.append(text) or iter(['audio'])
+        self.app.chat(self.token, 'f' * 32, 'We decided to use zorblat motors', True, emit=packets.append)
+        self.assertIn('Saved in Obsidian, under Decisions', packets[0]['text'])
+        self.assertEqual((packets[0]['text'], packets[1]), (self.spoken[-1], {'audio': 'audio'}))
+        self.assertNotIn('Saved in Obsidian', str(self.session['history']))
+
+    def test_private_words_and_note_text_never_reach_the_chat_provider(self):
+        self.assertIn('Kept only on the laptop', self.ask('My mother has zorblatitis'))
+        self.assertIn('Bitwarden', self.ask('My wifi password is quibble99'))
+        self.assertEqual((self.sent, self.session['history']), ([], []))
+        self.say('The fix was to grease the flumbox headset')
+        self.sent.clear()
+        answer = self.ask('How do I fix a flumbox headset?')
+        self.assertTrue(answer.startswith('Your notes say: The fix was to grease') and answer.endswith('Mock reply.'), answer)
+        self.ask('Tell me more')
+        self.assertNotRegex(str(self.sent) + str(self.session['history']), 'grease|zorblatitis|quibble99')
+
+    def test_without_verify_owner_nothing_is_read_or_saved(self):
+        self.say('We decided to use zorblat motors for my robot arm project')
+        before = self.obsidian()
+        self.sent.clear()
+        self.sign_in('b' * 43, verified=False)
+        self.assertIn('Choose Verify owner', self.ask('What did we decide about the robot arm?'))
+        self.assertIn('Choose Verify owner', self.ask('undo that'))
+        self.assertIn('Bitwarden', self.ask('My wifi password is quibble99'))
+        self.assertEqual(self.sent, [])
+        self.assertIn('I did not save that. Choose Verify owner', self.ask('We decided to use quibble gears'))
+        self.assertNotIn('do not mention saving', self.sent[-1][0]['content'])
+        self.assertEqual(self.ask('My exam is on Friday'), 'Mock reply.')  # The hint comes once.
+        self.assertEqual((self.obsidian(), self.locked()), (before, []))
+        self.sign_in('c' * 43)
+        self.now += 301  # The five minutes are over.
+        self.assertIn('Choose Verify owner', self.ask('What did we decide about the robot arm?'))
+
+    def test_approved_facts_still_answer_without_verify_owner(self):
+        saved = notes.save(self.owner, 'college', 'my college is Zorblat Tech', 'permanent', db_path=self.db, now=self.now)
+        about_me.approve(self.owner, 'Groq', {saved['id']: 'my college is Zorblat Tech'}, db_path=self.db, now=self.now)
+        self.sign_in('b' * 43, verified=False)
+        self.assertEqual(self.ask('What is my college?'), 'Mock reply.')
+        self.assertIn('Zorblat Tech', str(self.sent))
+
+    def test_sessions_choices_and_failures(self):
+        self.ask('I learned that flumboxes need grease')
+        first = self.token
+        self.sign_in('b' * 43)
+        self.assertIn('have not saved anything', self.ask('undo that'))  # Another phone session cannot undo it.
+        self.token = first
+        self.assertIn('Undone', self.ask('undo that'))
+        self.assertIn('on the laptop', self.ask('connect Notion'))
+        self.ask('stop saving automatically')
+        self.now += 10
+        self.assertEqual(self.say('We decided to use zorblat motors').text, 'Mock reply.')  # The desktop follows the phone.
+        self.say('start saving automatically')
+        self.now += 10
+
+        def offline(messages, cancelled):
+            raise RuntimeError('offline')
+        self.app.infer = offline
+        self.assertEqual(self.ask('We decided to use zorblat motors'),
+                         'Chat did not answer just now.\n\nSaved in Obsidian, under Decisions. Say "undo that" if you do not want it.')
+        self.assertNotIn('did not answer', str(self.session['history']))
+        with self.assertRaises(RuntimeError):
+            self.ask('Tell me a joke')
+
+    def test_reminders_about_me_and_long_notes_keep_working(self):
+        self.assertIn('It will ring on the laptop', self.ask('Remind me at 6 pm to call the zorblat shop'))
+        self.assertIn('I will remember', self.ask('Remember that my locker is number seven'))
+        (self.vault / 'Projects').mkdir()
+        (self.vault / 'Projects' / 'Weather station.md').write_text('# Weather station\n\n' + 'The zorblat sensor is on pin 4 ' * 900)
+        answer = self.ask('Where did we put the zorblat sensor?')
+        self.assertIn('pin 4', answer)
+        self.assertLess(len(answer), 800)
+
+
 class SetupTests(Home):
     def run_tool(self, *answers, secret='ntn_fake_token'):
         replies, out = iter(answers), io.StringIO()
@@ -449,7 +571,8 @@ class SorterTests(unittest.TestCase):
     def test_messages_written_before_tuning(self):
         """Ordinary talk must not be saved, and most useful messages must be found."""
         folder = Path(__file__).parent / 'review' / '2026-12-24-automatic-memory'
-        for name, allowed in (('tune.txt', 0), ('sealed.txt', 0), ('sealed-moments.txt', 2), ('sealed-spoken.txt', 2)):
+        for name, allowed in (('tune.txt', 0), ('sealed.txt', 0), ('sealed-moments.txt', 2), ('sealed-spoken.txt', 2),
+                              ('sealed-private.txt', 0), ('sealed-private-2.txt', 1)):
             kept = useful = wrong = 0
             for line in (folder / name).read_text(encoding='utf-8').splitlines():
                 if not line or line.startswith('#'):

@@ -14,7 +14,8 @@ from brain import about_me, filing, notes, obsidian, retention, spoken_memory
 from storage import places
 
 FRESH = 600           # Seconds a Notion page stays in memory before it is read again.
-SAID = 5              # Notes quoted in one answer.
+RECENT = 5            # Seconds the owner's choices stay in memory. The phone and desktop share them.
+SAID, LONG = 5, 600    # Notes quoted in one answer, and the most characters of each.
 ONE_NOW = {'Status', 'Next step', 'Blocker', 'Deadline'}  # Only the newest one is still true.
 EXACT = {'Next step', 'Blocker', 'Idea', 'List'}  # Another kind of note does not answer a question about these.
 HOMES = {'Decision': ('Decisions', 'Decisions'), 'Fix': ('Known Fixes', 'Fixes'), 'Learned': ('Learned', 'Learned'),
@@ -77,16 +78,17 @@ class Librarian:
         self.project = ''
         self.files = {}       # Unchanged Obsidian notes, so a question does not read them again.
         self.page = None      # (time read, lines) of the Notion page.
-        self.chosen = None
+        self.chosen = None    # (time read, choices).
 
     @property
     def db(self):
         return self.brain.db_path
 
     def choices(self):
-        if self.chosen is None:
-            self.chosen = places.choices(self.db)
-        return self.chosen
+        now = self.brain.clock()
+        if not self.chosen or not 0 <= now - self.chosen[0] < RECENT:
+            self.chosen = now, places.choices(self.db)
+        return self.chosen[1]
 
     def choose(self, name, value, check=lambda: None):
         places.choose(name, value, self.db, check)
@@ -239,7 +241,7 @@ class Librarian:
                 db.execute("DELETE FROM memories WHERE id=? AND person_id=? AND project_id=''", (note['id'], person))
         self.saved.append((value, 'your locked notes', remove))
         kept = f' until {retention.day_of(until, now)}' if until else ''
-        return (f'Kept only on this laptop, in your locked notes{kept}: {value}.' if item.private
+        return (f'Kept only on the laptop, in your locked notes{kept}: {value}.' if item.private
                 else f'Saved in your locked notes{kept}.')
 
     # Looking up
@@ -334,7 +336,10 @@ class Librarian:
         def source(note):
             day = note.day and datetime.date.fromisoformat(note.day)
             return ', '.join(part for part in (note.place, note.title, day and retention.say(day, self.today())) if part)
-        lines = [f"{note.text.rstrip(' .!')} ({source(note)})" for note in picked[:SAID]]
+        def quote(note):
+            text = note.text.rstrip(' .!')
+            return text if len(text) <= LONG else text[:LONG].rsplit(' ', 1)[0] + ' ...'
+        lines = [f'{quote(note)} ({source(note)})' for note in picked[:SAID]]
         more = f'\nI have {len(picked) - SAID} more like this.' if len(picked) > SAID else ''
         return f'Your notes say: {lines[0]}.' if len(picked) == 1 else 'Your notes say:\n' + '\n'.join('• ' + line for line in lines) + more
 
@@ -343,7 +348,7 @@ class Librarian:
     def places(self):
         setup = self.choices()
         copy = setup.get('backblaze', {})
-        return ('Private facts about you: in the locked file on this laptop. '
+        return ('Private facts about you: in the locked file on the laptop. '
                 + ('Project news, decisions, fixes and lessons: in Obsidian. ' if obsidian.available() else
                    'Obsidian is not set up, so project news is in the locked file too. ')
                 + ('Ideas, plans and lists: in Notion. ' if self.notion() else
