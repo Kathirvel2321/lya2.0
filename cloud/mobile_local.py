@@ -34,7 +34,9 @@ class LaptopPhone(Connection):
     def know_body(self, text, spoken):
         """Describe the parts connected to this phone turn for LYA's mind."""
         from brain.body import Body, prompt, reflex
+        apps = self.owner_notes is not None and self.owner_notes.reach
         hands = [part for part, connected in (('your tasks and reminders', self.owner_notes is not None),
+                                              ('opening apps and changing the volume on your laptop', apps),
                                               ('opening a public website on your laptop', self.website_opener)) if connected]
         body = Body('phone', heard=spoken, speaks=spoken and self.speaker is not None,
                     ears=self.transcriber is not None, voice=self.speaker is not None,
@@ -130,6 +132,7 @@ class OwnerNotes:
     def __init__(self, db_path=None, clock=time.time):
         self.db_path, self.clock = db_path, clock
         self.skill_state = {}  # A skill's open question, such as "When should I remind you?".
+        self.reach = self.opener = None  # Set by main(): may the laptop's apps and volume be used from the phone now?
 
     def wants(self, text):
         from brain.librarian import command
@@ -173,14 +176,14 @@ class OwnerNotes:
 
         # The five-minute approval also covers taking back a note. Everything else that needs its own approval is refused.
         brain = Brain(who, approve=lambda action, text, owner: action == 'memory_write' and text.startswith('undo: '),
-                      client=no_model, local_client=no_model, db_path=self.db_path, clock=self.clock)
+                      client=no_model, local_client=no_model, db_path=self.db_path, clock=self.clock, website_opener=self.opener)
         brain.ask_public_model = rewrite
         brain.skill_state = self.skill_state
         if session is not None:  # "Undo that" needs the earlier turns. They end with the phone session.
             brain.librarian = session.setdefault('librarian', brain.librarian)
             brain.core = session.setdefault('core', brain.core)
             brain.librarian.brain = brain.core.brain = brain
-        brain.core.place = 'phone'
+        brain.core.place, brain.core.reach = 'phone', self.reach
         return brain
 
     def respond(self, text, stamp, until, cancelled, session=None, ask=None):
@@ -352,6 +355,11 @@ def create_app(origin, provider, db_path=None, *, voice=False):
     return app
 
 
+def why_not(desktop):
+    """Why the phone cannot use this laptop's apps and volume at this moment, or ''."""
+    return '' if desktop.ready() else 'Your laptop is locked. Unlock Windows there first.'
+
+
 def startup_error(code, message):
     print(f'LYA Phone Chat: {message}', file=sys.stderr, flush=True)
     return code  # Task Scheduler records this even when pythonw has no console.
@@ -414,7 +422,8 @@ def main():
                 desktop = WindowsDesktop()
                 app.screen_share = LaptopScreen(qt, desktop, video_factory=private_video_factory(),
                                                 direct_store=provider_credentials)
-                app.website_opener = desktop.open_website
+                app.website_opener = app.owner_notes.opener = desktop.open_website
+                app.owner_notes.reach = partial(why_not, desktop)
                 app.website_researcher = default_researcher()
         except (ImportError, OSError):
             print('Attended laptop screen sharing could not load. Phone chat is available.', flush=True)

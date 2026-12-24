@@ -587,13 +587,25 @@ def prove_reminder(turn, undo):
 
 # ---------------------------------------------------------- the laptop
 
+PC = r"(?:(?:my|the|our) )?(?:windows )?(?:laptop|pc|computer)"
+ON_PC = re.compile(rf"^(?:on|in) {PC} | (?:on|in) {PC}$", re.I)
+PC_VOLUME = re.compile(rf"\b{PC}(?:'s)? (?=(?:volume|sound|audio)\b)|(?<=^mute ){PC}$", re.I)
+
+
+def off_pc(words):
+    """The same order without "on my laptop"."""
+    return ON_PC.sub('', words)
+
+
 def find_volume(words, now, before):
+    named = {'laptop': True} if ON_PC.search(words) or PC_VOLUME.search(words) else {}
+    words = PC_VOLUME.sub(lambda match: 'the ' if match.end() < len(match.string) else 'volume', off_pc(words))
     words = re.sub(r'\b(the |my )?(?:sound|audio)\b', r'\1volume', re.sub(r' a (?:little )?(?:bit|little)$', '', words, flags=re.I), flags=re.I)
     words = re.sub(r'turn (?:the |my )?volume off|turn off (?:the |my )?volume', 'mute volume', words, flags=re.I)
     action = volume_action(words)
     if not action and (match := re.fullmatch(r'(?:turn |put )?it (up|down)|mute it', words, re.I)) and before and before[-1].name == 'volume':
         action = (match[1] or 'mute').casefold()
-    return {'way': action} if action else None
+    return {'way': action, **named} if action else None
 
 
 def run_volume(turn, step):
@@ -615,15 +627,17 @@ def undo_volume(turn, undo):
 
 
 def find_open(words, now, before):
-    if not (match := START.fullmatch(words)):
+    if not (match := START.fullmatch(off_pc(words))):
         return None
     name = re.sub(r'^(?:google|web|windows) ', '', match['app'].casefold())
-    return {'app': {'calc': 'calculator', 'browser': 'chrome', 'explorer': 'file explorer'}.get(name, name)}
+    return {'app': {'calc': 'calculator', 'browser': 'chrome', 'explorer': 'file explorer'}.get(name, name),
+            **({'laptop': True} if ON_PC.search(words) else {})}
 
 
 def find_search(words, now, before):
     words = re.sub(r' (?:so|because)(?: that)? (?:i|we)\b.*$', '', words, flags=re.I)
-    match = SEARCH.fullmatch(words)
+    named_pc = {'laptop': True} if ON_PC.search(words) else {}
+    match = SEARCH.fullmatch(re.sub(rf'^(?:on|in) {PC} ', '', words, flags=re.I))
     if not match or re.fullmatch(IT, match['query'], re.I) or AND_ORDER.search(match['query']):
         return None
     opened = bool(before) and before[-1].name == 'open' and before[-1].args['app'] in apps.RESULTS
@@ -631,7 +645,7 @@ def find_search(words, now, before):
     if not opened and not named:
         return None  # "Search for X" by itself is public research, as before.
     browser = 'youtube' if named == 'youtube' else 'chrome' if named and named != 'online' or not opened else before[-1].args['app']
-    return {'app': browser, 'query': match['query'].strip(' "'), 'beside': not opened and named not in ('youtube', 'chrome')}
+    return {'app': browser, 'query': match['query'].strip(' "'), 'beside': not opened and named not in ('youtube', 'chrome'), **named_pc}
 
 
 def run_open(turn, step):

@@ -20,6 +20,7 @@ SEARCH = re.compile(r'(?:\s*,\s*|\s+)(?:(?:and(?: then)?|then|to)\s+)?'
                     r'(?:search(?: (?:it|the site))?(?: for)?|look up|find)\b\s*(.*)$', re.I)
 REPORT = re.compile(r'[,\s]+(?:and(?: then)?|then)\s+(?:tell me(?: .*)?|summarize(?: .*)?)$', re.I)
 UNSUPPORTED = re.compile(r'\b(?:and(?: then)?|then)\s+(?:sign in|log in|submit|send|buy|pay|download|delete|upload)\b', re.I)
+ON_LAPTOP = re.compile(r'\s+(?:on|in) (?:my|the) (?:laptop|pc|computer)(?=$|[\s,.!?])', re.I)  # "Open youtube.com on my laptop."
 SECRET = re.compile(r'\b(?:password|passphrase|secret|api[ _-]?key|token)\s*(?:is\s+|[:=])|'
                     r'\b(?:sk-|nvapi-|ghp_|github_pat_)\S+|[\w.+-]+@[\w.-]+\.[a-z]{2,}', re.I)
 
@@ -42,7 +43,8 @@ def parse(text: str) -> WebsiteAction | None:
         return WebsiteAction(target[:search.start()].strip(' ,'), REPORT.sub('', search[1]).strip(' .!?'))
     if target.casefold().rstrip('.!?') in SITES or re.fullmatch(r'(?:https?://\S+|[\w-]+(?:\.[\w-]+)+\.?[!?]?)', target):
         return WebsiteAction(target.rstrip('.!?'))
-    return None
+    here = ON_LAPTOP.sub('', text)
+    return parse(here) if here != text else None
 
 
 def _address(value):

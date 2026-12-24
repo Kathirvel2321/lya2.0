@@ -144,6 +144,7 @@ def plan(text, now):
 def tidy(text):
     text = ' '.join(re.sub('[“”]', '"', text.replace('’', "'")).split())
     text = SPOKEN_CLOCK.sub(r'\1:\2 \3', text)
+    text = re.sub(rf"^((?:(?:hey )?lya,? )?(?:on|in) {abilities.PC}), ", r'\1 ', text, flags=re.I)
     return re.sub(r'([,.;])"', r'",', text)  # "cheap flights," and open ...
 
 
@@ -165,7 +166,10 @@ def joined_up(steps):
     found = []
     for step in steps:
         if step.name == 'search' and found and found[-1].name == 'open' and found[-1].args['app'] == step.args['app']:
-            step.words = f'{found.pop().words} and {step.words}'
+            window = found.pop()
+            step.words = f'{window.words} and {step.words}'
+            if window.args.get('laptop'):
+                step.args['laptop'] = True
         found.append(step)
     return found
 
@@ -205,6 +209,7 @@ class Core:
 
     def __init__(self, brain):
         self.brain, self.place = brain, 'laptop'
+        self.reach = None  # Away from the laptop: returns why its apps and volume cannot be used now, or ''. None means never.
         self.clear()
 
     def clear(self):
@@ -271,7 +276,8 @@ class Core:
         if self.place != 'laptop' and step.name in ('time', 'tasks', 'volume', 'open'):
             return True  # The exact commands belong to the laptop.
         if self.place != 'laptop' and step.name == 'search':
-            return bool(abilities.START.match(clean(text)))  # "Search for ..." is public research there.
+            return bool(abilities.START.match(abilities.off_pc(clean(text)))  # "Search for ..." is public research there.
+                        or step.args.get('laptop') and re.search(r'\b(?:youtube|chrome)\b', step.words, re.I))
         if step.name == 'reminder':
             wanted = step.args['request']
             if any(form.fullmatch(clean(tidy(text))) for form in (abilities.SET_FOR, abilities.MOVE_TO)) or SPOKEN_CLOCK.search(text):
@@ -312,8 +318,8 @@ class Core:
             return f'That is {len(steps)} jobs. I do up to {MOST} at a time, so tell me the first ones again. Nothing was done.', 'core'
         if max(Counter((step.name, step.words.casefold()) for step in steps).values()) > TWICE:
             return 'You asked for the same thing more than twice. Nothing was done.', 'core'
-        if self.place != 'laptop' and any(step.name in HANDS for step in steps):
-            return self.without_hands(steps, asked, check, stages)
+        if self.far(steps) and (reply := self.from_afar(steps, asked, check, stages)):
+            return reply
         # Every permission comes first, so a refusal in the middle cannot leave a half-done job.
         person, looked = self.brain.session.person_id, set()
         for step in steps:
@@ -345,6 +351,37 @@ class Core:
         failed = all(outcome.state == 'failed' for _, outcome in results)
         return ' '.join(said), 'blocked' if failed else 'core'
 
+    def far(self, steps):
+        """True when some steps need the laptop's apps or volume and the owner is somewhere else."""
+        return self.place != 'laptop' and any(step.name in HANDS for step in steps)
+
+    def from_afar(self, steps, asked, check, stages):
+        """The laptop acts from afar only when the owner names it, or says yes to a question that does. None means go ahead."""
+        if self.reach is None:
+            return self.without_hands(steps, asked, check, stages)
+        hands = [step for step in steps if step.name in HANDS]
+        if not any(step.args.get('laptop') for step in hands):
+            return self.ask(steps, asked, f'Should I do this: {self.named(steps)}?')
+        problem = self.reach()
+        if problem:
+            return f'{problem} Nothing was done.', 'core'
+        for step in hands:
+            step.args['laptop'] = True  # "Turn the volume down and open Notepad on my laptop" means both.
+            if step.args.get('query'):
+                step.args['query'] = abilities.off_pc(step.args['query'])
+        return None
+
+    def named(self, steps):
+        """The steps in words for a question. Away from the laptop they name it, so a yes covers it."""
+        words = []
+        for step in steps:
+            if self.far([step]) and not step.args.get('laptop'):
+                step.args['laptop'] = True
+                words.append(f'{abilities.off_pc(step.words)} on your laptop')
+            else:
+                words.append(step.words)
+        return joined(words, MOST)
+
     def without_hands(self, steps, asked, check, stages, left=()):
         """Away from the laptop: say what cannot be done there, and keep the rest of the request."""
         cannot = 'I open apps and change the volume only when you ask me on the laptop.'
@@ -359,8 +396,8 @@ class Core:
         return f'{cannot} {said}', route
 
     def open_to_all(self, steps):
-        """True when nothing of the owner's is read or changed, so no approval is needed."""
-        return all(step.name == 'time' or step.name in HANDS and self.place != 'laptop' for step in steps)
+        """True when nothing of the owner's is read, changed or opened, so no approval is needed."""
+        return all(step.name == 'time' or self.far([step]) and self.reach is None for step in steps)
 
     def attempt(self, turn, step):
         try:
@@ -371,6 +408,8 @@ class Core:
             outcome = Outcome(str(problem), 'failed')
         except Exception:
             outcome = Outcome(f'I could not finish this part: {step.words}.', 'failed')
+        if self.far([step]) and outcome.words:
+            outcome.words += ' on my laptop'  # So that it can be repeated from here.
         if outcome.state == 'failed':
             turn.notice('')  # A later "it" must not mean something from before.
         return outcome
@@ -464,6 +503,8 @@ class Core:
             ability = ABILITIES[step['name']]
             turn = self.turn(ability.actions[0], f"undo: {self.told(step)}", check)
             try:
+                if step['name'] in HANDS and self.place != 'laptop' and (self.reach is None or self.reach()):
+                    raise ValueError(self.reach() if self.reach else 'I can take that back only on the laptop.')
                 taken.append(ability.undo(turn, step['undo']))
             except ValueError as problem:
                 left.append(str(problem))
@@ -527,7 +568,7 @@ class Core:
             return self.do(steps, text, check, [])
         if len(steps) > MOST:
             return f"{name.capitalize()} I did {len(steps)} things: {joined([step.words for step in steps])}. Tell me which ones to do again.", 'core'
-        return self.ask(steps, text, f"{name.capitalize()} you had me do this: {joined([step.words for step in steps])}. Should I do it again?")
+        return self.ask(steps, text, f"{name.capitalize()} you had me do this: {self.named(steps)}. Should I do it again?")
 
     def ask(self, steps, asked, question):
         self.waiting = {'at': self.now, 'steps': steps, 'asked': asked}
@@ -575,7 +616,7 @@ class Core:
 
     def partly(self, steps, left, text, check, stages):
         """Some parts are orders LYA knows and some are not. Say so, instead of doing half of it silently."""
-        if self.place != 'laptop' and any(step.name in HANDS for step in steps):
+        if self.far(steps) and self.reach is None:
             return self.without_hands(steps, text, check, stages, left)
         if self.brain.may_ask_model(text):
             from brain.workflow import ModelUnavailable
@@ -586,7 +627,7 @@ class Core:
             if found:
                 return found
         cannot = f"I cannot do this part yet: {joined([quoted(part) for part in left])}."
-        return self.ask(steps, text, f"{cannot} I can do this: {joined([step.words for step in steps], MOST)}. Should I do that?")
+        return self.ask(steps, text, f"{cannot} I can do this: {self.named(steps)}. Should I do that?")
 
     def translate(self, text, check, stages):
         """Let the chat model rewrite the owner's words as orders. Return an answer, or None to talk normally."""
@@ -599,9 +640,9 @@ class Core:
         if not steps:
             return None
         if (not any(ABILITIES[step.name].changes and not looks(step) for step in steps)
-                or self.place != 'laptop' and any(step.name in HANDS for step in steps)):
+                or self.far(steps) and self.reach is None):
             return self.do(steps, text, check, stages)
-        return self.ask(steps, text, f"I understood: {joined([step.words for step in steps], MOST)}. Should I do it?")
+        return self.ask(steps, text, f"I understood: {self.named(steps)}. Should I do it?")
 
     def read(self, answer, text):
         """Accept the model's lines only if the rules know every one and the words are the owner's."""
