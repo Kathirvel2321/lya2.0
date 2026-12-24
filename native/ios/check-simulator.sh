@@ -1,5 +1,5 @@
 #!/bin/bash
-# Open the simulator build on a virtual iPhone and fail if it closes by itself.
+# Open the simulator build on a virtual iPhone. Fail if it closes by itself or its first page is missing.
 # Usage: check-simulator.sh LYA.app SCREENSHOT.png
 set -euo pipefail
 bundle=$(plutil -extract CFBundleIdentifier raw "$1/Info.plist")
@@ -18,3 +18,4 @@ sleep 15
 xcrun simctl io "$phone" screenshot "$2"
 kill -0 "$process" || { echo 'LYA closed by itself.'; exit 1; }
 echo 'LYA opened and stayed open.'
+swift "$(dirname "$0")/read-screen.swift" "$2" 'LYA Laptop' 'Laptop address' 'Connect with passkey'
