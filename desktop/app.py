@@ -1299,7 +1299,7 @@ class Desktop(QObject):
         titles = {"demo": "Brain workflow · synthetic demo", "blocked": "One step is missing.", "council": "Council review", "recall": "Your active memories"}
         self.panel.show_answer(titles.get(answer.route, "LYA"), answer.text)
         route = getattr(self.brain.client, 'last_route', None)
-        if answer.route in ('private-local', 'project-memory'):
+        if answer.route in ('private-local', 'project-memory', 'filing', 'own-notes'):
             self.panel.footnote.setText('LOCAL ONLY · CLOUD BLOCKED')
         elif (isinstance(route, dict) and isinstance(route.get('route'), str)
                 and type(route.get('attempts')) is int):

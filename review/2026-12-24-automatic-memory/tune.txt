@@ -1,0 +1,94 @@
+# Expected kind | message. "-" means LYA must not save it.
+Personal | my exam is on Friday
+Personal | I have an interview at TCS tomorrow
+Personal | my sister's birthday is on 14 March
+Personal | I am studying robotics engineering in Chennai
+Personal | my mother has diabetes
+Personal | I live in Coimbatore with my parents
+Personal | my bus leaves at 7 every morning
+Personal | I got a new job at Zoho
+Personal | my friend Karthik is getting married next month
+Personal | I like filter coffee more than tea
+Personal | my laptop has 8 GB RAM
+Personal | I kept my passport in the blue file
+Personal | Arun borrowed 500 rupees from me
+Personal | my college fees are due on 5 January
+Personal | I have a dentist appointment on Monday at 4
+Personal | hey lya my name is Vel
+Personal | I don't eat eggs
+Personal | my brother works in Dubai
+Personal | our house number is 24
+Personal | I am allergic to peanuts
+Decision | we decided to use ESP32 for the robot arm
+Decision | I decided to use Gemini for the voice
+Decision | ok so I'm going with the blue design
+Decision | I have chosen Flutter for the app
+Decision | we agreed to meet every Sunday for the project
+Fix | the fix was to select the headset in Windows sound settings
+Fix | I fixed the noise by moving the mic closer
+Fix | the camera works after restarting the driver
+Fix | the solution was a bigger power supply
+Learned | today I learned that servo motors need PWM signals
+Learned | I found out that NVIDIA keys have a free limit
+Learned | turns out the free Apple account lasts only seven days
+Learned | note: the ESP32 has two cores
+Idea | I have an idea for LYA, she could read my emails aloud
+Idea | what if we add a camera to the robot
+Idea | it would be cool if LYA could control the fan
+Idea | my idea is to sell the robot arm to schools
+Idea | maybe we could build a mobile version later
+Plan | I am planning to launch the website in January
+Plan | my plan is to finish the robot before Pongal
+Plan | I want to build a drone next year
+Plan | I'm going to learn Kotlin after exams
+List | I need to buy solder and jumper wires
+List | add ESP32 board to my shopping list
+List | we ran out of printer ink
+List | I have to buy a birthday gift for Arun
+Status | I finished the wiring of the robot arm
+Status | the robot arm is almost done
+Next step | the next step is to test the gripper of the robot arm
+Blocker | I'm stuck on the gripper code of the robot arm
+Secret | my wifi password is mango1234
+Secret | the pin for my card is 4421
+Secret | my groq api key is gsk_abcd1234efgh
+- | hello lya how are you
+- | what is gravity
+- | I am tired
+- | I don't understand this
+- | tell me a joke
+- | can you hear me
+- | thank you so much
+- | I think it is good
+- | that is not what I asked
+- | explain how a motor works
+- | open youtube
+- | you are talking like a normal bot
+- | I want to know about black holes
+- | I have a question about python
+- | let me check and come back
+- | ok fine do that
+- | it is not working buddy
+- | my mic is not working
+- | I am listening to you
+- | what should I eat tonight
+- | write a python program to add two numbers
+- | I will come back later
+- | good morning lya
+- | nice, that worked
+- | the sun is a star
+- | I need help with my code
+- | is my exam on Friday?
+- | when is my exam
+- | how do I fix the noise in my headset
+- | I guess we should stop here
+- | I heard about it in the news
+- | if I win the lottery I will buy a car
+- | the answer is too long
+- | say that again please
+- | I am not sure about the design
+- | give me three ideas for a birthday gift
+- | I am going to sleep now
+- | he said it was fine
+- | I just wanted to ask something
+- | my question is about the second part

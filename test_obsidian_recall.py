@@ -225,7 +225,9 @@ class ObsidianRecallChecks(unittest.TestCase):
         self.assertIn('close', self.brain.respond('Close project context').text)
         self.brain.clear_temporary()
         self.assertIn('Which project', self.brain.respond('Where did we leave off?').text)
-        self.assertIn('Which project', self.brain.respond('We agreed to test the dock.').text)
+        # Since 2026-12-24 a decision without a project is filed instead of asking for one.
+        self.assertIn('Saved in Obsidian, under Decisions', self.brain.respond('We agreed to test the dock.').text)
+        self.assertEqual(self.brain.respond('We agreed to test the dock.').text, 'I already have that.')
         self.public.assert_not_called()
 
     def test_old_database_without_focus_never_guesses_between_projects(self):

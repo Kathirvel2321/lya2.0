@@ -2,7 +2,9 @@
 
 For ordinary project conversation that saves to LYA’s encrypted store, use [automatic project memory](LYA_PROJECT_MEMORY.md). With that feature enabled, new phone approval observations go to the encrypted store.
 
-Use a dedicated local Obsidian vault for project knowledge. LYA reads UTF-8 Markdown in `Projects`, `Decisions`, and `Known Fixes`, including their visible subfolders. Use ordinary local files. Linked folders, hidden files, Windows reparse points and notes larger than 64 KiB are skipped. Keep the three folders within the 512-entry search budget.
+Since 2026-12-24 LYA also [writes project news here and checks it before answering](../../review/2026-12-24-automatic-memory/README.md), without a command. She adds dated lines at the end of a note and never changes your own text.
+
+Use a dedicated local Obsidian vault for project knowledge. LYA reads UTF-8 Markdown in `Projects`, `Decisions`, `Known Fixes`, `Learned` and `Ideas`, including their visible subfolders. Use ordinary local files. Linked folders, hidden files, Windows reparse points and notes larger than 64 KiB are skipped. Keep the five folders within the 512-entry search budget.
 
 Markdown is plain text. The desktop selected-note backup excludes these files. The [synthetic restore rehearsal](../../review/2026-12-14-local-notes/README.md) uses a disposable folder and leaves the configured vault alone. See [Obsidian's backup guidance](https://obsidian.md/help/backup).
 
@@ -51,4 +53,4 @@ In the native desktop, try **Why did the phone approval fail?** LYA checks the c
 
 To let LYA remember clear reports such as **The approval notification didn’t appear**, also set `$env:LYA_OBSIDIAN_AUTO_CAPTURE = '1'` before launch. A phone-bound owner session is required. LYA records one standardized observation per reported outcome per UTC day in `Known Fixes`, with the time and the observation attributed to the owner. This setting does not record the conversation transcript. The notes are readable and editable in Obsidian.
 
-Keep credentials in Bitwarden and sensitive owner records in the protected store. The Obsidian folder contains ordinary Markdown, which your operating system and any configured sync service can access. The connector is used by the native desktop. Notion still needs a separate connection.
+Keep credentials in Bitwarden and sensitive owner records in the protected store. The Obsidian folder contains ordinary Markdown, which your operating system and any configured sync service can access. The connector is used by the native desktop. Run `connect-lya-storage.cmd` to choose the folder or connect Notion.

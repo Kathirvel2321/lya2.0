@@ -110,14 +110,17 @@ def timed(person_id, *, db_path=None, now=None):
     return [row for row in everyday(person_id, db_path=db_path, now=now) if row['expires_at'] is not None]
 
 
-def everyday(person_id, *, db_path=None, now=None):
+def everyday(person_id, *, db_path=None, now=None, projects=False):
+    """The person's notes outside projects, or with projects=True also the current project notes."""
     now = time.time() if now is None else now
     with store.store_connection(db_path, read_only=True) as db:
-        rows = db.execute("""SELECT m.id,m.kind,m.key_enc,m.value_enc,m.expires_at FROM memories m JOIN people p USING(person_id)
-            WHERE m.person_id=? AND p.active=1 AND m.project_id='' AND (m.expires_at IS NULL OR m.expires_at>?)
-            ORDER BY m.expires_at,m.id""", (person_id, now)).fetchall()
-        return [dict(id=mid, kind=kind, key=vault.decrypt_text(key), value=vault.decrypt_text(value), expires_at=expiry)
-                for mid, kind, key, value, expiry in rows if kind in KINDS]
+        rows = db.execute("""SELECT m.id,m.kind,m.key_enc,m.value_enc,m.expires_at,m.project_id FROM memories m JOIN people p USING(person_id)
+            WHERE m.person_id=? AND p.active=1 AND (m.project_id='' OR ? AND m.source NOT IN (?,?))
+            AND (m.expires_at IS NULL OR m.expires_at>?)
+            ORDER BY m.expires_at,m.id""", (person_id, projects, *PROJECT_HISTORICAL, now)).fetchall()
+        return [dict(id=mid, kind=kind, key=vault.decrypt_text(key), value=vault.decrypt_text(value), expires_at=expiry,
+                     **({'project': project} if projects else {}))
+                for mid, kind, key, value, expiry, project in rows if kind in KINDS]
 
 
 def set_expiry(person_id, note_id, until, *, db_path=None, now=None, check=lambda: None):

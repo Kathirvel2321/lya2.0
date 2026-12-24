@@ -34,7 +34,7 @@ def load(path=EXAMPLES):
     return rows
 
 
-def train(rows, *, steps=400, decay=0.004):
+def train(rows, *, classes=3, steps=400, decay=0.004):
     sets = [retention.features(text) for text, _, _ in rows]
     counts = {}
     for items in sets:
@@ -45,16 +45,16 @@ def train(rows, *, steps=400, decay=0.004):
     x = np.zeros((len(rows), len(names)))
     for row, items in enumerate(sets):
         x[row, [index[item] for item in items if item in index]] = 1
-    y = np.eye(3)[[kind for _, kind, _ in rows]]
+    y = np.eye(classes)[[kind for _, kind, _ in rows]]
     share = y.sum(0)
-    weight = (y / share).sum(1)[:, None] * len(rows) / 3
-    w, b, square = np.zeros((len(names), 3)), np.zeros(3), np.full((len(names), 3), 1e-8)
+    weight = (y / share).sum(1)[:, None] * len(rows) / classes
+    w, b, square = np.zeros((len(names), classes)), np.zeros(classes), np.full((len(names), classes), 1e-8)
     for _ in range(steps):
         z = x @ w + b
         p = np.exp(z - z.max(1, keepdims=True))
         p /= p.sum(1, keepdims=True)
         error = (p - y) * weight / len(rows)
-        slope = x.T @ error + decay * w / 3
+        slope = x.T @ error + decay * w / classes
         square += slope ** 2
         w -= 0.3 * slope / np.sqrt(square)
         b -= 0.5 * error.sum(0)

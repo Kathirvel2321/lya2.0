@@ -1,6 +1,6 @@
 # What LYA stores, for whom, where and how
 
-This is the current rule for private information. The laptop's encrypted store is the only home for it. Synthetic note copies in Obsidian, Notion and Telegram stay separate, as described in [storage without Oracle](../../cloud/portable_notes/README.md).
+This is the current rule for private information. The laptop's encrypted store is its home, and copies leave the laptop only after encryption. In the phone-verified desktop, LYA [files things by herself](../../review/2026-12-24-automatic-memory/README.md): private facts here, project news in Obsidian, ideas and lists in Notion once connected. Synthetic note copies in Obsidian, Notion and Telegram stay separate, as described in [storage without Oracle](../../cloud/portable_notes/README.md).
 
 ## Whose information
 
@@ -19,6 +19,9 @@ Every note belongs to one person. LYA does not search one person's notes for ano
 | "Remember that ..." notes | `lya.db.enc`, table `memories` | Encrypted SQLite. Label and text are also encrypted one by one | LYA decides from what the note says; see [How long a note stays](#how-long-a-note-stays) | No |
 | Which of those notes chat may use | Same file, table `chat_facts` | Note number, provider name and a digest of the approved sentence | Until you stop it, edit the note or the note ends | The approved sentence goes to that chat provider with your questions |
 | Project decisions, fixes and next steps | Same table, with a project name | Same | 90 days unless pinned | No |
+| Project news LYA files by herself | Obsidian folder: `Projects`, `Decisions`, `Known Fixes`, `Learned` | Dated lines in plain Markdown, not encrypted | Until you remove them | Only inside the encrypted Backblaze copy, if connected |
+| Ideas, plans and lists | The Notion page you connect. Otherwise `Ideas` in Obsidian | Dated lines | Until you remove them | Yes, to Notion, which can read them |
+| Where LYA files things | `lya.db.enc`, table `storage_choices` | Encrypted one by one. Keys are not in it | Until changed | No |
 | Tasks | `lya.db.enc`, table `tasks` | Encrypted SQLite | Until removed | No |
 | Reminders | `lya.db.enc`, table `reminders` | Encrypted SQLite. The words are also encrypted one by one | Until done or cancelled. Repeating ones until cancelled | No |
 | Reminders made in the iPhone app | One file in the app's private storage on the iPhone | JSON, protected by iPhone's own encryption | Until done or deleted, or the app is deleted | They are never on the laptop, and are left out of iCloud backups |
@@ -27,6 +30,7 @@ Every note belongs to one person. LYA does not search one person's notes for ano
 | Passwords and API keys | Bitwarden or Windows Credential Manager | Their own encryption | Until you remove them | Bitwarden syncs through its own service |
 | Automatic copies of the database | `lya.db.enc.copies` beside it | Same encryption and Windows key | Last save, plus seven dated copies. Dated copies go when you ask LYA to forget something | No |
 | Daily backup, if you turn it on | The USB or cloud folder you choose | Notes and tasks only, encrypted with your passphrase | Three newest files | Yes, if that folder syncs |
+| Backblaze copy, if you connect it | Your own private bucket | Notes, tasks and Obsidian notes, encrypted with the daily backup passphrase | Until you delete them there | Yes, encrypted |
 | Current conversation | Memory (RAM) only | Text | Cleared on lock, sign-out, long idle time or exit | Ordinary questions go to the chat provider you chose |
 | Your voice recording | Memory (RAM) only | 16 kHz audio | Until the next recording or exit | Stays on the laptop with local hearing. The normal desktop launcher sends questions to NVIDIA |
 | Your own long documents | Obsidian folder | Plain Markdown, not encrypted | You decide | Not by LYA |
@@ -88,5 +92,5 @@ These requests follow fixed rules and never go to a chat model. Facts you approv
 
 ## Still open
 
-- **Backup is off until you turn it on:** the database and its automatic copies are tied to this Windows account. Say "daily backup" to keep an encrypted copy that opens on another computer. It does not include reminders. See the [storage safety guide](../../review/2026-12-23-storage-safety/README.md).
+- **Backup is off until you turn it on:** the database and its automatic copies are tied to this Windows account. Say "daily backup" to keep an encrypted copy that opens on another computer. It does not include reminders. `connect-lya-storage.cmd` adds a copy in Backblaze. See the [storage safety guide](../../review/2026-12-23-storage-safety/README.md).
 - **Other computers:** there is no live sync between computers.

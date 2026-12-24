@@ -344,6 +344,11 @@ class OrbDesktop(Desktop):
             except Exception:
                 problem = 'Today\'s memory backup did not finish. Say "daily backup" to check it.'
             try:
+                from storage import offsite
+                offsite.run_due(self.brain.db_path)
+            except Exception:
+                problem = problem or 'The Backblaze copy did not finish. LYA will try again in an hour.'
+            try:
                 self.backup_finished.emit(problem)
             except RuntimeError:
                 pass  # The desktop closed first; an unfinished backup is retried next time.

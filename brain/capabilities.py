@@ -55,6 +55,8 @@ COMMANDS = {
     "skills": Capability("what skills do you have", exact=("skills", "what skills do you have")),
     "reminders": Capability("remind me at 6 to call the bank / what are my reminders / cancel my bank reminder", "reminders",
                             exact=("reminders", "what are my reminders"), prefixes=("remind me ",)),
+    "filing": Capability("I save useful things by myself / undo that / where did you save that / stop saving automatically / where do you keep my data",
+                         "memory_write", exact=("undo that", "stop saving automatically", "start saving automatically")),
     "note_link": Capability("link 1 depends_on 2", "memory_write", prefixes=("link ",)),
     "project_memory": Capability("project atlas: remember short label = note / recall words", "memory_read", prefixes=("project ",)),
     "public_archive": Capability("public archive atlas: find words / read document-id revision (requires configured remote archive)", "memory_read", prefixes=("public archive ",)),
