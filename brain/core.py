@@ -10,9 +10,9 @@ from collections import Counter
 import datetime
 import re
 
-from brain import abilities, about_me, diary, filing, librarian
+from brain import abilities, about_me, advice, diary, filing, librarian
 from brain.abilities import ABILITIES, IT, THE_URGENT, Outcome, Seen, Step, Turn, joined, quoted
-from brain.capabilities import matches, volume_action
+from brain.capabilities import COMMANDS, matches, volume_action
 from skills import reminders, when
 
 MOST = 5            # Steps in one request.
@@ -22,7 +22,7 @@ WAIT = 180          # Seconds in which "yes" still answers LYA's question.
 
 JOIN = re.compile(r"[,;.?!]*\s+(?:(?:and|then|also|plus|so|after that|afterwards|finally)\b[ ,]*)+|\s*[,;?!]+\s*|\.\s+", re.I)
 LEAD = re.compile(r"^(?:(?:and|also|then|first(?:ly)?|second(?:ly)?|finally|lastly|now|just|please|kindly|ok(?:ay)?|so|well|yes|yeah|hey|hi|hello|"
-                  r"lya|laya|leya|liya|buddy|bro|after that|(?:can|could|would|will) you|i (?:want|need|would like) you to|go ahead and|"
+                  r"good (?:morning|afternoon|evening)|lya|laya|leya|liya|buddy|bro|after that|(?:can|could|would|will) you|i (?:want|need|would like) you to|go ahead and|"
                   r"i (?:want|need|would like) to (?=(?:see|know|hear|open|mark|add|check)\b)|let(?:'s| us)|help me|"
                   r"(?:tell me|show me|let me know|check|see) (?=(?:what|which|how many|is there|if there|do i have|if i have)\b)(?:if (?=there|i ))?)\b[ ,]*)+", re.I)
 TRAIL = re.compile(r"(?:[ ,]+(?:please|thanks|thank you|ok(?:ay)?|buddy|bro|lya|for me|right now|now|quickly|too|as well|also|sir))+$", re.I)
@@ -37,7 +37,7 @@ HANDS = {'volume', 'open', 'search'}
 YES = re.compile(r"(?:yes|yeah|yep|sure|ok(?:ay)?|do it|go ahead|please do)(?:[ ,]+(?:please|do it|do that|go ahead|buddy|lya))*", re.I)
 NO = re.compile(r"(?:no|nope|don'?t|do not|cancel|never ?mind|leave it|stop|not now)(?:[ ,]+(?:thanks?|thank you|do it|do that|buddy|lya))*", re.I)
 WHY = re.compile(r"why (?:did|have) you (?:just )?(?:(?P<that>(?:do|done|did) (?:that|it|this))|(?P<verb>open|set|add|cancel|delete|remove|mute|turn|change|close|mark|move|save|search)(?:ed)? .+)", re.I)
-VERBS = {'set': ('reminder',), 'add': ('task add', 'reminder'), 'cancel': ('reminder',), 'delete': ('reminder',), 'remove': ('reminder',), 'move': ('reminder',),
+VERBS = {'set': ('reminder',), 'add': ('task add', 'reminder', 'plan save'), 'cancel': ('reminder',), 'delete': ('reminder',), 'remove': ('reminder',), 'move': ('reminder',),
          'mute': ('volume',), 'turn': ('volume',), 'change': ('volume', 'reminder'), 'close': ('task done',), 'mark': ('task done',),
          'save': ('note', 'filing'), 'search': ('search',), 'open': ('open', 'search')}
 DID = re.compile(rf"(?:(?:tell|show) me )?what (?:did|have) you (?:do|done)(?: for me)?(?: (?:on )?(?P<day>today|yesterday|this morning|last night|just now|so far|{when.WEEKDAY}))?|"
@@ -123,7 +123,7 @@ def split(text, now, loose=False):
             step = known[key]
             if step is None or unfinished(step, now) and (not loose or any(unfinished(other, now) for other in before)):
                 continue
-            if before and step.name in HANDS and swallows(before[-1]):
+            if before and (step.name in HANDS or step.name == 'plan') and swallows(before[-1]):
                 continue  # "Remind me at 6 to open the window and turn the volume down" is one reminder.
             found = read(end, [*before, step])
             if found:
@@ -217,6 +217,8 @@ class Core:
         self.waiting = None  # A question that only "yes" or "no" answers.
         self.done = []       # This conversation's diary entries, oldest first.
         self.story = ''      # "My exam is on Monday, can you ...": the part that may be worth keeping.
+        self.advised = None  # The last advice, for "why" and "and after that".
+        self.trouble = 0     # When the last ordinary talk was about a problem or a question.
 
     @property
     def now(self):
@@ -226,14 +228,43 @@ class Core:
 
     def wants(self, text):
         """What to run for these words, or None when they are for another part of LYA."""
+        trouble, self.trouble = self.trouble, 0
+        wanted = self.meant(text)
+        if wanted and wanted[0] == 'steps':
+            steps = self.advisable(wanted[1], self.now - trouble < WAIT)
+            wanted = steps and ('steps', steps)
+        if not wanted:
+            self.story = ''
+            self.trouble = self.now if advice.TROUBLE.search(text) or advice.ASKS.search(clean(text)) else 0
+        return wanted
+
+    def advisable(self, steps, in_trouble):
+        """The steps with every "it" of a plan named, or None when these words ask the chat model for advice."""
+        if not any(step.name in advice.ADVICE for step in steps):
+            return steps
+        if not self.brain._identified() and (self.place == 'laptop' or any(step.args.get('maybe') for step in steps)):
+            return None  # A visitor has no tasks here. The chat model can still help them.
+        if in_trouble and len(steps) == 1 and steps[0].args.get('open'):
+            return None  # "My laptop is not starting." "What should I do first?"
+        seen = self.seen.item if 0 <= self.now - self.seen.at < WAIT else ''
+        return advice.settled(steps, self.story, seen)
+
+    def meant(self, text):
         said, self.story = clean(' '.join(text.replace('’', "'").split())), ''
         waiting, self.waiting = self.waiting, None
+        advised, self.advised = self.advised, None
         if waiting and self.now - waiting['at'] < WAIT:
             whole = ' '.join(text.split()).strip(' .!?,')
-            if YES.fullmatch(whole):
-                return 'yes', waiting
             if NO.fullmatch(whole):
                 return 'no', waiting
+            if 'draft' in waiting:  # Which exam, on what day, or what it covers.
+                step = waiting['draft'] if YES.fullmatch(whole) else self.detail(waiting, text)
+                if step:
+                    return 'steps', [step]
+            elif YES.fullmatch(whole):
+                return 'yes', waiting
+        if advised and self.now - advised.at < WAIT and (kind := advice.follow(advised, text)):
+            return kind, advised
         if librarian.command(text) == 'undo':
             filed = self.done[-1]['steps'][0]['name'] == 'filing' if self.done else self.brain.librarian.saved
             return None if filed else ('undo', None)
@@ -270,6 +301,12 @@ class Core:
         found = partly(order, self.now) if order else None
         return ('partly', found) if found else None
 
+    def detail(self, waiting, text):
+        """The plan with the detail LYA asked for, or None when these words are a new request."""
+        if plan(text, self.now) or librarian.command(text) or OWN_RULES.match(text) or any(matches(name, text.strip().casefold()) for name in COMMANDS):
+            return None
+        return advice.answered(waiting, text, self.now)
+
     def alone(self, step, text):
         """True when a single step is not already handled by an exact command elsewhere."""
         low = text.strip().casefold()
@@ -297,7 +334,10 @@ class Core:
             today = self.brain.librarian.today()
             worth = abilities.due_day(self.story, today) or any(item.kind not in ('Personal', filing.PASSED) for item in filing.sort(self.story, today, (), 'any'))
             filed = self.brain.file(self.story, check) if worth else None
-            said, route = self.do(detail, text, check, stages) if kind == 'steps' else self.partly(*detail, text, check, stages)
+            reply = self.do(detail, text, check, stages) if kind == 'steps' else self.partly(*detail, text, check, stages)
+            if reply is None:
+                return (filed.text, 'core') if filed else None
+            said, route = reply
             return f'{said}\n\n{filed.text}' if filed and (filed.new or filed.local) else said, route
         if kind == 'steps':
             return self.do(detail, text, check, stages)
@@ -333,8 +373,8 @@ class Core:
         if not any(step.name == 'reminder' for step in steps):
             self.brain.skill_state.clear()  # The owner moved on from an earlier question.
         self.seen.reason = ''
-        steps = sorted(steps, key=lambda step: unfinished(step, self.now))  # Its question has to come last.
-        turn, results = Turn(self.brain, person, self.now, check, self.seen), []
+        steps = sorted(steps, key=lambda step: unfinished(step, self.now) or step.name == 'plan')  # Its question has to come last.
+        turn, results = Turn(self.brain, person, self.now, check, self.seen, steps[-1]), []
         try:
             for step in steps:
                 check()  # "Stop" also ends every later step.
@@ -348,6 +388,8 @@ class Core:
                          for later, _ in results[number + 1:])
             if outcome.text and not (step.name == 'tasks' and step.args.get('quiet') and chosen) and outcome.text not in said:
                 said.append(outcome.text)
+        if all(outcome.state == 'other' for _, outcome in results):
+            return None
         failed = all(outcome.state == 'failed' for _, outcome in results)
         return ' '.join(said), 'blocked' if failed else 'core'
 
@@ -432,6 +474,20 @@ class Core:
         outcome = Outcome('', did=f"{'added the task' if added else 'marked as done:'} {quoted(title)}", undo=undo,
                           words='' if added else f'mark {title} as done')
         self.record(person, text, [(Step('task add' if added else 'task done', text), outcome)])
+
+    # After advice
+
+    def explain(self, advised, text, check):
+        self.turn('tasks', text, check)
+        self.advised = advised
+        return advice.explain(advised, datetime.date.fromtimestamp(self.now)), 'core'
+
+    def following(self, advised, text, check):
+        turn, number = self.turn('tasks', text, check), advised.number + 1
+        if number >= len(advised.choices):
+            return 'That was everything I know of.', 'core'
+        advice.remember(turn, advised.choices, number)
+        return f'After that: {advice.because(advised.choices[number])}.', 'core'
 
     # The diary
 
@@ -668,12 +724,13 @@ class Core:
 PROMPT = """You turn one request into orders for a laptop assistant.
 Write one order on each line, in the order the person asked, at most 5 lines. Use only the forms below.
 Replace WORDS and TIME with words copied from the request. Never add a name, topic or time that is not in the request.
-If the person only talks, asks for knowledge or advice, or wants anything that these forms cannot do, write only NONE.
+If the person only talks, asks for knowledge or for advice that is not about their own tasks, exams or projects, or wants anything that these forms cannot do, write only NONE.
 Write no other text.
 FORMS:
 """
 FORM_WORDS = frozenset('open chrome youtube calculator notepad file explorer search for volume up down mute show my tasks task mark as done add to remind me about it '
-                       'cancel move reminder reminders what are is the left today do i have pick most urgent there anything how many time and remember that a an at on in of'.split())
+                       'cancel move reminder reminders what are is the left today do i have pick most urgent there anything how many time and remember that a an at on in of '
+                       'should first which prioritise give daily summary make plan exam project far am with days until'.split())
 
 
 def looks(step):

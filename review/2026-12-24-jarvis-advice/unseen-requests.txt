@@ -1,0 +1,57 @@
+# Sentences written by a small offline language model after the last widening of the rules. "what LYA should do | sentence".
+plan | make a study plan for my maths exam next week
+plan | schedule a daily routine for my biology project
+plan | can you plan my chemistry exam revision with 3 days left
+plan | help me create a weekly plan for my english assignment
+plan | set up a timeline for my computer science project
+plan | plan how i should study for my physics test in 5 days
+plan | give me a step by step plan for my geography project
+plan | make a calendar plan for my maths assignment due in two weeks
+plan | suggest a daily schedule for my history exam prep
+plan | plan my project timeline from start to finish
+plan | create a study schedule for my biology class exam
+plan | help me map out a plan for my science fair project
+plan | make a plan with time blocks for my english speaking test
+plan | set a weekly plan for my maths project with weekly checkups
+first | what should i do first today
+first | which task comes next after i finish my meeting
+first | can you tell me the next one i should tackle
+first | what's the most urgent thing i haven't done yet
+first | i'm feeling overwhelmed which one should i pick
+first | should i start with the report or the call
+first | what's the next logical step i haven't taken
+first | can you help me pick the first thing to do
+first | which reminder is most important to handle now
+first | after i get back from the doctor what's next
+first | what should i do before i go to bed
+first | can you show me the task that follows this one
+first | which one of my saved tasks should i do right now
+first | what's the next one that's still pending and needs action
+brief | read me my morning briefing
+brief | give me a quick update on today's schedule
+brief | what's on my calendar for the day
+brief | can you run me through the key points of the week
+brief | tell me what i need to do first thing
+brief | summarize my tasks for today
+brief | what's the morning highlight for me
+brief | show me the important things i should know
+brief | let me hear the day start with a recap
+brief | give me a one minute look at my to dos
+brief | what's the plan for the morning hours
+brief | can you share the daily reminder list
+brief | send me the morning snapshot
+brief | help me see what's next today
+progress | how far along am i with my robot design project
+progress | what percentage of my physics exam have i actually completed
+progress | how many days until the final presentation for the automation course
+progress | is there still time to revise before the programming test
+progress | what stage am i at with building the solar charging system
+progress | how much of the robotics lab report have i finished
+progress | how far have i got with debugging the movement sensors
+progress | how many hours left before the deadline for the circuit board design
+progress | what percentage of the final prototype do i still need to build
+progress | how many days till the group project review meeting
+progress | am i halfway through the advanced mechanics assignment
+progress | how much progress have i made on the robot arm functionality
+progress | how far off am i from completing the sensor integration phase
+progress | what's left of the project timeline for the autonomous vehicle demo

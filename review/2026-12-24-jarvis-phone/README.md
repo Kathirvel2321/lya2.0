@@ -14,6 +14,7 @@ Choose **Verify owner** in Connection first. It lasts five minutes.
 | "Pick the most urgent task and remind me about it at 8 pm" | Chooses, says why, sets the reminder |
 | "Undo that", "Why did you do that?", "Did it really save?" | As on the laptop |
 | "What did you do today?" | Reads the one diary that phone and laptop share |
+| "What should I do first?", "Make a plan for my exam" | [Advice and plans](../2026-12-24-jarvis-advice/README.md), as on the laptop |
 | "What time is it?" | Answers without Verify owner, from the laptop's clock |
 | "Open Chrome on my laptop", "Mute my laptop" | Does it on the laptop at once |
 | "Open YouTube on my laptop and search for soldering tips" | Opens that search in the laptop's browser |

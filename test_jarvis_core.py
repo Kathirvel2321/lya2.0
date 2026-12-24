@@ -198,8 +198,16 @@ class PlanTests(unittest.TestCase):
             self.assertLessEqual(set(ability.actions), PUBLIC | TRUSTED | OWNER)
             self.assertEqual(ability.changes, bool(ability.undo and ability.prove), ability.name)
             for example in ability.examples:
-                said = example.replace('WORDS', 'the blue lamp').replace('TIME', 'tomorrow at 6 pm')
+                said = example.replace('my WORDS', 'my blue lamp').replace('WORDS', 'the blue lamp').replace('TIME', 'tomorrow at 6 pm')
                 self.assertEqual([step.name for step in core.plan(said, NOW) or ()], [ability.name], said)
+
+
+def only_asked(text):
+    """All that the chat model may get: the fixed instructions and the owner's sentence. No task, reminder, note or date."""
+    orders = '\n'.join(example for ability in abilities.ABILITIES.values() for example in ability.examples)
+    for private in ('solder', 'electrician', 'bank', 'Friday', 'exam is'):
+        assert private not in core.PROMPT + orders
+    return [{'role': 'system', 'content': core.PROMPT + orders}, {'role': 'user', 'content': text}]
 
 
 class DoingTests(World):
@@ -368,9 +376,7 @@ class ModelTests(World):
         self.assertEqual(self.hands, [])
         self.assertEqual(self.say('yes').route, 'core')
         self.assertEqual(self.hands, ['volume down', 'open calculator'])
-        sent = str(self.chats)
-        for private in ('solder', 'electrician', 'bank', 'exam'):
-            self.assertNotIn(private, sent)
+        self.assertEqual(self.chats, [only_asked('make the sound softer and get me the calculator')])
 
     def test_looking_needs_no_yes_and_another_topic_drops_the_question(self):
         self.reply = 'show my tasks'

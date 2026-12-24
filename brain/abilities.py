@@ -26,7 +26,7 @@ class Step:
 @dataclass
 class Outcome:
     text: str              # What LYA says.
-    state: str = 'done'    # 'done', 'unsure', 'asked' or 'failed'.
+    state: str = 'done'    # 'done', 'unsure', 'asked', 'failed', or 'other' when another part of LYA should answer.
     did: str = ''          # For the diary, such as 'closed the task "buy glue"'. Empty when nothing changed.
     undo: dict | None = None
     words: str = ''        # The same order without "it", so that it can be repeated later.
@@ -49,6 +49,7 @@ class Turn:
     now: float
     check: Callable
     seen: Seen
+    last: Step | None = None  # The last step of this request. Only that one may end with a question.
 
     @property
     def store(self):
@@ -164,6 +165,9 @@ def due_day(text, said_on):
     return min(found, default=None)
 
 
+CALENDAR = re.compile('|'.join(re.sub(r'\?P<\w+>', '?:', pattern.pattern) for name, pattern in retention.DATES if name in ('iso', 'slash', 'named')), re.I)
+
+
 def saved_dates(turn):
     """Coming dates in the owner's own notes, soonest first: (day, sentence)."""
     if not turn.brain._files_itself():
@@ -173,6 +177,8 @@ def saved_dates(turn):
     for row in notes.everyday(turn.person, now=turn.now, projects=True, **turn.store):
         exact = re.search(r'\(([^)]*\d[^)]*)\)', row['value'])
         day = due_day(exact[1], turn.today) if exact else None
+        if not day and CALENDAR.search(row['value']):  # "14 January" is the same day whenever it was said.
+            day = due_day(row['value'], turn.today)
         if not day and row['expires_at'] and retention.kind(row['value'], turn.today)[0] == 'event':
             day = datetime.date.fromtimestamp(row['expires_at'] - 1) - datetime.timedelta(days=retention.AFTER_EVENT)
             named = re.search(retention.WEEKDAY, row['value'], re.I)  # A longer or shorter limit moves the end.
@@ -717,6 +723,7 @@ def prove_note(turn, undo):
     return there, 'the note is in your locked notes' if there else 'that note is not in your locked notes now'
 
 
+# brain/advice.py adds what LYA can advise on.
 ABILITIES = {item.name: item for item in (
     Ability('time', ('what is the time',), ('time',), False, find_time, run_time),
     Ability('agenda', ('what is left today', 'what do I have tomorrow'), ('tasks', 'reminders'), False, find_agenda, run_agenda),

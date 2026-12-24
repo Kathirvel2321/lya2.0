@@ -9,7 +9,7 @@ from cloud import mobile_local
 from cloud.mobile import digest
 from security.owner_push import binding
 from test_automatic_memory import ORIGIN
-from test_jarvis_core import REVIEW, World, judge, requests
+from test_jarvis_core import REVIEW, World, judge, only_asked, requests
 
 PHONE = Path(__file__).resolve().parent / 'review/2026-12-24-jarvis-phone/sealed-phone.txt'
 CONTROL = PHONE.with_name('sealed-laptop.txt')  # With the owner's permission to use the laptop from the phone.
@@ -176,9 +176,7 @@ class PhonePlanTests(PhoneWorld):
         self.plan_answer = 'add buy glue to my tasks'
         self.assertEqual(self.ask('could we get buy glue onto the tasks page'), 'I understood: add buy glue to my tasks. Should I do it?')
         self.assertEqual(self.changed(), [])
-        sent = str(self.chats)
-        self.assertIn('could we get buy glue', sent)
-        self.assertNotRegex(sent, 'solder|electrician|exam|plants')
+        self.assertEqual(self.chats, [only_asked('could we get buy glue onto the tasks page')])
         self.ask('yes')
         self.assertEqual(self.changed(), ['+task buy glue'])
         self.plan_answer = 'volume down'

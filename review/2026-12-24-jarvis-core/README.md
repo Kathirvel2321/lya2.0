@@ -65,5 +65,5 @@ python -m pytest test_jarvis_core.py
 - Real Windows, the real apps, the owner's voice and the real chat model are untested.
 - Volume moves one step. "Volume to 50" is not possible, and LYA cannot read the level back.
 - Undo does not close an app, because there may be work in it.
-- "What should I do first and why?" is stage 2. "When I say work mode" is stage 5.
+- "What should I do first and why?" came with [stage 2](../2026-12-24-jarvis-advice/README.md). "When I say work mode" is stage 5.
 - "Add milk to my to-do list" now makes a task. Before, automatic memory wrote it to a list in Obsidian.
