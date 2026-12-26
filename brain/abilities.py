@@ -397,7 +397,8 @@ STATUS_QUESTIONS = [re.compile(pattern, re.I) for pattern in (
     rf"(?:check|see|tell me|confirm|find out) (?:if|whether) (?P<text>.+?) (?:is|was|has been) {STATUS_END}",
     rf"(?:is|was) (?P<text>.+?) {STATUS_END}",
     rf"has (?P<text>.+?) been {STATUS_END}",
-    r"(?:(?:check|see|tell me|confirm) (?:if|whether) i|did i|have i) (?:already )?(?:finish(?:ed)?|complete[d]?|check off) (?P<text>.+?)(?: yet)?",
+    r"(?:(?:check|see|tell me|confirm) (?:if|whether) i|did i|have i) (?:already )?(?:finish(?:ed)?|complete[d]?|check(?:ed)? off) (?P<text>.+?)(?: yet)?",
+    r"(?:(?:check|see|tell me|confirm) (?:if|whether) i|did i|have i) (?:already )?(?:mark(?:ed)?|tick(?:ed)?) (?P<text>.+?) (?:as )?(?:done|complete|off)(?: yet)?",
     r"(?:check|show me|what's|what is) (?:the )?(?:task )?status (?:of|for|on) (?P<text>.+)")]
 
 

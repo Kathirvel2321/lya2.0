@@ -398,7 +398,10 @@ class PhoneAdviceTests(PhoneWorld):
         for ask in (lambda text: self.say(text).text, self.ask):
             for question in ('Can you check if the lab report is done?',
                              'Check whether the lab report is finished',
-                             'Did I finish the lab report?', f'Is task #{number} still open?'):
+                             'Did I finish the lab report?', f'Is task #{number} still open?',
+                             'Have I checked off the lab report?',
+                             'Did I mark the lab report as done?',
+                             'Tell me whether I ticked the lab report off'):
                 with self.subTest(question=question):
                     self.assertIn('still open', ask(question))
             self.assertIn('lab report', ask('Which one of my saved tasks should I do right now?'))
