@@ -123,6 +123,7 @@ class NotionPage:
             return (block.get('id') == block_id and block.get('type') == 'to_do'
                     and block.get('parent', {}).get('page_id', '').replace('-', '') == self.page
                     and not block.get('archived') and not block.get('in_trash')
+                    and block.get('to_do', {}).get('checked') is False
                     and self.block_text(block) == line)
         except (TypeError, AttributeError):
             return False

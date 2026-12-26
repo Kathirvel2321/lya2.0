@@ -93,6 +93,21 @@ class ProjectResumeTests(PhoneWorld):
     def desktop(self, text):
         return self.say(text).text
 
+    def test_notion_must_confirm_an_unchecked_next_step(self):
+        self.assert_proposed(self.desktop('Where did we leave off?'))
+        original = self.notion
+
+        def check_immediately(method, path, body):
+            block = original(method, path, body)
+            if method == 'GET' and '/children' not in path:
+                block['to_do']['checked'] = True
+            return block
+
+        with patch.object(self, 'notion', side_effect=check_immediately):
+            self.assertIn('could not confirm', self.desktop('yes'))
+        self.assertEqual(len(self.writes), 1)
+        self.assertEqual(self.step(), [])
+
     def assert_proposed(self, reply):
         self.assertIn('Test the local prototype first', reply)
         self.assertIn('Review documentation', reply)
