@@ -10,7 +10,7 @@ from collections import Counter
 import datetime
 import re
 
-from brain import abilities, about_me, advice, diary, filing, librarian
+from brain import abilities, about_me, advice, diary, filing, librarian, routines
 from brain.abilities import ABILITIES, IT, THE_URGENT, Outcome, Seen, Step, Turn, joined, quoted
 from brain.capabilities import COMMANDS, matches, volume_action
 from skills import reminders, when
@@ -36,17 +36,17 @@ HANDS = {'volume', 'open', 'search'}
 
 YES = re.compile(r"(?:yes|yeah|yep|sure|ok(?:ay)?|do it|go ahead|please do)(?:[ ,]+(?:please|do it|do that|go ahead|buddy|lya))*", re.I)
 NO = re.compile(r"(?:no|nope|don'?t|do not|cancel|never ?mind|leave it|stop|not now)(?:[ ,]+(?:thanks?|thank you|do it|do that|buddy|lya))*", re.I)
-WHY = re.compile(r"why (?:did|have) you (?:just )?(?:(?P<that>(?:do|done|did) (?:that|it|this))|(?P<verb>open|set|add|cancel|delete|remove|mute|turn|change|close|mark|move|save|search)(?:ed)? .+)", re.I)
-VERBS = {'set': ('reminder',), 'add': ('task add', 'reminder', 'plan save'), 'cancel': ('reminder',), 'delete': ('reminder',), 'remove': ('reminder',), 'move': ('reminder',),
-         'mute': ('volume',), 'turn': ('volume',), 'change': ('volume', 'reminder'), 'close': ('task done',), 'mark': ('task done',),
-         'save': ('note', 'filing'), 'search': ('search',), 'open': ('open', 'search')}
+WHY = re.compile(r"why (?:did|have) you (?:just )?(?:(?P<that>(?:do|done|did) (?:that|it|this))|(?P<verb>open|set|add|cancel|delete|remove|rename|mute|turn|change|close|mark|move|save|search)(?:ed)? .+)", re.I)
+VERBS = {'set': ('reminder',), 'add': ('task add', 'reminder', 'plan save'), 'cancel': ('reminder',), 'delete': ('reminder', 'routine'), 'remove': ('reminder', 'routine'),
+         'move': ('reminder',), 'mute': ('volume',), 'turn': ('volume',), 'change': ('volume', 'reminder', 'routine'), 'rename': ('routine',), 'close': ('task done',),
+         'mark': ('task done',), 'save': ('note', 'filing', 'routine'), 'search': ('search',), 'open': ('open', 'search')}
 DID = re.compile(rf"(?:(?:tell|show) me )?what (?:did|have) you (?:do|done)(?: for me)?(?: (?:on )?(?P<day>today|yesterday|this morning|last night|just now|so far|{when.WEEKDAY}))?|"
                  r"(?:show|open|read)(?: me)? your (?:action )?diary", re.I)
 AGAIN = re.compile(rf"(?:do|repeat) (?:the same(?: thing)?|that|it|everything|what)(?: again)?(?: (?:that |as )?you did)?(?: (?:on )?(?P<day>yesterday|today|{when.WEEKDAY}))?(?: again)?|"
                    r"(?:the )?same (?:thing )?again", re.I)
-PROOF = re.compile(r"(?:did|has|have|is|was|are)(?: you)?(?: (?:it|that|this|they|(?:the|my) (?P<what>reminder|alarm|task|note|volume|app)s?))?(?: (?:really|actually|definitely))?"
+PROOF = re.compile(r"(?:did|has|have|is|was|are)(?: you)?(?: (?:it|that|this|they|(?:the|my) (?P<what>reminder|alarm|task|note|volume|app|routine)s?))?(?: (?:really|actually|definitely))?"
                    r"(?: (?:get|got|been|be))?(?: (?:really|actually))? (?:save|set|add|work|do|mark|open|cancel|close|go through|happen)(?:d|ed|ned|led)?"
-                   r"(?: (?:it|that|this|the (?P<what2>reminder|alarm|task|note)))?(?: (?:really|properly|correctly|now|or not))*", re.I)
+                   r"(?: (?:it|that|this|the (?P<what2>reminder|alarm|task|note|routine)))?(?: (?:really|properly|correctly|now|or not))*", re.I)
 CLEAR = re.compile(r"(?:clear|delete|erase|empty) your (?:action )?diary", re.I)
 
 DAY_WORD = re.compile(rf"\b(?:tomorrow|{when.WEEKDAY})\b", re.I)
@@ -65,8 +65,10 @@ def clean(text):
     return TRAIL.sub('', LEAD.sub('', text.strip(' ,;.!?'))).strip(' ,;.!?')
 
 
-def step_for(words, now, before=()):
-    """The one ability these words ask for, or None."""
+def step_for(words, now, before=(), known=routines.NOBODY):
+    """The one ability these words ask for, or None. `known` holds the owner's routines."""
+    if named := known.called(words):
+        return Step('use routine', words.strip(' ,;.!?'), {'id': named[0]['id'], 'laptop': named[1]})
     words = clean(words)
     if not words:
         return None
@@ -102,14 +104,14 @@ def swallows(step):
             and bool(step.args['request'].text) and step.words.casefold().rstrip(' .').endswith(step.args['request'].text.casefold()))
 
 
-def split(text, now, loose=False):
+def split(text, now, loose=False, known=routines.NOBODY):
     """Read a whole sentence as steps, or return None. Every single part must be understood."""
     quotes = [match.span() for match in re.finditer(r'"[^"]*"', text)]
     joints = [match.span() for match in JOIN.finditer(text) if not any(start < match.start() < end - 1 for start, end in quotes)]
     if len(text) > LONGEST or len(joints) > 14 or OWN_RULES.match(text):
         return None
     ends = [(start, end) for start, end in joints if start] + [(len(text), len(text))]
-    known = {}
+    seen = {}
 
     def read(at, before):
         if at >= len(text):
@@ -118,9 +120,9 @@ def split(text, now, loose=False):
             if start <= at:
                 continue
             key = at, start, before[-1].name if before else '', before[-1].words if before else ''
-            if key not in known:
-                known[key] = step_for(text[at:start], now, before)
-            step = known[key]
+            if key not in seen:
+                seen[key] = step_for(text[at:start], now, before, known)
+            step = seen[key]
             if step is None or unfinished(step, now) and (not loose or any(unfinished(other, now) for other in before)):
                 continue
             if before and (step.name in HANDS or step.name == 'plan') and swallows(before[-1]):
@@ -132,10 +134,10 @@ def split(text, now, loose=False):
     return read(0, [])
 
 
-def plan(text, now):
+def plan(text, now, known=routines.NOBODY):
     """Return the steps the owner asked for, or None when any part of it is something else."""
     text = tidy(text)
-    steps = split(text, now) or split(text, now, loose=True)
+    steps = split(text, now, known=known) or split(text, now, loose=True, known=known)
     if not steps or steps[-1].name == 'told' or len(steps) == 1 and steps[0].args.get('beside'):
         return None
     return joined_up(steps)
@@ -174,7 +176,7 @@ def joined_up(steps):
     return found
 
 
-def partly(text, now):
+def partly(text, now, known=routines.NOBODY):
     """(steps, orders that are not on the list) for a sentence that is only partly understood, or None."""
     text = tidy(text)
     if len(text) > LONGEST or RISKY.search(text) or OWN_RULES.match(text):
@@ -184,7 +186,7 @@ def partly(text, now):
         return None
     steps, left = [], []
     for part in parts:
-        step = step_for(part, now, steps)
+        step = step_for(part, now, steps, known)
         if step is not None and step.name != 'told':
             steps.append(step)
         elif re.match(abilities.ORDER + r'|(?:what|which|how many)\b', clean(part), re.I):
@@ -219,6 +221,8 @@ class Core:
         self.story = ''      # "My exam is on Monday, can you ...": the part that may be worth keeping.
         self.advised = None  # The last advice, for "why" and "and after that".
         self.trouble = 0     # When the last ordinary talk was about a problem or a question.
+        self.last = 0, []    # The last jobs, for "call that work mode".
+        self.known, self.names_at = routines.NOBODY, None  # The owner's routines, and the state of the store they came from.
 
     @property
     def now(self):
@@ -229,6 +233,7 @@ class Core:
     def wants(self, text):
         """What to run for these words, or None when they are for another part of LYA."""
         trouble, self.trouble = self.trouble, 0
+        self.names_at, self.known = routines.names_for(self)
         wanted = self.meant(text)
         if wanted and wanted[0] == 'steps':
             steps = self.advisable(wanted[1], self.now - trouble < WAIT)
@@ -257,7 +262,10 @@ class Core:
             whole = ' '.join(text.split()).strip(' .!?,')
             if NO.fullmatch(whole):
                 return 'no', waiting
-            if 'draft' in waiting:  # Which exam, on what day, or what it covers.
+            if 'teach' in waiting and not ('steps' in waiting and YES.fullmatch(whole)):
+                if found := routines.continued(self, waiting['teach'], text):
+                    return 'routine', found
+            elif 'draft' in waiting:  # Which exam, on what day, or what it covers.
                 step = waiting['draft'] if YES.fullmatch(whole) else self.detail(waiting, text)
                 if step:
                     return 'steps', [step]
@@ -278,10 +286,12 @@ class Core:
             return 'proof', (match['what'] or match['what2'] or '').casefold()
         if CLEAR.fullmatch(said):
             return 'clear', None
-        steps = plan(text, self.now)
+        if found := routines.wish(self, text):
+            return 'routine', found
+        steps = plan(text, self.now, self.known)
         if steps and any(unfinished(step, self.now) for step in steps):  # "... at 6 pm because the garden is dry" does have a time.
             better = asked(text)
-            other = plan(better[1], self.now) if better else None
+            other = plan(better[1], self.now, self.known) if better else None
             if other and not any(unfinished(step, self.now) for step in other):
                 self.story = better[0]
                 return 'steps', other
@@ -291,19 +301,19 @@ class Core:
             story = (asked(text) or ('', ''))[0]
             self.story = '' if not story or plan(story, self.now) else story
             return 'steps', steps
-        found = partly(text, self.now)
+        found = partly(text, self.now, self.known)
         if found:
             return 'partly', found
         self.story, order = asked(text) or ('', '')
-        steps = plan(order, self.now) if order else None
+        steps = plan(order, self.now, self.known) if order else None
         if steps:
             return 'steps', steps
-        found = partly(order, self.now) if order else None
+        found = partly(order, self.now, self.known) if order else None
         return ('partly', found) if found else None
 
     def detail(self, waiting, text):
         """The plan with the detail LYA asked for, or None when these words are a new request."""
-        if plan(text, self.now) or librarian.command(text) or OWN_RULES.match(text) or any(matches(name, text.strip().casefold()) for name in COMMANDS):
+        if plan(text, self.now, self.known) or librarian.command(text) or OWN_RULES.match(text) or any(matches(name, text.strip().casefold()) for name in COMMANDS):
             return None
         return advice.answered(waiting, text, self.now)
 
@@ -351,11 +361,18 @@ class Core:
             return self.partly(*detail, text, check, stages)
         if kind == 'clear':
             return self.clear_diary(text, check)
+        if kind == 'routine':
+            return routines.answer(self, detail, text, check)
         return getattr(self, kind)(detail, text, check)
 
     def do(self, steps, asked, check, stages):
-        if len(steps) > MOST:
-            return f'That is {len(steps)} jobs. I do up to {MOST} at a time, so tell me the first ones again. Nothing was done.', 'core'
+        try:
+            steps = routines.expanded(self, steps)
+        except ValueError as problem:
+            return f'{problem} Nothing was done.', 'core'
+        jobs = [step for step in steps if step.name != 'routine']
+        if len(jobs) > MOST:
+            return f'That is {len(jobs)} jobs. I do up to {MOST} at a time, so tell me the first ones again. Nothing was done.', 'core'
         if max(Counter((step.name, step.words.casefold()) for step in steps).values()) > TWICE:
             return 'You asked for the same thing more than twice. Nothing was done.', 'core'
         if self.far(steps) and (reply := self.from_afar(steps, asked, check, stages)):
@@ -391,7 +408,22 @@ class Core:
         if all(outcome.state == 'other' for _, outcome in results):
             return None
         failed = all(outcome.state == 'failed' for _, outcome in results)
-        return ' '.join(said), 'blocked' if failed else 'core'
+        if all(outcome.state == 'done' for _, outcome in results):
+            said.append(self.offer(person))
+        return ' '.join(filter(None, said)), 'blocked' if failed else 'core'
+
+    def offer(self, person):
+        try:
+            return routines.offer(self, person)
+        except Exception:
+            return ''  # The jobs are done. A missed offer is no reason to say otherwise.
+
+    def recent(self):
+        """The jobs of the last few minutes that "call that work mode" means."""
+        return self.last[1] if 0 <= self.now - self.last[0] < routines.RECENT else []
+
+    def forget_names(self):
+        self.names_at = None
 
     def far(self, steps):
         """True when some steps need the laptop's apps or volume and the owner is somewhere else."""
@@ -492,7 +524,11 @@ class Core:
     # The diary
 
     def record(self, person, asked, results):
-        steps = [dict(name=step.name, did=outcome.did, undo=outcome.undo, words=outcome.words) for step, outcome in results if outcome.did]
+        jobs = [step for step, outcome in results if step.name != 'routine' and outcome.state not in ('failed', 'other')]
+        if jobs:
+            self.last = self.now, jobs
+        steps = [dict(name=step.name, did=outcome.did, undo=outcome.undo, words=outcome.words, **({'routine': step.args['routine']} if 'routine' in step.args else {}))
+                 for step, outcome in results if outcome.did]
         if not steps:
             return
         if any(step.name == 'note' for step, _ in results):  # What a note says stays in the note.
@@ -585,6 +621,7 @@ class Core:
             return ('It sounded worth keeping, and I save such things by myself. Say "undo that" if you do not want it, '
                     'or "stop saving automatically".'), 'core'
         reason = next((f" I chose that one because {step['reason']}." for step in entry['steps'] if step.get('reason')), '')
+        reason = next((f" You taught me the routine {quoted(step['routine'])}." for step in entry['steps'] if step.get('routine')), '') + reason
         day = '' if self.now - entry['at'] < 3600 else f"{when.say(entry['at'], self.now)[0].upper()}{when.say(entry['at'], self.now)[1:]} "
         return f"{'Because' if not day else day + 'I did it because'} you said: {quoted(entry['asked'])}.{reason}", 'core'
 
@@ -594,8 +631,12 @@ class Core:
         rows = [row for row in self.history(turn, since=since, until=until, limit=100) if not row['undone']]
         if not rows:
             return f'My diary has nothing for {name}.', 'core'
-        said = [f"{when.say_clock(row['at'])}, {joined([self.told(step) for step in row['steps']])}" for row in reversed(rows)]
+        said = [f"{when.say_clock(row['at'])}, {self.named_routine(row)}{joined([self.told(step) for step in row['steps']])}" for row in reversed(rows)]
         return f"{name.capitalize()} I did this: {joined(said, 8)}.", 'core'
+
+    @staticmethod
+    def named_routine(entry):
+        return next((f"{quoted(step['routine'])}: " for step in entry['steps'] if step.get('routine')), '')
 
     def day(self, word):
         """(start, end, name) of a day in the past."""
@@ -632,7 +673,7 @@ class Core:
 
     def proof(self, what, text, check):
         kinds = {'reminder': ('reminder',), 'alarm': ('reminder',), 'task': ('task add', 'task done'), 'note': ('note', 'filing'),
-                 'volume': ('volume',), 'app': ('open', 'search')}.get(what)
+                 'volume': ('volume',), 'app': ('open', 'search'), 'routine': ('routine',)}.get(what)
         entry = next((row for row in reversed(self.done) if not kinds or any(step['name'] in kinds for step in row['steps'])), None)
         if entry is None or not what and entry is not self.done[-1]:
             if what not in ('reminder', 'alarm'):
@@ -674,7 +715,7 @@ class Core:
         """Some parts are orders LYA knows and some are not. Say so, instead of doing half of it silently."""
         if self.far(steps) and self.reach is None:
             return self.without_hands(steps, text, check, stages, left)
-        if self.brain.may_ask_model(text):
+        if self.brain.may_ask_model(text) and not any(step.name == 'use routine' for step in steps):  # The chat model knows no routines.
             from brain.workflow import ModelUnavailable
             try:
                 found = self.translate(text, check, stages)

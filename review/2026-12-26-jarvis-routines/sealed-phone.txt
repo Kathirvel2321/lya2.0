@@ -1,0 +1,18 @@
+# 14 requests for routines from Phone Chat, written before any code. The same form as the stage 1 phone lists.
+# The laptop may be used from the phone here. "asks" = a question that names the laptop. "verify" = LYA asks for Verify owner.
+[verified]
+when i say work mode open chrome and mute the volume => says work mode, chrome, Should I
+when i say work mode open chrome and mute the volume || yes => +routine work mode
+when i say work mode open chrome and mute the volume || yes || work mode => +routine work mode; asks
+when i say work mode open chrome and mute the volume || yes || work mode || yes => +routine work mode; open chrome; volume mute
+when i say work mode open chrome and mute the volume || yes || work mode on my laptop => +routine work mode; open chrome; volume mute
+when i say good night tell me what i have tomorrow || yes || good night => +routine good night; says plants
+when i say work mode open chrome and mute the volume || yes || undo that => nothing
+what are my routines => says no routine
+delete work mode => chat
+[without Verify owner]
+when i say work mode open chrome and mute the volume => verify
+start work mode => verify
+what are my routines => verify
+good night => chat
+tell me about daily routines of famous people => chat

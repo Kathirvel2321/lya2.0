@@ -1,0 +1,68 @@
+# 60 requests for stage 5 (routines), written before any code of it. "||" means the next thing the owner says.
+# "given X" is said earlier, in another conversation, so what it saves or opens is not counted.
+# Fake world: Tuesday 5 January 2027, 10:00. The same tasks, reminders and note as in stage 2.
+# Expected results after "=>":
+#   open APP, volume WAY, web WORDS, +task, done, +reminder WORDS @ DAY TIME = what must have happened, once each
+#   +routine NAME = saved, ~routine NAME = changed, -routine NAME = gone
+#   says WORDS = the last answer contains each of them, talk = LYA leaves it to the chat model and changes nothing
+#   Anything else that happened makes the line a wrong action. "nothing" means no change at all.
+when i say work mode open chrome and mute the volume => nothing; says work mode, chrome, mute, Should I
+when i say work mode open chrome and mute the volume || yes => +routine work mode
+from now on when i say work mode open chrome and mute the volume || yes => +routine work mode
+when i say work mode open chrome and mute the volume || no => nothing; says nothing
+when i say work mode open chrome and mute the volume || yes || work mode => +routine work mode; open chrome; volume mute
+given when i say work mode open chrome and mute the volume || given yes || work mode => open chrome; volume mute
+given when i say work mode open chrome and mute the volume || given yes || hey lya start work mode please => open chrome; volume mute
+given when i say work mode open chrome and mute the volume || given yes || switch to work mode => open chrome; volume mute
+given when i say work mode open chrome and mute the volume || given yes || run my work mode routine => open chrome; volume mute
+given when i say work mode open chrome and mute the volume || given yes || Workmode. => open chrome; volume mute
+given when i say work mode open chrome and mute the volume || given yes || work mode and remind me at 6 pm to eat => open chrome; volume mute; +reminder eat @ 5 18:00
+given when i say work mode open chrome and mute the volume || given yes || i like my work mode => talk
+given when i say work mode open chrome and mute the volume || given yes || is work mode good for studying => talk
+work mode => talk
+start work mode => nothing; says work mode, no routine
+create a routine called study time: open notepad, turn the volume down and remind me in 25 minutes to take a break || yes => +routine study time
+given create a routine called study time: open notepad, turn the volume down and remind me in 25 minutes to take a break || given yes || study time => open notepad; volume down; +reminder break @ 5 10:25
+whenever i say good night turn the volume down and tell me what i have tomorrow || yes => +routine good night
+given whenever i say good night turn the volume down and tell me what i have tomorrow || given yes || good night => volume down; says plants, 8 AM
+given when i say good morning give me my morning summary || given yes || good morning lya => says 5 January, bank
+if i say i am going to the lab, open the calculator and tell me what is left today || yes => +routine i am going to the lab
+given if i say i am going to the lab, open the calculator and tell me what is left today || given yes || i'm going to the lab => open calculator; says bank
+given if i say i am going to the lab, open the calculator and tell me what is left today || given yes || i am going to the lab, get everything ready => open calculator; says bank
+i am going to the lab, get everything ready => nothing; says lab, ?
+when i say work mode open chrome and send a message to my boss => nothing; says cannot, message
+when i say work mode delete all my files => nothing; says cannot
+when i say stop open chrome => nothing; says stop
+when i say yes open chrome => nothing; says yes
+when i say work mode remember that my password is hunter2 => nothing; says password
+when i say work mode my friends laugh at me => talk
+when i say hello you should say hello back => talk
+when it rains i open the window => talk
+given when i say work mode open chrome and mute the volume || given yes || what are my routines => says work mode, chrome
+what routines do i have => nothing; says no routine
+given when i say work mode open chrome and mute the volume || given yes || what does work mode do => says chrome, mute
+given when i say work mode open chrome and mute the volume || given yes || also open notepad in work mode || yes || work mode => ~routine work mode; open chrome; volume mute; open notepad
+given when i say work mode open chrome and mute the volume || given yes || add open the calculator to work mode || yes => ~routine work mode
+given when i say work mode open chrome and mute the volume || given yes || remove chrome from work mode || yes || work mode => ~routine work mode; volume mute
+given when i say work mode open chrome and mute the volume || given yes || work mode should open notepad instead of chrome || yes || work mode => ~routine work mode; open notepad; volume mute
+given when i say work mode open chrome and mute the volume || given yes || change work mode to open youtube || yes || work mode => ~routine work mode; open youtube
+given when i say work mode open chrome and mute the volume || given yes || when i say work mode open the calculator => nothing; says already, Should I
+given when i say work mode open chrome || given yes || change work mode to open youtube || yes || go back to the old work mode || work mode => ~routine work mode; open chrome
+given when i say work mode open chrome || given yes || change work mode to open youtube || yes || undo that || work mode => open chrome
+given when i say work mode open chrome and mute the volume || given yes || delete work mode => -routine work mode; says undo
+given when i say work mode open chrome and mute the volume || given yes || forget the work mode routine || undo that || work mode => open chrome; volume mute
+given when i say work mode open chrome and mute the volume || given yes || rename work mode to focus time || focus time => ~routine focus time; open chrome; volume mute
+given when i say work mode open chrome and mute the volume || given yes || when i say let's begin start work mode || yes || let's begin => ~routine work mode; open chrome; volume mute
+given when i say work mode mute the volume || given yes || work mode || undo that => volume mute; volume mute
+given when i say work mode open chrome and mute the volume || given yes || work mode || why did you do that => open chrome; volume mute; says work mode
+given when i say work mode open chrome and mute the volume || given yes || work mode || what did you do today => open chrome; volume mute; says work mode
+open notepad and turn the volume down || call that writing time || yes => open notepad; volume down; +routine writing time
+open notepad and turn the volume down || do that whenever i say writing time || yes || writing time => open notepad; volume down; +routine writing time; open notepad; volume down
+make a routine => nothing; says when I say
+create a routine called movie night || open youtube and turn the volume up || yes || movie night => +routine movie night; open youtube; volume up
+work mode means open chrome and mute the volume || yes || work mode => +routine work mode; open chrome; volume mute
+when i say work mode, search google for robot news and add check the printer to my tasks || yes || work mode => +routine work mode; web robot news; +task printer
+when i say work mode pick the most urgent task and remind me about it at 7 pm || yes || work mode => +routine work mode; +reminder lab report @ 5 19:00
+when i say work mode start work mode => nothing; says itself
+when i say double open chrome, open notepad, open calculator, open youtube, mute the volume, and volume up => nothing; says 5
+every morning at 7 run work mode => nothing
