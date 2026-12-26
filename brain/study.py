@@ -26,6 +26,7 @@ COUNTS = re.compile(rf"(?:total |motham |மொத்தம் )?(?P<total>{NUMB
                     rf"(?:(?:i(?:'ve| have)? )?(?:already )?(?:finished|completed|done) (?P<done>{NUMBER})|"
                     rf"(?P<finished>{NUMBER})(?: {UNIT})? {FINISHED}))?")
 CORRECTION = re.compile(r"^(?:no[, ]+|actually[, ]+|i meant |make that |sorry[, ]+|correction[: ]+|illa[, ]+|இல்லை[, ]+)")
+EXAM_DATE = re.compile(r"(?:my |the )?(?:exam|test) (?:is|was moved to|will be) (?:on )?(?P<day>.+)")
 APPROVE = re.compile(r"(?:yes|yeah|yep|sure|okay|ok|go ahead|seri|sari|aama|ஆம்|ஆமாம்|ஆமா|சரி)"
                      r"(?:[, ]+(?:and )?(?:remind me|set a reminder|remind pannu(?:nga)?|நினைவூட்டு(?:ங்கள்)?)(?P<time>.*))?")
 CLOCK = re.compile(r"(?:at |tonight at |today at )?(\d{1,2}(?::\d{2})?)\s*([ap]m)(?:\s*(?:ku|க்கு))?"
@@ -145,11 +146,21 @@ def handle(core, text, pending, check, stages):
         return None
 
     corrected = CORRECTION.sub('', said)
+    changed_date = EXAM_DATE.fullmatch(corrected)
+    if changed_date:
+        day, remainder = advice.day_in(changed_date['day'], today)
+        if not day or remainder.strip(' ,.!') or not today < day <= today + datetime.timedelta(days=advice.FARTHEST):
+            return ask(study, 'Give a future exam date within the planning window. The draft has not changed.', save)
+        study = replace(study, day=day)
+
     completed = re.fullmatch(rf"(?:i(?:'ve| have)? )?(?:already )?(?:finished|completed|done) ({NUMBER})(?: chapters?)?", corrected)
     completed = completed or re.fullmatch(rf"({NUMBER})(?: {UNIT})? {FINISHED}", corrected)
     if completed and study.total:
         corrected = f'{study.total} finished {completed[1]}'
-    if match := COUNTS.fullmatch(corrected):
+    if changed_date:
+        if not study.subject:
+            return ask(study, 'Which subject is the exam for?')
+    elif match := COUNTS.fullmatch(corrected):
         if not study.subject:
             return ask(study, 'Which subject is the exam for?')
         total = number(match['total'])

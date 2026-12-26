@@ -62,6 +62,26 @@ class StudyConversationTests(PhoneWorld):
         self.assertIn('Added', self.ask('yes'))
         self.assertTrue(all('physics' in row['text'] for row in self.state()[1].values()))
 
+    def check_date_correction(self, ask):
+        self.draft(ask)
+        revised = ask('Actually, the exam is on Friday')
+        self.assertIn('Friday', revised)
+        self.assertIn('Should I add', revised)
+        self.assertEqual(self.state()[:2], ({}, {}))
+        self.assertIn('future exam date', ask('Actually, the exam is today'))
+        self.assertIn('8 PM', ask('yes and remind me at 8 pm'))
+        alarms, planned = self.state()[:2]
+        self.assertEqual(len(alarms), 1)
+        self.assertTrue(planned)
+        ask('yes')
+        self.assertEqual(self.state()[:2], (alarms, planned))
+
+    def test_date_correction_replans_before_desktop_approval(self):
+        self.check_date_correction(self.desktop)
+
+    def test_date_correction_replans_before_phone_approval(self):
+        self.check_date_correction(self.ask)
+
     def test_project_help_discards_a_stale_study_approval(self):
         self.draft(self.ask)
         self.assertIn('What are you working on', self.ask('Can you help me with my project?'))
