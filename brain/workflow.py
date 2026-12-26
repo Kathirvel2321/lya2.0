@@ -630,10 +630,8 @@ class Brain:
                     reply, rows = self.core.single('note', text, pid, check, request=natural), []
                 else:
                     reply, rows = spoken_memory.run(natural, pid, db_path=self.db_path, now=self.clock(), check=check)
-                name = about_me.provider(self.client)
-                if (natural.action == 'save' and natural.until is None and reply.startswith('I will remember until you')
-                        and name and not about_me.private_reason(natural.value)):
-                    reply += f' Say "use it in chat" if {name} may see it.'
+                if natural.action == 'save':
+                    reply = about_me.note_saved_reply(reply, natural, self.client)
                 return result(reply, 'spoken-memory', rows)
             from brain import librarian
             wish = librarian.command(text)

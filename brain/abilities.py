@@ -362,6 +362,13 @@ def find_add(words, now, before):
     return None
 
 
+def task_title(text, day):
+    if day in ('', 'today'):
+        return text
+    suffix = 'tomorrow' if day == 'tomorrow' else 'on ' + day.capitalize()
+    return f'{text} {suffix}'
+
+
 def run_add(turn, step):
     text = step.args['text']
     if re.fullmatch(IT, text, re.I):
@@ -370,11 +377,12 @@ def run_add(turn, step):
             return Outcome('What should I add to your tasks?', 'asked')
     if filing.SECRET.search(text) or spoken_memory.CREDENTIAL.search(text):
         return Outcome('I will not keep a password, PIN, key or card number in a task. Use Bitwarden for that.', 'failed')
-    if any(row['text'].casefold() == text.casefold() for row in tasks.list_tasks(turn.person, **turn.store)):
+    title = task_title(text, step.args['day'])
+    if any(row['text'].casefold() in (text.casefold(), title.casefold())
+           for row in tasks.list_tasks(turn.person, **turn.store)):
         turn.notice(text)
         return Outcome(f'{quoted(text)} is already in your tasks.')
-    if step.args['day'] not in ('', 'today'):
-        text = f"{text} {step.args['day'] if step.args['day'] == 'tomorrow' else 'on ' + step.args['day'].capitalize()}"
+    text = title
     guard = {'check': turn.check} if step.args.get('confirmed') else {}
     number = tasks.add(turn.person, text, now=turn.now, **turn.store, **guard)
     undo = {'task': number, 'added': True, 'text': text}

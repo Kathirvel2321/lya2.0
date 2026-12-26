@@ -86,9 +86,13 @@ class SpokenRetentionTests(Fixture):
     def rows(self):
         return notes.everyday(self.owner, db_path=self.db, now=self.now)
 
+    def save_note(self, brain, text):
+        self.assertIn('as a private note?', brain.respond(text).text)
+        return brain.respond('yes')
+
     def test_event_is_kept_a_week_after_it_and_then_deleted(self):
         brain = self.brain()
-        said = brain.respond('Remember that my exam is on Friday').text
+        said = self.save_note(brain, 'Remember that my exam is on Friday').text
         self.assertIn('until 1 January 2027, a week after it is over: my exam is on Friday', said)
         self.assertIn('keep it forever', said)
         self.assertIn('on 1 January 2027', brain.respond('What will you forget?').text)
@@ -108,8 +112,8 @@ class SpokenRetentionTests(Fixture):
 
     def test_keep_forever_by_name_or_newest(self):
         brain = self.brain()
-        brain.respond('Remember that my exam is on Friday')
-        brain.respond('Remember that my interview is on Monday')
+        self.save_note(brain, 'Remember that my exam is on Friday')
+        self.save_note(brain, 'Remember that my interview is on Monday')
         self.assertIn('until you ask me to forget it: my interview', brain.respond('keep it forever').text)
         self.assertIn('my exam', brain.respond('Keep my exam note forever').text)
         self.assertIn('Nothing.', brain.respond('what will you forget').text)
@@ -119,7 +123,7 @@ class SpokenRetentionTests(Fixture):
     def test_limit_needs_the_same_approval_as_forgetting(self):
         asked = []
         brain = self.brain()
-        brain.respond('Remember that I like tea')
+        self.save_note(brain, 'Remember that I like tea')
         brain.approve = lambda action, *rest: asked.append(action) or False
         self.assertEqual(brain.respond('keep it for a week').route, 'blocked')
         self.assertEqual((asked, self.rows()[0]['expires_at']), (['memory_forget'], None))
@@ -129,7 +133,7 @@ class SpokenRetentionTests(Fixture):
 
     def test_moved_event_moves_its_end_but_never_shortens_it(self):
         brain = self.brain()
-        brain.respond('Remember that my exam is on 5 January')
+        self.save_note(brain, 'Remember that my exam is on 5 January')
         self.assertIn('until 27 January 2027', brain.respond('correct exam = my exam is on 20 January').text)
         later = self.rows()[0]['expires_at']
         brain.respond('correct exam = my exam is on 2 January')
@@ -164,7 +168,7 @@ class SpokenRetentionTests(Fixture):
     def test_nothing_is_sent_or_trained_from_notes(self):
         with patch('socket.socket', side_effect=AssertionError('network')):
             before = retention.MODEL.read_bytes()
-            self.brain().respond('Remember that my cousin lives in Madurai')
+            self.save_note(self.brain(), 'Remember that my cousin lives in Madurai')
         self.assertEqual((self.sent, retention.MODEL.read_bytes()), ([], before))
 
 

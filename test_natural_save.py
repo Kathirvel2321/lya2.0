@@ -19,6 +19,21 @@ class NaturalSaveTests(PhoneWorld):
     def desktop(self, text):
         return self.say(text).text
 
+    def test_dated_save_keeps_duplicate_protection_and_task_undo(self):
+        for index, ask in enumerate((self.desktop, self.ask)):
+            with self.subTest(client=ask.__name__):
+                title = f'check sample charger {index}'
+                request = f"Add {title} to tomorrow's tasks"
+                before = self.state()
+                self.assertIn(f'{title} tomorrow', ask(request))
+                self.assertEqual(self.state(), before)
+                self.assertIn('Added to your tasks', ask('yes'))
+                self.assertIn(f'{title} tomorrow', ask(request))
+                self.assertIn('already in your tasks', ask('yes'))
+                self.assertEqual(self.changes(before), [f'+task {title} tomorrow'])
+                self.assertIn('Undone: I removed the task', ask('undo that'))
+                self.assertEqual(self.state(), before)
+
     def test_phone_chat_http_preview_and_confirm(self):
         server = PrivateHTTP(('127.0.0.1', 0), self.app)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
