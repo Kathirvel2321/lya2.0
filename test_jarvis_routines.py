@@ -2,15 +2,18 @@
 import datetime
 from pathlib import Path
 import re
+import tempfile
 import time
 import unittest
 from unittest.mock import patch
+
+from cryptography.fernet import Fernet
 
 from brain import abilities, core, diary, routines, tasks
 from brain.core import plan
 from security import vault
 from skills import apps, reminders
-from storage import safety, store
+from storage import backup, recovery, safety, store
 from test_jarvis_advice import verdict
 from test_jarvis_core import NOW, World, requests
 from test_jarvis_phone import PhoneWorld, judge_phone, phone_requests
@@ -104,6 +107,9 @@ class RoutineRequests(RoutineWorld):
                 self.lya.client = self.lya.local_client = lambda messages: self.chats.append(messages) or 'NONE'
                 found, answer, chatted = self.hear(said)
                 self.assertEqual(verdict(expected, found, [], answer, chatted), self.KNOWN.get(said[-1], 'right'), answer)
+                with store.store_connection(self.db, read_only=True) as db:  # The daily backup must accept all that can be taught.
+                    routines.check_packed(routines.pack(db, self.owner))
+                    reminders.check_packed(reminders.pack(db, self.owner))
 
     def test_no_talk_makes_or_starts_a_routine(self):
         self.prepare()
@@ -236,6 +242,33 @@ class RunningTests(RoutineWorld):
         safety.restore(store_file, safety.folder(store_file) / 'latest.enc')
         self.lya = self.owner_brain()
         self.assertEqual(self.say('work mode').text, 'Opened Chrome. Volume mute.')
+
+    def test_a_new_laptop_gets_it_from_the_daily_backup(self):
+        self.say('add open Notepad to work mode'), self.say('yes')
+        self.say('remind me every day at 8 am to drink water')
+        place = tempfile.TemporaryDirectory(prefix='lya-new-laptop-')
+        self.addCleanup(place.cleanup)
+        folder = Path(place.name).resolve() / 'usb'
+        folder.mkdir()
+        phrase = 'synthetic river lamp ticket'
+        options = dict(get_session=lambda: self.lya.session, approve=lambda *request: True, clock=lambda: self.now)
+        backup.enable(folder, phrase, db_path=self.db, **options)
+        copy = next(folder.glob('*.lya-notes'))
+
+        vault._F, kept = Fernet(Fernet.generate_key()), vault._F  # Another computer has another Windows key.
+        self.addCleanup(setattr, vault, '_F', kept)
+        self.db = folder.parent / 'new laptop' / 'lya.db.enc'
+        self.owner = self.passkey['person_id'] = store.create_person('Fake Owner', 'admin', db_path=self.db)
+        self.lya = self.owner_brain()
+        self.lya.client = self.lya.local_client = lambda messages: 'NONE'
+        self.hands.clear()
+        self.say('work mode')
+        self.assertEqual(self.hands, [])
+        found = recovery.preview_file(copy, phrase.encode(), db_path=self.db, **options)
+        recovery.restore_file(copy, phrase.encode(), found['digest'], db_path=self.db, **options)
+        self.assertEqual(self.say('work mode').text, 'Opened Chrome. Volume mute. Opened Notepad.')
+        self.assertIn('drink water, every day at 8 AM', self.say('what are my reminders').text)
+        self.assertIn('is as before: open Chrome; mute the volume.', self.say('go back to the old work mode').text)
 
     def test_a_routine_from_another_window_is_known_at_once(self):
         other = self.owner_brain()

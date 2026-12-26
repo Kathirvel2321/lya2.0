@@ -13,7 +13,7 @@
 | --- | --- |
 | Damaged or missing file | [Automatic copies](../../storage/safety.py) in `lya.db.enc.copies`: one that matches the last save, and one for each of the last seven days LYA saved something |
 | Silent blank memory or new key | LYA stops and offers the newest copy. It keeps the damaged file. The key is copied too |
-| Lost or broken laptop | [Daily backup](../../storage/backup.py) of all notes and tasks to a folder the owner chooses, opened by a passphrase |
+| Lost or broken laptop | [Daily backup](../../storage/backup.py) of all notes, tasks, reminders and routines to a folder the owner chooses, opened by a passphrase |
 
 `check-lya-storage.cmd` shows whether the file is healthy and lists the copies. It shows counts, never notes. `check-lya-storage.cmd --go-back` can return to an earlier day.
 
@@ -25,6 +25,18 @@
 4. Choose **Turn on daily backup** and approve it.
 
 LYA makes and checks the first file at once, then one each day while the desktop is open. It keeps three files. On another computer, set up the owner, open **Restore** and enter the passphrase. Restore needs an empty owner profile.
+
+## What is in the daily backup
+
+| In it | Left out |
+| --- | --- |
+| Notes, tasks, reminders with their repeats, and routines with their names and older versions | The diary of what LYA did, so nothing can be undone after a restore. Also offers of a routine, storage choices, and everything listed under Privacy |
+
+- Reminders and routines were added on 2026-12-26. A daily backup that was already on includes them from its next run. The [Backblaze copy](../2026-12-24-automatic-memory/README.md) uses the same file, so it includes them too.
+- Files made before that still open and restore. A file with reminders or routines needs this version of LYA or a newer one. An older LYA says that the passphrase is wrong or the file is damaged.
+- LYA never mixes a backup with what is already there. If the new laptop has a reminder or a routine of its own, delete it first or restore stops and says so.
+- A reminder that rang after the last backup comes back with it, and LYA tells you about it once more.
+- A restored routine gets no permission from the file. LYA reads its words again each time it runs.
 
 ## Privacy
 
@@ -41,4 +53,6 @@ These ran on Linux with fake people and keys.
 - Saving was killed at random moments 75 times. Every confirmed note was still there and every file opened.
 - With 2,000 notes the file was 3.9 MB. A save took 35 ms with the copy and 28 ms without it.
 
-Windows, a real USB drive or cloud folder, and the owner's real file were not tested.
+For reminders and routines (2026-12-26), a second computer with only the file and the passphrase got back nine reminders and two routines, equal in every detail, and "work mode" ran there. Files moved between the previous and the new version in both directions as described above. After each of 1,979 earlier test sentences, everything LYA had saved also passed the check that a backup must pass to open.
+
+Windows, a real USB drive or cloud folder, the real Backblaze service and the owner's real file were not tested.

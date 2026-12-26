@@ -79,7 +79,7 @@ python -m pytest test_jarvis_routines.py
 ## Limits
 
 - Real Windows, a real iPhone, the owner's voice and the real chat model are untested. Speech recognition may write a name differently each time, so short, clear names are best. A second name helps: "when I say start working, start work mode".
-- Routines are in LYA's automatic copies on the laptop. They are **not** in the daily backup with the passphrase or in Backblaze, which hold notes and tasks only. The same is true for reminders.
+- Routines are in LYA's automatic copies on the laptop. Routines and reminders are also in the [daily backup](../2026-12-23-storage-safety/README.md) and its Backblaze copy, once the owner turns those on.
 - A routine holds only jobs LYA can already do. "Play background music" and "mute the system" are not understood, inside or outside a routine.
 - The order is fixed and there are no conditions, such as "only on weekdays".
 - She cannot see what the owner does by hand. The three-day offer counts only jobs that were given to LYA.

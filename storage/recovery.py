@@ -4,6 +4,7 @@ The caller is a trusted controller, never model-generated code. It supplies the
 current session and approval gate. Keys must be generated with new_recovery_key,
 kept separately from the returned ciphertext, and never placed in logs/prompts.
 This key recovers notes only, not identity, Windows keys, files or biometrics.
+A daily backup, opened with its passphrase, also returns tasks, reminders and routines.
 """
 import hashlib
 import json
@@ -206,10 +207,8 @@ def restore_notes(blob, recovery_key, *, get_session, db_path, approve=None,
     tasks = data.get("tasks", [])
     with store.store_connection(db_path) as db:
         _owner(db, s)
-        if db.execute("SELECT 1 FROM memories WHERE person_id=? LIMIT 1", (s.person_id,)).fetchone():
-            raise PermissionError("Restore requires an empty owner profile; existing notes are preserved.")
-        if tasks and _has_tasks(db, s.person_id):
-            raise PermissionError("Restore requires an empty task list; existing tasks are preserved.")
+        if blocked := _in_the_way(db, s.person_id, data):
+            raise PermissionError(f"Restore requires an empty owner profile; existing {' and '.join(blocked)} are preserved.")
         mapping = {}
         for row in rows:
             cur = db.execute("""INSERT INTO memories (person_id,kind,key_enc,value_enc,source,
@@ -227,18 +226,29 @@ def restore_notes(blob, recovery_key, *, get_session, db_path, approve=None,
             db.executemany("INSERT INTO tasks(person_id,text_enc,done,created_at,updated_at) VALUES (?,?,?,?,?)",
                            [(s.person_id, vault.encrypt_text(row["text"]), row["done"], row["created_at"],
                              row["updated_at"]) for row in tasks])
+        more = {}
+        if "reminders" in data:
+            from storage import backup
+            for name, kind in backup._more().items():
+                kind.unpack(db, s.person_id, data[name])
+                more[name] = len(data[name])
         _session(get_session, clock, s)
         if cancelled() or any(r["expires_at"] is not None and r["expires_at"] <= _now(clock) for r in rows):
             raise PermissionError("Restore cancelled or note expired during restore.")
         db.execute("INSERT INTO audit_events(time,action_type,outcome,person_id) VALUES (?,?,?,?)",
                    (str(now), "notes_restored", "portable_v2" if data["format"].endswith("/v2") else "portable_v1", s.person_id))
     return {"restored": len(rows), "expired_skipped": len(data["notes"]) - len(rows),
-            **({"tasks": len(tasks)} if tasks else {})}
+            **({"tasks": len(tasks)} if tasks else {}), **more}
 
 
-def _has_tasks(db, person_id):
-    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks'").fetchone()
-                and db.execute("SELECT 1 FROM tasks WHERE person_id=? LIMIT 1", (person_id,)).fetchone())
+def _in_the_way(db, person_id, data):
+    """What this profile already has of the things in a backup. Nothing is ever merged or replaced."""
+    def has(table, only=""):
+        return (db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
+                and db.execute(f"SELECT 1 FROM {table} WHERE person_id=?{only} LIMIT 1", (person_id,)).fetchone())
+    return [name for name, table, only in (("notes", "memories", ""), ("tasks", "tasks", ""), ("reminders", "reminders", ""),
+                                           ("routines", "routines", " AND kind='routine'"))
+            if (name == "notes" or data.get(name)) and has(table, only)]
 
 
 def _decode(blob, key):
@@ -332,14 +342,12 @@ def preview_file(path, key, *, get_session, db_path, approve=None,
     _session(get_session, clock, s)
     with store.store_connection(db_path, read_only=True) as db:
         _owner(db, s)
-        tasks = data.get("tasks", [])
-        empty = not (db.execute("SELECT 1 FROM memories WHERE person_id=? LIMIT 1", (s.person_id,)).fetchone()
-                     or tasks and _has_tasks(db, s.person_id))
+        blocked = _in_the_way(db, s.person_id, data)
     if cancelled():
         raise PermissionError("Preview cancelled.")
     expired = sum(r["expires_at"] is not None and r["expires_at"] <= _now(clock) for r in data["notes"])
-    return {"digest": digest, "available": len(data["notes"]) - expired, "expired": expired, "empty": empty,
-            **({"tasks": len(tasks)} if tasks else {})}
+    return {"digest": digest, "available": len(data["notes"]) - expired, "expired": expired, "empty": not blocked, "blocked": blocked,
+            **{name: len(data[name]) for name in ("tasks", "reminders", "routines") if data.get(name)}}
 
 
 def restore_file(path, key, expected_digest, **options):

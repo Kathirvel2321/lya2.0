@@ -291,7 +291,7 @@ class Brain:
             from storage import backup
             if not backup.status(self.session.person_id, self.db_path):
                 return 'First say "daily backup" and choose a folder and a passphrase. The same passphrase protects the Backblaze copy.'
-            person = self._authorize('memory_backup', 'Send one encrypted copy of your notes, tasks and Obsidian notes to your '
+            person = self._authorize('memory_backup', 'Send one encrypted copy of your notes, tasks, reminders, routines and Obsidian notes to your '
                                      'private Backblaze bucket each day. Only your backup passphrase opens it.')
         check()
         self.librarian.choose(place, {**setup, 'on': True, 'person': person}, check)

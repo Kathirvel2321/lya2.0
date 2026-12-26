@@ -40,6 +40,12 @@ def _exists(db):
     return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='routines'").fetchone()
 
 
+def _create_table(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS routines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, person_id TEXT NOT NULL REFERENCES people(person_id),
+        kind TEXT NOT NULL CHECK(kind IN ('routine','offer')), routine_enc TEXT NOT NULL, updated_at REAL NOT NULL)""")
+
+
 def _rows(db, person_id, kind):
     return [dict(json.loads(vault.decrypt_text(text)), id=number) for number, text in db.execute(
         """SELECT r.id,r.routine_enc FROM routines r JOIN people p USING(person_id)
@@ -57,9 +63,7 @@ def replace(person_id, before, after, *, db_path=None, now, kind='routine'):
     with store.store_connection(db_path) as db:
         if not db.execute('SELECT 1 FROM people WHERE person_id=? AND active=1', (person_id,)).fetchone():
             raise PermissionError('The person is inactive or missing.')
-        db.execute("""CREATE TABLE IF NOT EXISTS routines (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, person_id TEXT NOT NULL REFERENCES people(person_id),
-            kind TEXT NOT NULL CHECK(kind IN ('routine','offer')), routine_enc TEXT NOT NULL, updated_at REAL NOT NULL)""")
+        _create_table(db)
         there = _rows(db, person_id, kind)
         number = (before or after).get('id')
         if before and before not in there or not before and number in [row['id'] for row in there]:
@@ -79,6 +83,40 @@ def replace(person_id, before, after, *, db_path=None, now, kind='routine'):
             raise ValueError(f'You have {ROOM} routines, and that is the most I keep. Delete one first.')
         return db.execute('INSERT INTO routines(id,person_id,kind,routine_enc,updated_at) VALUES(?,?,?,?,?)',
                           (number, person_id, kind, text, now)).lastrowid
+
+
+def pack(db, person_id):
+    """One person's routines for the daily backup, without their numbers."""
+    return [{name: row[name] for name in ('names', 'steps', 'older', 'taught')} for row in _rows(db, person_id, 'routine')]
+
+
+def check_packed(rows):
+    """ValueError unless these are routines as pack() writes them. What they may do is decided again at every run."""
+    def text(value, most):
+        return type(value) is str and len(value) <= most
+
+    def jobs(steps):
+        return (type(steps) is list and 1 <= len(steps) <= JOBS and all(
+            type(step) is list and len(step) == 2 and text(step[0], 1000) and step[0].strip() and type(step[1]) is list
+            and len(step[1]) == 2 and text(step[1][0], 40) and text(step[1][1], 1000) for step in steps))
+    if type(rows) is not list or len(rows) > ROOM:
+        raise ValueError('Invalid routine count.')
+    for row in rows:
+        if (type(row) is not dict or set(row) != {'names', 'steps', 'older', 'taught'} or type(row['names']) is not list
+                or not 1 <= len(row['names']) <= NAMES or not all(text(name, 60) and key(name) for name in row['names'])
+                or not jobs(row['steps']) or type(row['older']) is not list or len(row['older']) > OLDER or not all(map(jobs, row['older']))
+                or type(row['taught']) not in (int, float) or not 0 <= row['taught'] < 1e11):
+            raise ValueError('Invalid routine.')
+    names = [name for row in rows for name in set(map(key, row['names']))]
+    if len(set(names)) != len(names):
+        raise ValueError('Two routines have the same name.')
+
+
+def unpack(db, person_id, rows):
+    """Put checked routines into an empty list."""
+    _create_table(db)
+    db.executemany("INSERT INTO routines(person_id,kind,routine_enc,updated_at) VALUES(?,'routine',?,?)",
+                   [(person_id, vault.encrypt_text(json.dumps(row)), row['taught']) for row in rows])
 
 
 # ---------------------------------------------------------- names

@@ -17,11 +17,12 @@ from cryptography.fernet import Fernet
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 sys.path.insert(0, str(Path(__file__).parent / 'desktop'))
-from brain import notes, tasks
+from brain import notes, routines, tasks
 from desktop.recovery import RecoveryDialog
 from security import vault
 from security.approval import ApprovalGate
 from security.policy import Session
+from skills import reminders, when
 from storage import backup, recovery, safety, store
 from tools import check_storage
 
@@ -245,6 +246,202 @@ class BackupTests(StorageCase):
         self.note('New note')
         self.assertEqual(backup.run_due(self.db, clock=later)['notes'], 1)
 
+    def fill(self):
+        """Reminders of every kind that can be said, and two routines, one with an older version."""
+        for number, words in enumerate(('today at 23:59', 'every day at 8 am', 'every weekend at 9 am', 'every monday and friday at 7 pm', 'every month on the 31st at 6 pm',
+                                        'every year on 14 march at 10 am', 'every tuesday at 5 pm', 'every weekday at 6:30 am')):
+            moment = when.settle(when.read(words, bare=True), self.now)
+            reminders.save(self.owner, f'Synthetic reminder {number}', moment, private=number == 1, db_path=self.db, now=self.now)
+        reminders.save(self.owner, 'x' * reminders.MAX_TEXT, when.When(self.now - 5 * 86400), db_path=self.db, now=self.now - 6 * 86400)  # Missed.
+        chrome, mute = ['open chrome', ['open', 'chrome']], ['mute the volume', ['volume', 'mute']]
+        number = routines.replace(self.owner, None, {'names': ['synthetic mode'], 'steps': [chrome], 'older': [], 'taught': self.now}, db_path=self.db, now=self.now)
+        row = routines.rows(self.owner, db_path=self.db)[0]
+        routines.replace(self.owner, row, {**row, 'names': ['synthetic mode', 'start synthesis'], 'steps': [chrome, mute], 'older': [[chrome]]}, db_path=self.db, now=self.now)
+        routines.replace(self.owner, None, {'names': ['I am going to the lab'], 'steps': [mute], 'older': [], 'taught': self.now}, db_path=self.db, now=self.now)
+        routines.replace(self.owner, None, {'jobs': ['open chrome']}, kind='offer', db_path=self.db, now=self.now)
+        self.assertEqual(number, row['id'])
+        self.saved_before = self.saved()
+
+    def saved(self, owner=None, db=None):
+        """The reminders and routines as LYA herself reads them, without the numbers that differ between computers."""
+        place = dict(db_path=db or self.db)
+        return tuple([{name: value for name, value in row.items() if name not in ('id', 'person_id')} for row in found]
+                     for found in (reminders.rows(owner or self.owner, **place), routines.rows(owner or self.owner, **place)))
+
+    def another_computer(self):
+        vault._F = Fernet(Fernet.generate_key())
+        db = self.home / f'other{len(self.approvals)}/lya.db.enc'
+        owner = store.create_person('Fake owner again', 'admin', db_path=db)
+        return db, owner, self.options(owner, db)
+
+    def test_reminders_and_routines_come_back_too(self):
+        self.note('Exam')
+        self.fill()
+        before = self.saved()
+        self.assertEqual((len(before[0]), len(before[1])), (9, 2))
+        result = self.enable()
+        self.assertEqual(backup.counted(result), '1 note, 9 reminders and 2 routines')
+        self.assertIn('reminders and routines', json.loads(self.approvals[0].parameters)['contents'])
+        blob = self.files()[0].read_bytes()
+        for word in (b'Synthetic reminder', b'synthetic mode', b'open chrome', b'going to the lab'):
+            self.assertNotIn(word, blob)
+        db, owner, options = self.another_computer()
+        routines.replace(owner, None, {'jobs': ['open spotify']}, kind='offer', db_path=db, now=self.now)  # Only a question she asked: not in the way.
+        found = recovery.preview_file(self.files()[0], PHRASE.encode(), **options)
+        self.assertEqual((found['available'], found['reminders'], found['routines'], found['blocked']), (1, 9, 2, []))
+        restored = recovery.restore_file(self.files()[0], PHRASE.encode(), found['digest'], **options)
+        self.assertEqual((restored['restored'], restored['reminders'], restored['routines']), (1, 9, 2))
+        self.assertEqual(self.saved(owner, db), before)
+        self.assertEqual([row['jobs'] for row in routines.rows(owner, kind='offer', db_path=db)], [['open spotify']])  # The old one stays out.
+        self.assertEqual([row['text'] for row in reminders.board(self.now, db_path=db)[0]], ['x' * reminders.MAX_TEXT])  # The missed one is told.
+        for word in (b'Synthetic reminder', b'synthetic mode', b'open chrome'):
+            self.assertNotIn(word, vault.decrypt(db.read_bytes()))  # Encrypted one by one as well.
+
+    def test_a_backup_of_only_reminders_or_only_routines(self):
+        reminders.save(self.owner, 'Synthetic', when.When(self.now + 60), db_path=self.db, now=self.now)
+        self.assertEqual(backup.counted(self.enable()), '0 notes and 1 reminder')
+        db, owner, options = self.another_computer()
+        found = recovery.preview_file(self.files()[0], PHRASE.encode(), **options)
+        self.assertEqual((found['available'], found['empty']), (0, True))
+        self.assertEqual(recovery.restore_file(self.files()[0], PHRASE.encode(), found['digest'], **options)['reminders'], 1)
+
+    def test_the_daily_run_follows_what_changed(self):
+        self.note('Exam')
+        self.enable()
+        self.fill()
+        self.assertEqual(backup.run_due(self.db, clock=lambda: self.now + 86400), {'notes': 1, 'tasks': 0, 'reminders': 9, 'routines': 2})
+        for row in routines.rows(self.owner, db_path=self.db):
+            routines.replace(self.owner, row, None, db_path=self.db, now=self.now)
+        reminders.remove([row['id'] for row in reminders.rows(self.owner, db_path=self.db)], db_path=self.db)
+        self.assertEqual(backup.run_due(self.db, clock=lambda: self.now + 2 * 86400), {'notes': 1, 'tasks': 0, 'reminders': 0, 'routines': 0})
+
+    def test_the_old_format_still_opens_and_is_kept_when_it_is_enough(self):
+        self.note('Exam')
+        tasks.add(self.owner, 'Synthetic task', db_path=self.db)
+        self.enable()
+        header, body = self.files()[0].read_bytes()[len(backup.MAGIC):].split(b'\n', 1)
+        key = backup._wrapping(PHRASE, bytes.fromhex(json.loads(header)['salt'])).decrypt(json.loads(header)['key'].encode())
+        data = json.loads(Fernet(key).decrypt(body))
+        self.assertEqual((data['format'], set(data)), ('lya-backup/v1', {'format', 'created_at', 'notes', 'tasks'}))
+        db, owner, options = self.another_computer()
+        reminders.save(owner, 'Set on the new laptop', when.When(self.now + 60), db_path=db, now=self.now)  # Not in the way: the file has none.
+        found = recovery.preview_file(self.files()[0], PHRASE.encode(), **options)
+        self.assertEqual((found['empty'], found['tasks'], 'reminders' in found), (True, 1, False))
+        recovery.restore_file(self.files()[0], PHRASE.encode(), found['digest'], **options)
+        self.assertEqual([row['text'] for row in reminders.rows(owner, db_path=db)], ['Set on the new laptop'])
+
+    def test_the_restore_screen_says_what_comes_back_and_what_is_in_the_way(self):
+        self.fill()  # No notes at all.
+        self.enable()
+        for ready in (True, False):
+            with self.subTest(ready=ready):
+                db, owner, options = self.another_computer()
+                if not ready:
+                    reminders.save(owner, 'Newer', when.When(self.now + 60), db_path=db, now=self.now)
+                dialog = RecoveryDialog(**{name: value for name, value in options.items() if name != 'cancelled'})
+                self.addCleanup(dialog.deleteLater)
+                dialog.show()
+                dialog.tabs.setCurrentIndex(1)
+
+                def settle():
+                    for _ in range(500):
+                        APP.processEvents()
+                        if not dialog.busy:
+                            return
+                        time.sleep(.01)
+                    self.fail('The screen did not finish.')
+                dialog.archive.setText(str(self.files()[0]))
+                dialog.restore_key.setText(PHRASE)
+                dialog.inspect_archive()
+                settle()
+                self.assertIn('0 unexpired notes; 9 reminders and 2 routines; 0 expired', dialog.preview_text.text())
+                dialog.restore_consent.setChecked(True)
+                self.assertEqual(dialog.restore.isEnabled(), ready)
+                if ready:
+                    with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Yes):
+                        dialog.restore_backup()
+                    settle()
+                    self.assertIn('Restored 0 notes, 9 reminders and 2 routines', dialog.status.text())
+                    self.assertEqual(self.saved(owner, db), self.saved_before)
+                else:
+                    self.assertIn('this owner profile already has reminders.', dialog.preview_text.text())
+                dialog.reject()
+
+    def test_what_is_there_is_never_merged_or_replaced(self):
+        self.note('Exam')
+        self.fill()
+        self.enable()
+        for name in ('reminders', 'routines'):
+            with self.subTest(name=name):
+                db, owner, options = self.another_computer()
+                if name == 'reminders':
+                    reminders.save(owner, 'Newer', when.When(self.now + 60), db_path=db, now=self.now)
+                else:
+                    routines.replace(owner, None, {'names': ['newer'], 'steps': [['open chrome', ['open', 'chrome']]], 'older': [], 'taught': self.now}, db_path=db, now=self.now)
+                before = self.saved(owner, db)
+                found = recovery.preview_file(self.files()[0], PHRASE.encode(), **options)
+                self.assertEqual((found['empty'], found['blocked']), (False, [name]))
+                with self.assertRaisesRegex(PermissionError, name):
+                    recovery.restore_file(self.files()[0], PHRASE.encode(), found['digest'], **options)
+                self.assertEqual((self.saved(owner, db), self.labels(db, owner)), (before, set()))
+
+    def test_a_failure_in_the_middle_restores_nothing(self):
+        self.note('Exam')
+        self.fill()
+        self.enable()
+        db, owner, options = self.another_computer()
+        found = recovery.preview_file(self.files()[0], PHRASE.encode(), **options)
+        with patch.object(routines, 'unpack', side_effect=OSError('disk')), self.assertRaises(OSError):
+            recovery.restore_file(self.files()[0], PHRASE.encode(), found['digest'], **options)
+        self.assertEqual((self.saved(owner, db), self.labels(db, owner)), (([], []), set()))
+
+    def test_only_the_owners_own_things_are_in_the_file(self):
+        self.note('Exam')
+        other = store.create_person('Second fake owner', 'admin', db_path=self.db)
+        reminders.save(other, 'Not yours', when.When(self.now + 60), db_path=self.db, now=self.now)
+        routines.replace(other, None, {'names': ['not yours'], 'steps': [['open chrome', ['open', 'chrome']]], 'older': [], 'taught': self.now}, db_path=self.db, now=self.now)
+        self.assertEqual(backup.counted(self.enable()), '1 note')
+
+    def test_a_file_with_wrong_contents_does_not_open(self):
+        self.note('Exam')
+        self.fill()
+        self.enable()
+        with store.store_connection(self.db, read_only=True) as db:
+            settings = backup._settings(db, self.owner)
+            good, _ = backup._build(db, self.owner, settings['key'], settings['header'], self.now)
+        data = json.loads(Fernet(settings['key']).decrypt(good.split(b'\n', 2)[2]))
+
+        def opened(**changes):
+            body = {name: value for name, value in {**data, **changes}.items() if value != 'gone'}
+            return backup.decode(good[:-len(good.split(b'\n', 2)[2])] + Fernet(settings['key']).encrypt(json.dumps(body).encode()), PHRASE)
+        self.assertEqual((len(opened()['reminders']), len(opened()['routines'])), (9, 2))
+        for changes in (dict(reminders=[{**data['reminders'][0], 'repeat': 'hourly'}]), dict(routines=[{**data['routines'][0], 'steps': []}]), dict(reminders='gone'),
+                        dict(routines='gone'), dict(extra=1), dict(format='lya-backup/v1'), dict(format='lya-backup/v3'), dict(format=None), dict(format=[])):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, 'passphrase is wrong or the backup is damaged'):
+                opened(**changes)
+
+    def test_wrong_contents_are_refused(self):
+        self.fill()
+        with store.store_connection(self.db, read_only=True) as db:
+            rows = {'reminders': reminders.pack(db, self.owner), 'routines': routines.pack(db, self.owner)}
+        for kind, module in (('reminders', reminders), ('routines', routines)):
+            module.check_packed(rows[kind])
+        step = ['open chrome', ['open', 'chrome']]
+        wrong = [(reminders, {**rows['reminders'][0], name: value}) for name, value in (
+            ('text', ''), ('text', 5), ('text', 'x' * 5000), ('due', 'soon'), ('due', float('nan')), ('due', float('inf')), ('due', True), ('due', -1), ('repeat', 'hourly'),
+            ('repeat', None), ('repeat', 'days:9@08:00'), ('repeat', 'daily@25:00'), ('repeat', 'daily@08:00 x'), ('private', 1), ('extra', 1), ('created_at', None))]
+        wrong += [(routines, {**rows['routines'][0], name: value}) for name, value in (
+            ('names', []), ('names', 'mode'), ('names', ['']), ('names', ['the']), ('names', ['x' * 61]), ('names', [str(n) for n in range(routines.NAMES + 1)]),
+            ('steps', []), ('steps', [step] * (routines.JOBS + 1)), ('steps', ['open chrome']), ('steps', [['open chrome', 'open']]),
+            ('steps', [['', ['open', 'chrome']]]), ('steps', [['open chrome', ['open', 5]]]), ('older', [[step]] * (routines.OLDER + 1)), ('older', [[]]), ('older', None),
+            ('taught', 'today'), ('taught', float('nan')), ('extra', 1))]
+        for module, row in wrong:
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                module.check_packed([row])
+        for module, value in ((reminders, None), (reminders, {}), (routines, 'x'), (routines, [None]), (routines, [rows['routines'][0]] * 2)):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                module.check_packed(value)
+
     def test_setup_needs_approval_a_safe_folder_and_a_long_passphrase(self):
         self.note('First')
         with self.assertRaises(PermissionError):
@@ -300,6 +497,14 @@ class BackupTests(StorageCase):
         dialog.disable_daily()
         settle()
         self.assertIn('Off', dialog.daily_status.text())
+        self.fill()
+        dialog.daily_folder.setText(str(self.usb))
+        dialog.phrase.setText(PHRASE)
+        dialog.confirm_phrase.setText(PHRASE)
+        dialog.phrase_kept.setChecked(True)
+        dialog.enable_daily()
+        settle()
+        self.assertIn('The first file has 1 note, 9 reminders and 2 routines.', dialog.status.text())
         dialog.reject()
 
 
