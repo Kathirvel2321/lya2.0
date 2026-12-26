@@ -427,25 +427,27 @@ class InterfaceChecks(unittest.TestCase):
 
     def test_brain_cancel_during_worker_does_not_reopen_panel(self):
         import threading
+        from brain.workflow import Answer
+
         started, release = threading.Event(), threading.Event()
         self.addCleanup(release.set)
 
-        def delayed(messages):
+        def delayed(text, cancelled):
             started.set()
-            release.wait(2)
-            return "STALE BRAIN RESULT"
+            release.wait(5)
+            return Answer("STALE BRAIN RESULT", "model")
 
         d = self.desktop
-        d.brain.client = delayed
-        d.command("How does a bicycle stay upright?")
-        for _ in range(100):
-            if started.is_set():
-                break
-            QTest.qWait(10)
-        self.assertTrue(started.is_set())
-        d.close_panel()
-        release.set()
-        self.wait_for_brain()
+        with patch.object(d.brain, 'respond', side_effect=delayed):
+            d.command("How does a bicycle stay upright?")
+            for _ in range(500):
+                if started.is_set():
+                    break
+                QTest.qWait(10)
+            self.assertTrue(started.is_set())
+            d.close_panel()
+            release.set()
+            self.wait_for_brain()
         self.assertFalse(d.panel.isVisible())
         self.assertNotIn("STALE BRAIN RESULT", d.panel.answer.toPlainText())
 
