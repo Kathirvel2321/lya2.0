@@ -24,13 +24,14 @@ Every note belongs to one person. LYA does not search one person's notes for ano
 | Where LYA files things | `lya.db.enc`, table `storage_choices` | Encrypted one by one. Keys are not in it | Until changed | No |
 | Tasks | `lya.db.enc`, table `tasks` | Encrypted SQLite | Until removed | No |
 | Reminders | `lya.db.enc`, table `reminders` | Encrypted SQLite. The words are also encrypted one by one | Until done or cancelled. Repeating ones until cancelled | No |
+| Routines, such as "work mode" | `lya.db.enc`, table `routines` | Encrypted SQLite. Each routine is also encrypted by itself | Until deleted | No |
 | Reminders made in the iPhone app | One file in the app's private storage on the iPhone | JSON, protected by iPhone's own encryption | Until done or deleted, or the app is deleted | They are never on the laptop, and are left out of iCloud backups |
 | People, passkey record, preferences | `lya.db.enc` | Encrypted SQLite | Until removed | No |
 | Face and voice patterns | `lya.db.enc` | Encrypted numbers, not photos or recordings | Until removed | No |
 | Passwords and API keys | Bitwarden or Windows Credential Manager | Their own encryption | Until you remove them | Bitwarden syncs through its own service |
 | Automatic copies of the database | `lya.db.enc.copies` beside it | Same encryption and Windows key | Last save, plus seven dated copies. Dated copies go when you ask LYA to forget something | No |
-| Daily backup, if you turn it on | The USB or cloud folder you choose | Notes and tasks only, encrypted with your passphrase | Three newest files | Yes, if that folder syncs |
-| Backblaze copy, if you connect it | Your own private bucket | Notes, tasks and Obsidian notes, encrypted with the daily backup passphrase | Until you delete them there | Yes, encrypted |
+| Daily backup, if you turn it on | The USB or cloud folder you choose | Notes, tasks, reminders and routines, encrypted with your passphrase | Three newest files | Yes, if that folder syncs |
+| Backblaze copy, if you connect it | Your own private bucket | The same four, and Obsidian notes, encrypted with the daily backup passphrase | Until you delete them there | Yes, encrypted |
 | Current conversation | Memory (RAM) only | Text | Cleared on lock, sign-out, long idle time or exit | Ordinary questions go to the chat provider you chose |
 | Your voice recording | Memory (RAM) only | 16 kHz audio | Until the next recording or exit | Stays on the laptop with local hearing. The normal desktop launcher sends questions to NVIDIA |
 | Your own long documents | Obsidian folder | Plain Markdown, not encrypted | You decide | Not by LYA |
@@ -92,5 +93,5 @@ These requests follow fixed rules and never go to a chat model. Facts you approv
 
 ## Still open
 
-- **Backup is off until you turn it on:** the database and its automatic copies are tied to this Windows account. Say "daily backup" to keep an encrypted copy that opens on another computer. It does not include reminders. `connect-lya-storage.cmd` adds a copy in Backblaze. See the [storage safety guide](../../review/2026-12-23-storage-safety/README.md).
+- **Backup is off until you turn it on:** the database and its automatic copies are tied to this Windows account. Say "daily backup" to keep an encrypted copy that opens on another computer. It holds notes, tasks, reminders and routines. `connect-lya-storage.cmd` adds a copy in Backblaze. See the [storage safety guide](../../review/2026-12-23-storage-safety/README.md).
 - **Other computers:** there is no live sync between computers.

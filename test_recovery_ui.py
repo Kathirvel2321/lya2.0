@@ -114,7 +114,7 @@ class RecoveryInterfaceChecks(unittest.TestCase):
         with patch('desktop.recovery.QMessageBox.question', return_value=QMessageBox.StandardButton.Yes):
             self.dialog.restore_backup()
         self.settle()
-        self.assertIn('Restored 1 notes', self.dialog.status.text())
+        self.assertIn('Restored 1 note;', self.dialog.status.text())
         self.assertEqual(self.dialog.restore_key.text(), '')
         with store.store_connection(self.db, read_only=True) as db:
             value = db.execute("SELECT value_enc FROM memories WHERE person_id=?", (self.pid,)).fetchone()[0]

@@ -1,6 +1,7 @@
 """Encrypted copies in the owner's own private Backblaze B2 bucket.
 
-Notes and tasks use the daily backup format, so LYA's Restore screen opens them.
+Notes, tasks, reminders and routines use the daily backup format, so LYA's
+Restore screen opens them.
 Obsidian notes go in a second file. Both are encrypted on the laptop with the
 daily-backup passphrase, so Backblaze holds only unreadable files. Nothing is
 deleted there by LYA.
@@ -117,7 +118,7 @@ def save(bucket, person_id, db_path=None, now=None):
         settings = backup._settings(db, person_id)
         if not settings:
             raise ValueError('Turn on the daily backup first. Its passphrase protects the Backblaze copy.')
-        blob, notes, tasks = backup._build(db, settings['person_id'], settings['key'], settings['header'], now)
+        blob, counts = backup._build(db, settings['person_id'], settings['key'], settings['header'], now)
     day = datetime.date.fromtimestamp(now).isoformat()
     parts = {} if blob is None else {f"lya/{settings['series']}/notes-{day}.lya-notes": blob}
     count = 0
@@ -129,7 +130,7 @@ def save(bucket, person_id, db_path=None, now=None):
         bucket.put(name, blob)
         if bucket.get(name, len(blob)) != blob:
             raise ValueError('Backblaze returned a different file.')
-    return {'notes': notes, 'tasks': tasks, 'files': count, 'bytes': sum(map(len, parts.values()))}
+    return {**counts, 'files': count, 'bytes': sum(map(len, parts.values()))}
 
 
 def run_due(db_path=None, *, clock=time.time, connect=None):
@@ -179,5 +180,5 @@ def bring_back(bucket, passphrase, folder):
         path = target / 'LYA Knowledge' / name
         path.parent.mkdir(parents=True, exist_ok=True)
         safety.write(path, raw)
-    return {'folder': target, 'files': len(files), 'notes': len(notes['notes']) if notes else 0,
-            'tasks': len(notes['tasks']) if notes else 0}
+    return {'folder': target, 'files': len(files),
+            **{name: len((notes or {}).get(name, ())) for name in ('notes', 'tasks', 'reminders', 'routines')}}

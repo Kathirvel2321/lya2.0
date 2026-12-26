@@ -433,10 +433,25 @@ class BackblazeTests(Home):
                     self.run_due()
                 self.assertEqual(places.choices(self.db).get('backblaze'), updated)
 
+    def test_reminders_and_routines_travel_with_the_notes(self):
+        self.connect()
+        self.say('remind me every day at 8 am to drink zorblat water')
+        self.say('when I say zorblat mode, open Chrome'), self.say('yes')
+        self.assertEqual({key: value for key, value in self.run_due().items() if key != 'bytes'},
+                         {'notes': 1, 'tasks': 0, 'reminders': 1, 'routines': 1, 'files': 1})
+        self.assertFalse(any(b'zorblat' in blob for blob in FakeBucket.files.values()))
+        done = offsite.bring_back(FakeBucket().open('0051234567890ab', 'fake-key'), PHRASE, self.usb)
+        self.assertEqual((done['reminders'], done['routines']), (1, 1))
+        copy = backup.decode(next(done['folder'].glob('*.lya-notes')).read_bytes(), PHRASE)
+        self.assertEqual((copy['reminders'][0]['text'], copy['routines'][0]['names']), ('drink zorblat water', ['zorblat mode']))
+        with patch.dict(os.environ, LYA_DATA_DIR=str(self.usb / 'empty')), contextlib.redirect_stdout(io.StringIO()) as shown:  # A new laptop.
+            connect_storage.bring_back(lambda question: '0051234567890ab' if 'keyID' in question else str(self.vault.parent), lambda question: PHRASE if 'passphrase' in question else 'fake-key', FakeBucket)
+        self.assertIn('Done: 1 note, 1 reminder and 1 routine, and 1 Obsidian notes, are in', shown.getvalue())
+
     def test_daily_encrypted_copy_and_the_way_back(self):
         self.assertIsNone(self.run_due())
         self.connect()
-        self.assertEqual({key: value for key, value in self.run_due().items() if key != 'bytes'}, {'notes': 1, 'tasks': 0, 'files': 1})
+        self.assertEqual({key: value for key, value in self.run_due().items() if key != 'bytes'}, {'notes': 1, 'tasks': 0, 'reminders': 0, 'routines': 0, 'files': 1})
         self.assertIsNone(self.run_due())  # Once a day.
         self.now += 86400
         self.say('I finished the wiring of the robot arm')
