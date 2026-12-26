@@ -134,7 +134,7 @@ class Connection:
     native_phone = None
     website_opener = None
     # The hosted bundle has no body module; the laptop service supplies its real parts.
-    know_body = staticmethod(lambda text, spoken: (None, ''))
+    know_body = staticmethod(lambda text, spoken, session: (None, ''))
     owner_notes = None  # Set only on the laptop, where the encrypted store lives.
     website_researcher = None
     stream_speaker = None
@@ -383,15 +383,25 @@ class Connection:
         with self.lock:
             s=self.session(token)
             retry=shared_digest is not None and s.get('shared_used',{}).get(request_id)==shared_digest
+            if s['active'] and s['active'][1].is_set() and request_id not in s['used']:
+                raise InterruptedError('The previous turn is stopping.')
             if s['active'] or (request_id in s['used'] and not retry) or (len(s['used'])>=50 and not retry):
                 raise PermissionError('Request already used, busy, or session limit reached. Sign in again if needed.')
             if not self.infer_slots.acquire(blocking=False):raise PermissionError('LYA is busy; try again shortly.')
             s['used'].add(request_id)
             if shared_digest is not None:s.setdefault('shared_used',{})[request_id]=shared_digest
             cancel=threading.Event();s['active']=(request_id,cancel)
-        try:yield s,cancel
+        completed = False
+        try:
+            yield s,cancel
+            completed = True
         finally:
-            with self.lock:s['active']=None
+            with self.lock:
+                core = s.get('core')
+                if ((cancel.is_set() or not completed) and core
+                        and {'project_resume', 'natural_save'} & (core.waiting or {}).keys()):
+                    core.waiting = None
+                s['active']=None
             self.infer_slots.release()
 
     def transcribe(self,token,request_id,audio):
@@ -458,13 +468,15 @@ class Connection:
                 'No tools, private memories, files, cameras or web search are connected to this phone route. '
                 'Never claim you executed an action or saved a fact. Say clearly when a requested action is unavailable.')
                 if self.laptop_hosted and spoken:
-                    system += ' For ordinary spoken questions, reply conversationally in one to three short sentences. Give more detail when asked.'
+                    system += ' For ordinary spoken questions, reply conversationally in one or two short sentences. Give more detail when asked.'
                 if self.researcher is not None:
                     system=system.replace('No tools, private memories, files, cameras or web search are connected to this phone route. ',
                         'Public web research is available for routed research requests. No new search was performed on this ordinary chat turn. '
                         'No private memories, files, cameras or device actions are connected. ')
                 if self.owner_notes is not None:system=system.replace('private memories, ','')
-                known,own_body=(None,'') if shared or website is not None else self.know_body(text,spoken)
+                known,own_body=(None,'') if shared or website is not None else self.know_body(text,spoken,s)
+                if known and 'core' in s and {'project_resume', 'natural_save'} & (s['core'].waiting or {}).keys():
+                    s['core'].waiting = None
                 system+=own_body
                 if self.links and not shared:
                     self.links.check_turn(s['stamp'],request_id)
@@ -479,7 +491,14 @@ class Connection:
                 def check_notes():
                     with self.lock:
                         if self.session(token) is not s or cancel.is_set():raise InterruptedError('Cancelled.')
-                own=self.owner_notes.aside(text.strip(),s,check_notes,self.about_owner,None if researching else ask)
+                def check_project_commit():
+                    # Called under the owner store lock. No nested store or connection lock.
+                    if self.sessions.get(digest(token)) is not s or cancel.is_set() or self.clock() >= s['until']:
+                        raise InterruptedError('Cancelled.')
+                    if self.clock() >= s['owner_until']:
+                        raise PermissionError('Owner approval expired.')
+                own=self.owner_notes.aside(text.strip(),s,check_notes,self.about_owner,None if researching else ask,
+                                           check_project_commit=check_project_commit)
                 if own.saved:
                     messages[0]['content']+=' LYA is saving this message by herself. Reply to it normally and do not mention saving or memory.'
             mode=None if shared or personal or known or own and own.answer else researching

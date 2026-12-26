@@ -17,7 +17,7 @@ def _create_table(db):
     db.execute("CREATE INDEX IF NOT EXISTS tasks_owner_state ON tasks(person_id, done, id)")
 
 
-def add(person_id: str, text: str, *, db_path=None, now=None) -> int:
+def add(person_id: str, text: str, *, db_path=None, now=None, check=lambda: None) -> int:
     title = " ".join(text.split())
     if not title or len(title) > 300:
         raise ValueError("Use task add followed by 1 to 300 characters.")
@@ -31,6 +31,7 @@ def add(person_id: str, text: str, *, db_path=None, now=None) -> int:
         count = db.execute("SELECT count(*) FROM tasks WHERE person_id=? AND done=0", (person_id,)).fetchone()[0]
         if count >= 100:
             raise ValueError("The task list is full (100 open tasks). Complete some first.")
+        check()
         cur = db.execute("INSERT INTO tasks(person_id,text_enc,created_at,updated_at) VALUES(?,?,?,?)",
                          (person_id, vault.encrypt_text(title), stamp, stamp))
         return cur.lastrowid

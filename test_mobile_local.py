@@ -18,6 +18,17 @@ from cloud.mobile_local import check_chat_proxy, create_app
 
 
 class LocalPhoneChecks(unittest.TestCase):
+    def test_explicit_whisper_model_is_used_for_phone_hearing(self):
+        from cloud import mobile_local
+        with patch.object(mobile_local, 'hearing'), patch.dict(os.environ, {'LYA_WHISPER_MODEL': 'fixture-model'}), \
+             patch.object(mobile_local.local_whisper, 'available', return_value=True), \
+             patch.object(mobile_local.local_whisper, 'load') as load, \
+             patch.object(mobile_local.local_parakeet, 'available') as fast:
+            self.assertTrue(mobile_local.load_hearing())
+            self.assertIs(mobile_local.hearing, mobile_local.local_whisper)
+            load.assert_called_once_with('fixture-model')
+            fast.assert_not_called()
+
     def test_existing_passkey_authenticates_and_owner_revocation_ends_session(self):
         key = ec.generate_private_key(ec.SECP256R1())
         credential = AttestedCredentialData.create(bytes(16), b'fake-key', ES256.from_cryptography_key(key.public_key()))

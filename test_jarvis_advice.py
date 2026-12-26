@@ -1,11 +1,12 @@
 """LYA's advice: what first, the summary, plans for exams and projects. Fake people, clocks and stores."""
 import datetime
+from itertools import zip_longest
 import random
 import re
 import unittest
 from unittest.mock import patch
 
-from test_jarvis_core import NOW, REVIEW, World, judge, requests
+from test_jarvis_core import NOW, REVIEW, World, approve_fixture_save, judge, requests
 from test_jarvis_phone import VERIFY, PhoneWorld
 from brain import advice, core, tasks
 from security.policy import Session
@@ -35,13 +36,17 @@ class AdviceWorld(World):
         for line in said:
             if line.startswith('given '):
                 self.say(line.removeprefix('given '))
+                if approve_fixture_save(self.lya.core, ''):
+                    self.say('yes')
         if said[0].startswith('given '):
             self.lya.clear_temporary()
         before = self.state()
-        for line in said:
-            if not line.startswith('given '):
-                self.chats.clear()
-                answer = self.say(line).text
+        turns = [line for line in said if not line.startswith('given ')]
+        for line, next_line in zip_longest(turns, turns[1:], fillvalue=''):
+            self.chats.clear()
+            answer = self.say(line).text
+            if approve_fixture_save(self.lya.core, next_line):
+                answer = self.say('yes').text
         return self.changes(before), self.renamed(before), answer, bool(self.chats)
 
     def open_tasks(self):
@@ -112,6 +117,7 @@ class TrueReasons(AdviceWorld):
             ahead = dice.randint(1, 12)
             day = TODAY + datetime.timedelta(days=ahead)
             self.say(f'remember that my {name} is on {day.day} {day:%B}')
+            self.say('yes')
             exams[f'prepare for your {name}'] = ahead - 1, {f'it is {self.day(ahead)}, and none of your tasks is about it'}
         self.now = NOW
         self.sign_in_again()
@@ -234,7 +240,7 @@ class ConversationTests(AdviceWorld):
         return answer
 
     def test_a_note_that_says_what_the_exam_covers_is_used(self):
-        self.talk('remember that my exam covers chapters 1 to 4')
+        self.talk('remember that my exam covers chapters 1 to 4', 'yes')
         answer = self.talk('make a plan for my exam')
         self.assertIn('chapter 3 and chapter 4', answer)
         self.assertIn('Your note says: my exam covers chapters 1 to 4', answer)
@@ -321,14 +327,14 @@ class ConversationTests(AdviceWorld):
         self.assertEqual(found, ['+reminder finish the lab report by Monday @ 5 19:00', 'done finish the lab report by Monday'])
 
     def test_a_busy_day_and_the_day_before_stay_free(self):
-        self.talk('remember that my cousin wedding is on 11 january')
+        self.talk('remember that my cousin wedding is on 11 january', 'yes')
         answer = self.talk('plan my chemistry project for 13 january', 'buy the chemicals, do the experiment and draw the graphs')
         self.assertIn('Wednesday, 13 January stays free for problems', answer)
         self.assertIn('Monday, 11 January free, because of this: my cousin wedding is on 11 january', answer)
         self.assertNotIn('by Monday, 11 January', answer)
 
     def test_a_project_without_another_name(self):
-        self.talk('remember that my project deadline is on 20 january')
+        self.talk('remember that my project deadline is on 20 january', 'yes')
         self.assertIn('due on Wednesday, 20 January', self.talk('make a plan for my project'))
         self.talk('buy the motors and print the arm', 'yes')
         self.assertEqual(self.open_tasks()[3:], ['buy the motors for the project by 12 January', 'print the arm for the project by 19 January'])
@@ -346,7 +352,7 @@ class ConversationTests(AdviceWorld):
         self.assertIn('Start with: wash the car by 4 January, because it was due yesterday. Also late: call the shop', self.talk('give me my daily summary'))
 
     def test_time_that_fits(self):
-        self.talk('add [20m] clean the desk to my tasks')
+        self.talk('add [20m] clean the desk to my tasks', 'yes')
         self.assertTrue(self.talk('i have half an hour, what should i do').startswith('First: clean the desk, because it fits: you wrote that it takes 20 minutes.'))
         self.assertIn('None of your tasks says that it fits', self.talk('i have 10 minutes, what should i do'))
 
@@ -386,6 +392,37 @@ class TaskChangeTests(AdviceWorld):
 
 
 class PhoneAdviceTests(PhoneWorld):
+    def test_status_and_advice_are_read_only_on_both_clients(self):
+        number = tasks.add(self.owner, 'finish the lab report', db_path=self.db, now=self.now)
+        before = self.state()
+        for ask in (lambda text: self.say(text).text, self.ask):
+            for question in ('Can you check if the lab report is done?',
+                             'Check whether the lab report is finished',
+                             'Did I finish the lab report?', f'Is task #{number} still open?'):
+                with self.subTest(question=question):
+                    self.assertIn('still open', ask(question))
+            self.assertIn('lab report', ask('Which one of my saved tasks should I do right now?'))
+            self.assertIn('1 open task', ask("Give me a quick update on today's schedule"))
+            self.assertEqual(self.changes(before), [])
+        self.sign_in(verified=False)
+        self.assertIn(VERIFY, self.ask('Is the lab report done?'))
+        self.sign_in()
+        self.assertIn('Done:', self.ask('Check off the lab report'))
+        self.assertIn('marked done', self.say('Is the lab report done?').text)
+        self.assertIn('marked done', self.ask(f'Is task #{number} done?'))
+        self.assertEqual(self.chats, [])
+
+    def test_status_asks_for_ambiguous_or_missing_tasks(self):
+        for name in ('physics report', 'chemistry report'):
+            tasks.add(self.owner, name, db_path=self.db, now=self.now)
+        before = self.state()
+        self.assertIn('still open', self.ask('Is the physics report done?'))
+        self.assertIn('Which task', self.ask('Check if the report is done'))
+        self.assertIn('Which task', self.ask('Mark it done'))
+        self.assertIn('could not match', self.say('Is the art assignment finished?').text)
+        self.assertEqual(self.changes(before), [])
+        self.assertEqual(self.chats, [])
+
     def test_advice_and_a_plan_on_the_phone(self):
         self.prepare()
         self.sign_in()

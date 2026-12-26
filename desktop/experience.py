@@ -639,6 +639,10 @@ class OrbDesktop(Desktop):
                   else getattr(self, 'owner_dialog', None))
         if dialog is not None and dialog.isVisible():
             dialog.set_input_phase(phase)
+        elif phase == 'hearing' and self.spoken and self.speech_engine == 'offline_piper':
+            from audio import voice
+            if not voice.QUIET['on']:
+                self.speech.prewarm()
 
     def on_voice_retry(self, candidate='', paused=False):
         if getattr(self, 'credential_dialog', None) is not None or getattr(self, 'credential_cancel', None) is not None:
@@ -690,6 +694,11 @@ class OrbDesktop(Desktop):
         if hasattr(self, 'activation_dialog') and self.activation_dialog.isVisible():
             if low in ('stop', 'cancel', 'close', 'close panel'):
                 self.activation_dialog.reject()
+            return
+        if low == 'pause speaking':
+            self.stop_wake_greeting()
+            self.speech.stop(keep_warm=True)
+            self.panel.finish_spoken()
             return
         if quiet:
             self.speech.stop()

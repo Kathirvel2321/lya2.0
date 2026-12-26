@@ -63,12 +63,12 @@ def ensure_layout(base_dir: Path | None = None) -> dict[str, Path]:
 
 
 @contextmanager
-def locked(target: Path):
+def locked(target: Path, *, mutex=_store_lock):
     """Hold the store's thread and process lock."""
     target.parent.mkdir(parents=True, exist_ok=True)
     lock_file = str(target) + ".lock"
 
-    with _store_lock, open(lock_file, "a+b") as lock:
+    with mutex, open(lock_file, "a+b") as lock:
         if os.name == "nt":
             import msvcrt
             lock.seek(0, 2)
@@ -440,22 +440,27 @@ def register_device_admin(display_name: str, db_path: Path | None = None) -> str
 def get_owner_passkey(db_path: Path | None = None) -> dict | None:
     """Read the unique active owner and public credential; legacy owners stay locked."""
     with store_connection(db_path, read_only=True) as db:
-        owners = db.execute("SELECT person_id,display_name FROM people WHERE role='admin' AND active=1 LIMIT 2").fetchall()
-        if len(owners) > 1:
-            raise PermissionError("Multiple owner profiles need a separate trusted migration.")
-        if not owners:
-            return None
-        row = db.execute("SELECT credential,user_handle,counter,backup_eligible FROM owner_passkeys WHERE person_id=?",
-                         (owners[0][0],)).fetchone()
-        if row is None:
-            raise PermissionError("Existing owner has no passkey. Trusted migration is required; nothing was replaced.")
-        result = dict(person_id=owners[0][0], display_name=owners[0][1], credential=row[0],
-                    user_handle=row[1], counter=row[2], backup_eligible=bool(row[3]))
-        phone = db.execute("SELECT origin,phrase_verifier FROM owner_phone_gate WHERE person_id=?",
-                           (owners[0][0],)).fetchone()
-        if phone is not None:
-            result.update(origin=phone[0], phrase_verifier=phone[1])
-        return result
+        return owner_passkey_in(db)
+
+
+def owner_passkey_in(db) -> dict | None:
+    """Read the owner credential within an already open store transaction."""
+    owners = db.execute("SELECT person_id,display_name FROM people WHERE role='admin' AND active=1 LIMIT 2").fetchall()
+    if len(owners) > 1:
+        raise PermissionError("Multiple owner profiles need a separate trusted migration.")
+    if not owners:
+        return None
+    row = db.execute("SELECT credential,user_handle,counter,backup_eligible FROM owner_passkeys WHERE person_id=?",
+                     (owners[0][0],)).fetchone()
+    if row is None:
+        raise PermissionError("Existing owner has no passkey. Trusted migration is required; nothing was replaced.")
+    result = dict(person_id=owners[0][0], display_name=owners[0][1], credential=row[0],
+                  user_handle=row[1], counter=row[2], backup_eligible=bool(row[3]))
+    phone = db.execute("SELECT origin,phrase_verifier FROM owner_phone_gate WHERE person_id=?",
+                       (owners[0][0],)).fetchone()
+    if phone is not None:
+        result.update(origin=phone[0], phrase_verifier=phone[1])
+    return result
 
 
 def register_passkey_owner(display_name, credential, user_handle, counter, backup_eligible, db_path=None,

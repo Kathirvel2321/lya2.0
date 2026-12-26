@@ -15,8 +15,9 @@ function sliceBetween(src, start, end) {
 
 const turnEndSrc = sliceBetween(html, 'class TurnEnd', 'async function beginConversation');
 const captureSrc = sliceBetween(html, 'async function startCapture', "$('presence').onclick=");
+const samplesSrc = sliceBetween(html, 'async function recordedSamples', '// Acoustic pauses');
 
-function createHarness({ laptop = true, share = false, noisyRoom = false } = {}) {
+function createHarness({ laptop = true, share = false, noisyRoom = false, decodedSeconds = 1, direct = false } = {}) {
   let now = 1000;
   let nextTimerId = 1;
   const timers = new Map();
@@ -25,6 +26,8 @@ function createHarness({ laptop = true, share = false, noisyRoom = false } = {})
   const states = [];
   const queuedTurns = [];
   const fetchCalls = [];
+  const renderFrames = [];
+  const directSamples = new Float32Array(decodedSeconds * 16000).fill(.125);
   const recorders = [];
   let stoppedTracks = 0;
 
@@ -65,7 +68,7 @@ function createHarness({ laptop = true, share = false, noisyRoom = false } = {})
   class StubAudioContext {
     constructor() { this.state = 'running'; }
     async resume() {}
-    async decodeAudioData() { return {duration: 1}; }
+    async decodeAudioData() { return {duration: decodedSeconds}; }
     createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
     createAnalyser() {
       return {
@@ -82,8 +85,17 @@ function createHarness({ laptop = true, share = false, noisyRoom = false } = {})
     crypto: { randomUUID: () => 'a'.repeat(32) },
     playerContext: new StubAudioContext(),
     OfflineAudioContext: class {
+      constructor(_channels, frames) { this.frames = frames; }
+      async decodeAudioData() {
+        if (!direct) throw Error('Offline decoder unavailable');
+        return {duration: decodedSeconds, sampleRate:16000, numberOfChannels:1,
+          getChannelData:()=>directSamples};
+      }
       createBufferSource() { return {connect() {}, start() {}}; }
-      async startRendering() { return {getChannelData: () => new Float32Array(16000)}; }
+      async startRendering() {
+        renderFrames.push(this.frames);
+        return {getChannelData: () => new Float32Array(this.frames)};
+      }
     },
     wav: data => data,
     document: {hidden: false}, request: null, opening: false, playerSource: null,
@@ -138,7 +150,7 @@ function createHarness({ laptop = true, share = false, noisyRoom = false } = {})
     queueListen(turn) { queuedTurns.push(turn); },
   });
   const controls = sliceBetween(html, 'function controls()', '// Invalidate callbacks');
-  vm.runInContext(`${controls}\n${turnEndSrc}\n${captureSrc}`, ctx);
+  vm.runInContext(`${controls}\n${samplesSrc}\n${turnEndSrc}\n${captureSrc}`, ctx);
   async function flush() { await new Promise(setImmediate); }
 
   async function advanceBy(ms) {
@@ -170,6 +182,7 @@ function createHarness({ laptop = true, share = false, noisyRoom = false } = {})
     states,
     queuedTurns,
     fetchCalls,
+    renderFrames,
     recorders,
     get stoppedTracks() { return stoppedTracks; },
     setRms(fnOrNum) { rmsSource = typeof fnOrNum === 'function' ? fnOrNum : () => fnOrNum; },
@@ -203,6 +216,32 @@ test('active timeout sends the captured question once', async () => {
 // Repeatable speech-like loudness: loud syllables with short dips after a quiet lead-in.
 const speechLevel = (now, scale = 1) => scale * (now % 320 < 240 ? .1 + .05 * Math.sin(now / 37) : .03);
 
+test('adaptive capture keeps the question and trims redundant closing silence', async () => {
+  const h = createHarness({decodedSeconds: 3});
+  h.setRms(now => now >= 1240 && now < 2440 ? speechLevel(now) : .001);
+  await h.start();
+  await h.advanceBy(3000);
+  assert.equal(h.fetchCalls.length, 1);
+  assert.equal(h.renderFrames.length, 1);
+  assert.ok(h.renderFrames[0] >= 24000, 'keeps speech and a short tail');
+  assert.ok(h.renderFrames[0] < 32000, 'skips the rest of the endpoint silence');
+});
+
+test('16 kHz mono capture uploads the same trimmed window without a render', async () => {
+  const fallback = createHarness({decodedSeconds: 3});
+  const fast = createHarness({decodedSeconds: 3, direct: true});
+  for (const harness of [fallback, fast]) {
+    harness.setRms(now => now >= 1240 && now < 2440 ? speechLevel(now) : .001);
+    await harness.start();
+    await harness.advanceBy(3000);
+    assert.equal(harness.fetchCalls.length, 1);
+  }
+  const samples = fast.fetchCalls[0][1].body;
+  assert.equal(samples.length, fallback.renderFrames[0]);
+  assert.equal(samples[0], .125);
+  assert.deepEqual(fast.renderFrames, []);
+});
+
 test('a finished question is sent while someone else keeps talking', async () => {
   const h = createHarness({ laptop: true });
   const other = now => now < 1900 ? .001 : speechLevel(now + 400, .15);
@@ -228,7 +267,7 @@ test('manual finish via exposed Send voice button submits early', async () => {
   h.setRms(h.changingSound);
   await h.start();
 
-  await h.advanceBy(8500);
+  await h.advanceBy(700);
   assert.equal(h.sendVoice.hidden, false);
 
   h.sendVoice.onclick();

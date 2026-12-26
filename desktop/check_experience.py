@@ -385,6 +385,20 @@ class ExperienceChecks(unittest.TestCase):
             self.d.panel.finish_spoken()
         self.assertEqual(self.d.panel.answer.toPlainText(), 'You: hello\n\nLYA: Hello there.')
 
+    def test_pause_speaking_keeps_chat_and_pending_question(self):
+        from brain.workflow import Answer
+        self.d.spoken = True
+        self.d.panel.set_mode('chat')
+        self.d.brain.core.waiting = {'question': 'Which subject?'}
+        with patch.object(self.d.speech, 'say'), patch.object(self.d.speech, 'stop') as stop:
+            self.d.on_brain(self.d.generation, Answer('Which subject?', 'core'))
+            self.d.on_voice('pause speaking', True)
+            stop.assert_called_once_with(keep_warm=True)
+        self.assertTrue(self.d.panel.isVisible())
+        self.assertIn('Which subject?', self.d.panel.answer.toPlainText())
+        self.assertIn('Which subject?', self.d.transcript[-1])
+        self.assertEqual(self.d.brain.core.waiting, {'question': 'Which subject?'})
+
     def test_second_question_while_busy_does_not_discard_first_answer(self):
         from brain.workflow import Answer
         started = threading.Event()

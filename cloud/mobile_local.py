@@ -3,10 +3,12 @@ import base64
 import ctypes
 from dataclasses import dataclass
 import datetime
-from functools import partial
+from functools import lru_cache, partial
 import json
+import os
 import secrets
 from pathlib import Path
+import re
 import subprocess
 import sys
 from threading import Thread
@@ -16,7 +18,7 @@ from audio import local_parakeet, local_whisper
 from cloud.desktop_connections import CHAT, CHAT_CHOICE, PublicModel
 from cloud.mobile import Connection, PrivateHTTP
 from cloud.native_phone import NativePhone
-from cloud.mobile_tts import as_wav, load_voice, pcm_chunks, synthesize
+from cloud.mobile_tts import as_wav, pcm_chunks, synthesize
 from security import provider_credentials
 from security.owner_push import binding
 from security.passkeys import PrivateProxyNotReady, check_phone_proxy, phone_host
@@ -26,14 +28,27 @@ PORT = 8768
 HTTPS_PORT = 8443
 PROXY_RETRY_INTERVAL = 3
 VOICE_MODEL = Path(__file__).resolve().parents[1] / 'models/voice/en_US-amy-medium.onnx'
+TAMIL_VOICE_MODEL = VOICE_MODEL.with_name('ta_IN-rasa_female-medium.onnx')
+PROJECT_HELP = 'Yes. What are you working on, and what would you like help with?'
+PROJECT_OPENER = re.compile(
+    r"(?:i(?:'m| am) working on (?:a|my) project (?:can|could|will|would) you help me"
+    r"|(?:can|could|will|would) you help me with (?:a|my) project)"
+)
 
 
 class LaptopPhone(Connection):
     laptop_hosted = True
 
-    def know_body(self, text, spoken):
+    def know_body(self, text, spoken, session):
         """Describe the parts connected to this phone turn for LYA's mind."""
-        from brain.body import Body, prompt, reflex
+        from brain.body import Body, NAME, prompt, reflex
+        words = ' '.join(re.sub(r"[^\w' ]+", ' ', text.replace('’', "'").casefold()).split())
+        opener = re.sub('^' + NAME.replace('[, ]+', ' +'), '', words)
+        if PROJECT_OPENER.fullmatch(opener):
+            core = session.get('core')
+            if core is not None:
+                core.waiting = core.advised = None  # A reply about a new project ends any open approval.
+            return PROJECT_HELP, ''
         apps = self.owner_notes is not None and self.owner_notes.reach
         hands = [part for part, connected in (('your tasks and reminders', self.owner_notes is not None),
                                               ('opening apps and changing the volume on your laptop', apps),
@@ -42,7 +57,10 @@ class LaptopPhone(Connection):
                     ears=self.transcriber is not None, voice=self.speaker is not None,
                     memory=self.owner_notes is not None,
                     hands=f"{', and '.join(hands)}, after you verify" if hands else '')
-        return reflex(text, body), prompt(body) + self.know_owner()
+        known = reflex(text, body)
+        if known:
+            return known, ''  # A local answer does not use provider preferences or approved facts.
+        return None, prompt(body) + self.know_owner()
 
     provider = ''  # The chat provider's name, as the owner's approvals record it.
     about_owner = ()
@@ -73,6 +91,10 @@ hearing = local_whisper  # Replaced at startup when the faster model is installe
 def load_hearing():
     """Prefer fast local hearing, then the earlier local model. Never the cloud."""
     global hearing
+    if os.environ.get('LYA_WHISPER_MODEL') and local_whisper.available():
+        local_whisper.load(str(local_whisper.model_path()))
+        hearing = local_whisper
+        return True
     if local_parakeet.available():
         try:
             local_parakeet.load()
@@ -101,11 +123,27 @@ def transcribe(audio, cancelled):
 
 
 def speak(text, cancelled):
-    return base64.b64encode(synthesize(text, model=VOICE_MODEL, cancelled=cancelled)).decode('ascii')
+    tamil = TAMIL_VOICE_MODEL if TAMIL_VOICE_MODEL.is_file() else None
+    return base64.b64encode(synthesize(text, model=VOICE_MODEL, tamil_model=tamil, cancelled=cancelled)).decode('ascii')
+
+
+@lru_cache(maxsize=1)
+def project_help_audio():
+    """Render a fixed public reply during startup. Cache no conversation content."""
+    return tuple(base64.b64encode(as_wav(pcm)).decode('ascii')
+                 for pcm in pcm_chunks(PROJECT_HELP, model=VOICE_MODEL, first_limit=84))
 
 
 def stream_speech(text, cancelled):
-    for pcm in pcm_chunks(text, model=VOICE_MODEL, cancelled=cancelled):
+    if text == PROJECT_HELP:
+        for audio in project_help_audio():
+            if cancelled.is_set():
+                raise InterruptedError('Cancelled.')
+            yield audio
+        return
+    tamil = TAMIL_VOICE_MODEL if TAMIL_VOICE_MODEL.is_file() else None
+    # Start playback with a smaller packet. Later chunks retain the normal phrasing limit.
+    for pcm in pcm_chunks(text, model=VOICE_MODEL, tamil_model=tamil, cancelled=cancelled, first_limit=84):
         yield base64.b64encode(as_wav(pcm)).decode('ascii')
 
 
@@ -203,10 +241,38 @@ class OwnerNotes:
         saved = any(step['name'] == 'reminder' and (step['undo'] or {}).keys() & {'added', 'moved'} for step in new)
         return text + RINGS if saved and not text.endswith('?') else text
 
-    def order(self, brain, text, check, verified):
+    def order(self, brain, text, check, verified, check_project_commit=None):
         """Do what the planner understands. None means that the words are for another part of LYA."""
+        from brain import project_memory
+
         core = brain.core
-        waiting, before = core.waiting, core.done
+        project_scope = project_memory.resume_scope(text)
+        if project_scope is not None or 'project_resume' in (core.waiting or {}):
+            from brain import project_resume
+            try:
+                project_reply = project_resume.handle(brain, text, project_scope, check, check_project_commit,
+                                                      verified=verified)
+            except PermissionError:
+                return VERIFY
+            if project_reply:
+                return project_reply[0]
+        from brain import save_intent
+        try:
+            save_reply = save_intent.handle(brain, text, check, verified=verified,
+                                            commit_check=check_project_commit)
+        except PermissionError:
+            return VERIFY
+        if save_reply:
+            return save_reply[0]
+        before = core.done
+        if verified:
+            study_reply = core.study_turn(text, check, [])
+            if study_reply:
+                return self.where_it_rings(study_reply[0], core, before)
+        elif core.waiting and 'study' in core.waiting:
+            core.waiting = None
+            return VERIFY
+        waiting = core.waiting
         wanted = core.wants(text)
         if not wanted:
             return None
@@ -228,10 +294,13 @@ class OwnerNotes:
             return 'I could not finish that just now. Please check it on the laptop.'
         return reply and self.where_it_rings(reply[0], core, before)
 
-    def aside(self, text, session, check, about_owner=(), ask=None):
+    def aside(self, text, session, check, about_owner=(), ask=None, *, check_project_commit=None):
         """Do the owner's orders and check their notes before the chat model answers, and save what is useful."""
         from brain import filing
         if filing.SECRET.search(text):
+            core = session.get('core')
+            if core and {'project_resume', 'natural_save'} & (core.waiting or {}).keys():
+                core.waiting = None
             return Aside('That looks like a password or key, so I did not save it or send it to chat. '
                          'To keep it in Bitwarden, say "save a secret" to LYA on the laptop.')
         if self.clock() >= session['owner_until']:
@@ -244,7 +313,7 @@ class OwnerNotes:
             return self.unverified(text, session, about_owner)
         brain = self.brain(session['stamp'], session['owner_until'], session, ask)
         try:
-            done = self.order(brain, text, check, True)
+            done = self.order(brain, text, check, True, check_project_commit)
             if done:
                 return Aside(done)
             found = brain.look_up(text, check)
@@ -403,7 +472,7 @@ def main():
     if VOICE_MODEL.is_file() and VOICE_MODEL.with_suffix('.onnx.json').is_file():
         try:
             if load_hearing():
-                load_voice(VOICE_MODEL)
+                project_help_audio()  # Warm the voice with a reusable public prompt.
                 voice = True
         except Exception:
             print('Local phone voice could not load. Text chat is available.', flush=True)

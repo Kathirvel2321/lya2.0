@@ -226,6 +226,19 @@ class Core:
 
     # Understanding
 
+    def study_turn(self, text, check, stages):
+        from brain import study
+        pending = self.waiting if self.waiting and 'study' in self.waiting else None
+        if not pending and not study.START.fullmatch(study.normalize(text)):
+            return None
+        self.waiting = self.advised = None
+        self.story = ''
+        if pending and (librarian.command(text) or OWN_RULES.match(text)):
+            return None
+        if pending and not 0 <= self.now - pending['at'] < WAIT:
+            return 'That study draft expired. Start again with the exam date.', 'core'
+        return study.handle(self, text, pending, check, stages)
+
     def wants(self, text):
         """What to run for these words, or None when they are for another part of LYA."""
         trouble, self.trouble = self.trouble, 0
@@ -253,7 +266,10 @@ class Core:
         said, self.story = clean(' '.join(text.replace('’', "'").split())), ''
         waiting, self.waiting = self.waiting, None
         advised, self.advised = self.advised, None
-        if waiting and self.now - waiting['at'] < WAIT:
+        if waiting and not {'project_resume', 'natural_save'} & waiting.keys() and self.now - waiting['at'] < WAIT:
+            if waiting.get('question') and said.casefold() in ('continue', 'resume', 'say that again', 'repeat that'):
+                self.waiting = waiting
+                return 'repeat_question', waiting['question']
             whole = ' '.join(text.split()).strip(' .!?,')
             if NO.fullmatch(whole):
                 return 'no', waiting
@@ -263,6 +279,17 @@ class Core:
                     return 'steps', [step]
             elif YES.fullmatch(whole):
                 return 'yes', waiting
+            elif 'proposal' in waiting:
+                from brain.study import CORRECTION
+                revised = CORRECTION.sub('', whole.casefold())
+                if revised != whole.casefold():
+                    draft = waiting['proposal']
+                    day, rest = advice.day_in(revised, self.brain.librarian.today())
+                    if day and not rest.strip(' ,.!'):
+                        return 'steps', [Step('plan', draft.words, {**draft.args, 'day': day})]
+                    parts = advice.topics(revised)
+                    if parts and not plan(revised, self.now):
+                        return 'steps', [Step('plan', draft.words, {**draft.args, 'parts': parts})]
         if advised and self.now - advised.at < WAIT and (kind := advice.follow(advised, text)):
             return kind, advised
         if librarian.command(text) == 'undo':
@@ -310,6 +337,8 @@ class Core:
     def alone(self, step, text):
         """True when a single step is not already handled by an exact command elsewhere."""
         low = text.strip().casefold()
+        if step.name == 'task status' and re.fullmatch(IT, step.args['text'], re.I):
+            return bool(self.seen.task and 0 <= self.now - self.seen.at < WAIT)
         if self.place != 'laptop' and step.name in ('time', 'tasks', 'volume', 'open'):
             return True  # The exact commands belong to the laptop.
         if self.place != 'laptop' and step.name == 'search':
@@ -341,6 +370,10 @@ class Core:
             return f'{said}\n\n{filed.text}' if filed and (filed.new or filed.local) else said, route
         if kind == 'steps':
             return self.do(detail, text, check, stages)
+        if kind == 'repeat_question':
+            self.brain._authorize('tasks', text)
+            check()
+            return detail, 'core'
         if kind == 'no':
             return 'Okay. I changed nothing.', 'core'
         if kind == 'yes':
@@ -456,11 +489,11 @@ class Core:
             turn.notice('')  # A later "it" must not mean something from before.
         return outcome
 
-    def single(self, name, text, person, check, **args):
+    def single(self, name, words, person, check, **args):
         """Do one step for an exact command that was already authorized, and keep it in the diary."""
-        step = Step(name, text, args)
+        step = Step(name, words, args)
         outcome = self.attempt(Turn(self.brain, person, self.now, check, self.seen), step)
-        self.record(person, text, [(step, outcome)])
+        self.record(person, words, [(step, outcome)])
         return outcome.text
 
     def opened(self, text, name):

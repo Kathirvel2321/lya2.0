@@ -61,7 +61,7 @@ body[data-laptop=true] #screen-voice .screen-crystal{background:url('/lya-icon.p
 #screen-stop{white-space:nowrap;color:#ffcbc8;border-color:#ae6867}
 </style></head><body data-state="locked" data-laptop="false"><main>
 <div class="panel" id="chat-panel">
-<header><h1>LYA</h1><details id="session" hidden><summary aria-label="Connection settings">Connection</summary><div class="session-content"><p id="identity" class="muted">Public conversation.</p><button id="owner" type="button">Verify owner</button><button id="share-screen" type="button" hidden>Laptop screen</button><button id="lock-laptop" type="button" hidden>Lock laptop</button><button id="refresh-chat" type="button" hidden>Refresh synced chat</button><button id="devices" type="button" hidden>Linked devices</button><div id="device-list"></div><button id="lock" type="button">Lock</button></div></details></header>
+<header><h1>LYA</h1><details id="session" hidden><summary aria-label="Connection settings">Connection</summary><div class="session-content"><p id="identity" class="muted">Public conversation.</p><button id="owner" type="button">Verify owner</button><button id="share-screen" type="button" hidden>Laptop screen</button><button id="lock-laptop" type="button" hidden>Lock laptop</button><button id="refresh-chat" type="button" hidden>Refresh synced chat</button><button id="devices" type="button" hidden>Linked devices</button><div id="device-list"></div><p id="voice-timing" class="muted" hidden></p><button id="lock" type="button">Lock</button></div></details></header>
 <h2 class="heading">Right here with you.</h2>
 <section id="auth"><p>One LYA. Your devices.</p><button id="sign">Sign in with passkey</button><p class="muted pair-hint">First visit? Say “connect my phone” in the laptop LYA and approve pairing there.</p></section>
 <section id="chat" hidden tabindex="0" aria-label="Current conversation">
@@ -81,6 +81,7 @@ body[data-laptop=true] #screen-voice .screen-crystal{background:url('/lya-icon.p
 <div id="phone-voice-controls" hidden>
 <button id="noisy-room" type="button" aria-pressed="false">Noisy room</button>
 <button id="send-voice" type="button" hidden>Send voice</button>
+<button id="interrupt-voice" type="button" hidden>Interrupt and talk</button>
 </div>
 <p id="status" role="status" aria-live="polite">Your private connection.</p>
 </div>
@@ -103,8 +104,9 @@ if(link)invite='';
 const $=id=>document.getElementById(id),status=$('status');
 const laptop=document.body.dataset.laptop==='true';
 const noisyRoomButton=$('noisy-room'),sendVoice=$('send-voice');
+const interruptVoice=$('interrupt-voice');
 const NOISY_READY='Tap the crystal to record, then tap Send voice.';
-function clearConversation(){$('recent').replaceChildren();$('question').textContent='';$('answer').textContent='';$('text').value='';$('chat').scrollTop=0}
+function clearConversation(){$('recent').replaceChildren();$('question').textContent='';$('answer').textContent='';$('text').value='';$('chat').scrollTop=0;showVoiceTiming(null)}
 function archiveExchange(){if(!$('question').textContent||!$('answer').textContent)return;
  const exchange=document.createElement('article');for(const [name,text] of [['question',$('question').textContent],['answer',$('answer').textContent]]){const line=document.createElement('p');line.className='earlier-'+name;line.textContent=text;exchange.append(line)}
  $('recent').append(exchange);while($('recent').children.length>11)$('recent').firstElementChild.remove()}
@@ -116,6 +118,17 @@ let noisyRoom=false;
 const dec=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 function state(value,message){document.body.dataset.state=value;if(message)status.textContent=message;controls()}
+function showVoiceTiming(timing){
+ const seconds=ms=>(ms/1000).toFixed(2)+' s';
+ const note=$('voice-timing');
+ if(!timing){note.hidden=true;note.textContent='';return}
+ const recognition='Transcribing '+seconds(timing.transcribed-timing.upload)
+  +(Number.isFinite(timing.asr)?' ('+seconds(timing.asr)+' on the laptop)':'');
+ note.textContent='Last voice turn · Recording prep '+seconds(timing.upload-timing.captured)
+  +' · '+recognition+' · Answer '+seconds(timing.shown-timing.sent)
+  +' · Text to playback '+seconds(timing.played-timing.shown);
+ note.hidden=false;
+}
 async function api(path,data,signal){const r=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal});const body=await r.json();if(!r.ok){const e=Error(body.error||'Connection unavailable.');e.status=r.status;throw e}return body}
 let screenShare=null;
 const screenImage=$('screen-image'),screenStatus=$('screen-status');
@@ -528,6 +541,7 @@ function controls(){const live=!$('auth').hidden; $('presence').disabled=live||!
  noisyRoomButton.disabled=authenticating;
  noisyRoomButton.setAttribute('aria-pressed',String(noisyRoom));
  sendVoice.hidden=live||authenticating||!available||!canSend;
+ $('interrupt-voice').hidden=live||authenticating||!available||!playerSource;
  $('presence').setAttribute('aria-label',noisyRoom?(engaged?'Cancel LYA voice turn':'Record a voice question'):(engaged?'Pause LYA conversation':'Resume LYA voice conversation'));
  if(laptop)$('phone-voice-label').textContent=live||!available?'':noisyRoom&&engaged?'Tap to cancel':conversation?'Tap to pause':'Tap to talk';
  $('presence').setAttribute('aria-pressed',String(conversation));$('owner').disabled=authenticating;$('lock-laptop').disabled=authenticating;$('share-screen').disabled=authenticating;$('question').disabled=live||authenticating}
@@ -547,7 +561,7 @@ function connected(s,auto=true){$('auth').hidden=true;$('chat').hidden=false;$('
  screenVideoAvailable=laptop&&!!s.laptop_video_available&&!!window.RTCPeerConnection&&!!window.MediaStream;
  clearTimeout(sessionTimer);sessionTimer=setTimeout(()=>{locked();status.textContent='Session expired. Sign in again.'},s.expires_in*1000);
  clearTimeout(ownerTimer);if(s.owner_verified)ownerTimer=setTimeout(()=>{$('identity').textContent='Owner verification expired. Public conversation.'},s.owner_expires_in*1000);
- state('ready',available?(noisyRoom?NOISY_READY:laptop?'Tap the crystal to talk in English, or type below.':'I’m here.'):'Type below to talk with me. Voice is unavailable.');
+ state('ready',available?(noisyRoom?NOISY_READY:laptop?'Tap the crystal to talk, or type below.':'I’m here.'):'Type below to talk with me. Voice is unavailable.');
  if(s.linked_history)refreshChat();
  if(auto&&available&&!noisyRoom&&!typing&&!document.hidden)beginConversation()}
 async function refreshChat(){
@@ -571,7 +585,7 @@ async function manageDevices(remove){
 }
 $('devices').onclick=()=>manageDevices();
 async function restore(auto=true){if(invite||link)return;const turn=generation;try{const s=await api('/session',{});if(turn===generation)connected(s,auto)}catch(_){if(turn===generation){locked();status.textContent='Sign in to your private connection.'}}}
-async function ensurePlayer(){if(!playerContext||playerContext.state==='closed')playerContext=new AudioContext();const current=playerContext;let timer;try{await Promise.race([current.resume(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tap the crystal once to enable voice, or type below.')),1500)})]);if(current.state!=='running')throw Error('Tap the crystal once to enable voice, or type below.')}finally{clearTimeout(timer)}}
+async function ensurePlayer(){if(!playerContext||playerContext.state==='closed')playerContext=new AudioContext();const current=playerContext;if(current.state==='running')return;let timer;try{await Promise.race([current.resume(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tap the crystal once to enable voice, or type below.')),1500)})]);if(current.state!=='running')throw Error('Tap the crystal once to enable voice, or type below.')}finally{clearTimeout(timer)}}
 async function authenticate(mode){if(authenticating)return;conversation=false;cancelTurn();const turn=generation;authenticating=true;$('sign').disabled=true;controls();
  // Start audio inside the sign-in gesture, before waiting for the passkey/network.
  const audio=!laptop&&window.AudioContext?ensurePlayer().catch(()=>{}):Promise.resolve();
@@ -596,16 +610,16 @@ $('lock-laptop').onclick=()=>{if(confirm('Lock the Windows laptop now? Use your 
 $('share-screen').onclick=()=>authenticate('share-screen');
 function ownerPhrase(text){return /^(?:(?:hey\s+)?(?:lya|liya|laya)[,\s]+)?(?:owner mode|verify owner)[.!?]*$/i.test(text.trim())}
 function ownerRequest(){conversation=false;cancelTurn();$('session').open=true;state('paused','Tap Verify owner in Connection to confirm with your passkey.');$('owner').focus()}
-function stopPhrase(text){return /^(?:(?:hey\s+)?(?:lya|liya|laya)[,\s]+)?(?:stop|cancel|stop listening|pause)[.!?]*$/i.test(text.trim())}
+function stopPhrase(text){return /^(?:(?:hey\s+)?(?:lya|liya|laya)[,\s]+)?(?:stop|cancel|stop listening|pause|நிறுத்து|niruthu)[.!?]*$/i.test(text.trim())}
 function pause(message=noisyRoom?NOISY_READY:'Paused. Tap the crystal when you want to talk.'){conversation=false;resumeAfterTyping=false;cancelTurn();state('paused',message)}
-async function playReply(audio,turn,signal=null){await ensurePlayer();if(turn!==generation||signal?.aborted)return;const decoded=await playerContext.decodeAudioData(dec(audio).buffer);if(turn!==generation||signal?.aborted)return;
+async function playReply(audio,turn,signal=null,timing=null){await ensurePlayer();if(turn!==generation||signal?.aborted)return;const decoded=await playerContext.decodeAudioData(dec(audio).buffer);if(turn!==generation||signal?.aborted)return;
  silence();const source=playerContext.createBufferSource();playerSource=source;source.buffer=decoded;source.connect(playerContext.destination);
  let done,ended;
  if(signal)ended=new Promise(resolve=>{done=()=>{signal.removeEventListener('abort',done);resolve()};signal.addEventListener('abort',done,{once:true})});
  source.onended=()=>{if(playerSource!==source)return;playerSource=null;source.disconnect();if(done){done();return}lastAudio=null;if(turn===generation){if(noisyRoom)conversation=false;state('ready',noisyRoom?NOISY_READY:undefined);queueListen(turn)}};
- try{source.start();state('speaking','I’m with you.')}catch(error){done?.();silence();throw error}
+ try{source.start();if(timing&&timing.played===undefined){timing.played=performance.now();showVoiceTiming(timing)}state('speaking','I’m with you.')}catch(error){done?.();silence();throw error}
  return ended;}
-async function phoneReply(data, signal, turn, show) {
+async function phoneReply(data, signal, turn, show, timing) {
  const type = 'application/x-ndjson';
  const response = await fetch('/chat', {
   method: 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -638,7 +652,7 @@ async function phoneReply(data, signal, turn, show) {
     if (typeof packet.audio === 'string') {
      playback = playback.then(() => {
       if (turn === generation && !signal.aborted && !playbackError) {
-       return playReply(packet.audio, turn, signal);
+       return playReply(packet.audio, turn, signal, timing);
       }
      }).catch(error => { playbackError = error; });
     }
@@ -662,22 +676,62 @@ async function phoneReply(data, signal, turn, show) {
  }
 }
 function queueListen(turn=generation){if(turn!==generation||!conversation||noisyRoom||typing||document.hidden||$('auth').hidden===false||request||playerSource||opening||recorder)return;
- clearTimeout(rearmTimer);rearmTimer=setTimeout(()=>{if(turn===generation)startCapture()},250)}
-async function submitQuestion(text,spoken=conversation){text=text.trim();if(!text||text.length>4000||request||authenticating)return;
+ clearTimeout(rearmTimer);rearmTimer=setTimeout(()=>{if(turn===generation)startCapture()},100)}
+async function submitQuestion(text,spoken=conversation,timing=null){text=text.trim();if(!text||text.length>4000||request||authenticating)return;
  if(!$('share-screen').hidden&&/^(?:(?:hey\s+)?(?:lya|liya|laya)[,\s]+)?show (?:the |my )?laptop screen[.!?]*$/i.test(text)){
   pause('Tap Laptop screen in Connection to confirm with your passkey.');$('session').open=true;$('share-screen').focus();return}
  if(ownerPhrase(text)){ownerRequest();return}if(stopPhrase(text)){pause();return}
  const shared=/^shared memory\b/i.test(text),write=shared&&!/^shared memory [a-z0-9_-]+:\s*recall\s/i.test(text);
  if(write&&sharedRetry&&sharedRetry.text!==text){pause('A shared write is unconfirmed. Resend its original command before another write.');return}
  cancelTurn();const turn=generation,id=shared&&sharedRetry?.text===text?sharedRetry.id:crypto.randomUUID().replaceAll('-','');if(write)sharedRetry={id,text};requestId=id;request=new AbortController();archiveExchange();$('question').textContent=text;$('answer').textContent='';$('chat').scrollTop=$('chat').scrollHeight;state('thinking','Thinking…');
- const show=answer=>{const follow=$('chat').scrollHeight-$('chat').scrollTop-$('chat').clientHeight<80;$('answer').textContent=answer;if(follow)$('chat').scrollTop=$('chat').scrollHeight};
- try{const data={id,text,spoken},body=laptop&&spoken&&!shared&&window.ReadableStream?await phoneReply(data,request.signal,turn,show):await api('/chat',data,request.signal);if(turn!==generation)return;if(sharedRetry?.id===id)sharedRetry=null;
+ const progress=setTimeout(()=>{
+  if(turn===generation && request && !$('answer').textContent)state('thinking','Still working. Tap Stop to cancel.');
+ },7000);
+ const show=answer=>{
+  clearTimeout(progress);
+  if(timing)timing.shown=performance.now();
+  const chat=$('chat'),follow=chat.scrollHeight-chat.scrollTop-chat.clientHeight<80;
+  $('answer').textContent=answer;
+  if(follow)chat.scrollTop=chat.scrollHeight;
+ };
+ const showSpoken=answer=>{show(answer);state('thinking','Preparing my voice…')};
+ try{if(timing)timing.sent=performance.now();
+ const data={id,text,spoken},body=laptop&&spoken&&!shared&&window.ReadableStream?await phoneReply(data,request.signal,turn,showSpoken,timing):await api('/chat',data,request.signal);if(turn!==generation)return;if(sharedRetry?.id===id)sharedRetry=null;
  if(body){show(body.text);lastAudio=spoken?(body.audio||null):null}
- if(lastAudio)await playReply(lastAudio,turn);else state('ready',spoken?(noisyRoom?NOISY_READY:'My reply is above. I’m listening.'):'You can keep typing.');
+ if(lastAudio)await playReply(lastAudio,turn,null,timing);else state('ready',spoken?(noisyRoom?NOISY_READY:'My reply is above. I’m listening.'):'You can keep typing.');
  }catch(e){if(turn===generation){if(e.status===400&&sharedRetry?.id===id)sharedRetry=null;if(e.status===401||e.status===403){locked();status.textContent='Sign in again to continue.';return}
  conversation=false;state('paused',e.name==='AbortError'?'Paused.':lastAudio?'Tap the crystal to hear my reply.':e.message+' Type below or tap the crystal to retry.')}}
- finally{if(turn===generation){request=null;requestId=null;controls();if(!playerSource)queueListen(turn)}}}
+ finally{clearTimeout(progress);if(turn===generation){request=null;requestId=null;controls();if(!playerSource)queueListen(turn)}}}
 function wav(samples){const buffer=new ArrayBuffer(44+samples.length*2),v=new DataView(buffer),word=(offset,s)=>{for(let i=0;i<s.length;i++)v.setUint8(offset+i,s.charCodeAt(i))};word(0,'RIFF');v.setUint32(4,36+samples.length*2,true);word(8,'WAVE');word(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);word(36,'data');v.setUint32(40,samples.length*2,true);for(let i=0;i<samples.length;i++){const x=Math.max(-1,Math.min(1,samples[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true)}return buffer}
+async function recordedSamples(blob, context, turn, maxSeconds, lead, cutoff, direct){
+ const encoded=await blob.arrayBuffer();
+ if(turn!==generation)return null;
+ let decoded;
+ // A mono capture can decode directly at the recognizer's rate. Use the normal
+ // renderer if the browser cannot decode there or still needs to downmix.
+ if(direct){
+  try{
+   const decoder=new OfflineAudioContext(1,1,16000);
+   if(typeof decoder.decodeAudioData==='function')decoded=await decoder.decodeAudioData(encoded.slice(0));
+  }catch(_){}
+ }
+ if(turn!==generation)return null;
+ if(!decoded)decoded=await context.decodeAudioData(encoded);
+ if(turn!==generation)return null;
+ if(decoded.duration<.1||decoded.duration>maxSeconds+.5)throw Error('Message exceeds the recording limit.');
+ const offset=lead<decoded.duration-.25?lead:0;
+ const duration=cutoff>offset+.25?Math.min(decoded.duration,cutoff):decoded.duration;
+ const frames=Math.min(maxSeconds*16000,Math.floor((duration-offset)*16000));
+ if(decoded.sampleRate===16000&&decoded.numberOfChannels===1){
+  const first=Math.floor(offset*16000);
+  return decoded.getChannelData(0).subarray(first,first+frames);
+ }
+ const offline=new OfflineAudioContext(1,frames,16000);
+ const source=offline.createBufferSource();
+ source.buffer=decoded;source.connect(offline.destination);source.start(0,offset);
+ const pcm=await offline.startRendering();
+ return turn===generation?pcm.getChannelData(0):null;
+}
 // Acoustic pauses indicate turn boundaries, not meaning or speaker identity.
 class TurnEnd {
  constructor(now, adaptive = false) {
@@ -757,17 +811,26 @@ async function startCapture(share=null){if(request||opening||recorder||playerSou
  if(!send){chunks=[];if(share){share.voice='';share.target=null;screenControls();inputNote(limitReached?'Try a shorter command.':'I didn’t catch a command. Tap Talk to LYA to try again.');return}
   if(manual){conversation=false;state('ready','Recording ended. Tap the crystal to try again.');return}
   state('ready',limitReached?'That question was too long. Try a shorter one.':'Listening. Take your time.');queueListen(turn);return}
- if(share){share.voice='transcribing';screenControls();inputNote('Transcribing on the laptop…')}else state('thinking',laptop?'Transcribing…':'I heard you…');let recognized=null,voiceError=null;
- try{const blob=new Blob(chunks,{type:rec.mimeType});chunks=[];const decoded=await context.decodeAudioData(await blob.arrayBuffer());if(turn!==generation)return;
- if(decoded.duration<.1||decoded.duration>maxSeconds+.5)throw Error('Message exceeds the recording limit.');
- const lead=end?.first===undefined||!adaptive?0:Math.max(0,(end.first-started)/1000-.65),offset=lead<decoded.duration-.25?lead:0;
- const frames=Math.min(maxSeconds*16000,Math.floor((decoded.duration-offset)*16000));const offline=new OfflineAudioContext(1,frames,16000),source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start(0,offset);const pcm=await offline.startRendering();if(turn!==generation)return;
- const id=crypto.randomUUID().replaceAll('-','');requestId=id;request=new AbortController();const r=await fetch('/transcribe',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'audio/wav','X-LYA-Request':id},body:wav(pcm.getChannelData(0)),signal:request.signal});const body=await r.json();if(turn!==generation)return;
+ if(share){share.voice='transcribing';screenControls();inputNote('Transcribing on the laptop…')}else state('thinking','Preparing your recording…');let recognized=null,voiceError=null;
+ const timing=laptop&&!share?{captured:performance.now()}:null;
+ try{
+ const blob=new Blob(chunks,{type:rec.mimeType});chunks=[];
+ const lead=adaptive&&end?.first!==undefined?Math.max(0,(end.first-started)/1000-.65):0;
+ const cutoff=adaptive&&end?.last?Math.max(.1,(end.last-started)/1000+.45):Infinity;
+ const samples=await recordedSamples(blob,context,turn,maxSeconds,lead,cutoff,laptop&&!share);
+ if(!samples||turn!==generation)return;
+ if(!share)state('thinking',laptop?'Transcribing…':'I heard you…');
+ if(timing)timing.upload=performance.now();
+ const id=crypto.randomUUID().replaceAll('-','');requestId=id;request=new AbortController();const r=await fetch('/transcribe',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'audio/wav','X-LYA-Request':id},body:wav(samples),signal:request.signal});const body=await r.json();if(turn!==generation)return;
  if(!r.ok){const e=Error(body.error||'Phone hearing unavailable.');e.status=r.status;throw e}recognized=typeof body.text==='string'?body.text.trim():'';
+ if(timing){
+  timing.transcribed=performance.now();
+  timing.asr=Number(r.headers?.get('Server-Timing')?.match(/\basr;dur=(\d+(?:\.\d+)?)/)?.[1]);
+ }
  }catch(e){if(turn===generation){if(e.status===401||e.status===403){locked();status.textContent='Sign in again to continue.'}else if(share)voiceError=e.message;else{conversation=false;state('paused',e.message+' Type below or tap the crystal to retry.')}}}
  finally{if(turn===generation){request=null;requestId=null;controls();if(share){share.voice='';screenControls();if(recognized)await applyScreenCommand(share,recognized);else{share.target=null;inputNote(voiceError||'I didn’t catch a command. Tap Talk to LYA to try again.')}}else if(conversation){
   if(manual)conversation=false;
-  if(recognized){if(stopPhrase(recognized))pause();else submitQuestion(recognized,true)}
+  if(recognized){if(stopPhrase(recognized))pause();else submitQuestion(recognized,true,timing)}
   else{state('ready',manual?'I didn’t catch that. Tap the crystal to try again.':'I didn’t catch that. I’m listening.');queueListen(turn)}
  }}}};
  started=performance.now();rec.start(250);
@@ -794,16 +857,20 @@ async function startCapture(share=null){if(request||opening||recorder||playerSou
   if(end.feed(Math.sqrt(sum/values.length),now)==='end'){
    send=true;
    finish();
-  }else if(adaptive&&end.active&&!sendVoice.onclick&&now-end.first>=8000){
-   // Offer an explicit finish while automatic pause detection stays active.
+  }else if(adaptive&&end.active&&!sendVoice.onclick){
+   // Send immediately on request. Automatic pause detection still applies.
    sendVoice.onclick=sendRecording;
-   state('listening','Still listening. Tap Send voice when you finish.');
+   state('listening','Listening. Tap Send voice when you finish.');
   }
  },80);
  // Idle captures can rotate. An unfinished laptop-hosted turn is sent, never thrown away.
  recordTimer=setTimeout(()=>{if(turn===generation){limitReached=end.active;send=adaptive&&end.active;finish()}},maxSeconds*1000);
  }catch(e){if(turn===generation){const message=e.name==='NotAllowedError'?'Allow microphone access in Safari, then tap the crystal. You can type below.':e.message+' Type below or tap the crystal to retry.';if(share)voiceFailure(message);else{conversation=false;stopCapture();state('paused',message)}}}}
 $('presence').onclick=()=>{if(conversation||request||playerSource){pause();return}beginConversation()};
+$('interrupt-voice').onclick=()=>{
+ if(!playerSource||document.hidden||!$('auth').hidden)return;
+ conversation=false;cancelTurn();beginConversation();
+};
 noisyRoomButton.onclick=()=>{
  if(!laptop||!$('auth').hidden||!available||authenticating||document.hidden)return;
  noisyRoom=!noisyRoom;

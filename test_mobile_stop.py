@@ -90,7 +90,7 @@ class StopChecks(unittest.TestCase):
             overlap_code, *_ = self.request(
                 token, "/transcribe", sound(), request_id=overlap_id
             )
-            self.assertIn(overlap_code, {403, 409})
+            self.assertEqual(overlap_code, 409)
 
         code, body, *_ = pending.result()
         self.assertEqual(code, 409)

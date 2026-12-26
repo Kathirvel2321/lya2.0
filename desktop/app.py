@@ -1277,6 +1277,15 @@ class Desktop(QObject):
         self.panel.show_answer("Working on your request…", "Checking identity, permission and relevant context.")
         self.set_state(task="thinking")
         self.open_panel()
+        cancel = self.brain_cancel
+        self.progress_note = self.panel.footnote.text()
+
+        def progress(message):
+            if self.brain_busy and self.brain_cancel is cancel and not cancel.is_set():
+                self.panel.footnote.setText(message)
+
+        QTimer.singleShot(1100, lambda: progress('Working on it…'))
+        QTimer.singleShot(7000, lambda: progress('Still working. Say stop to cancel.'))
         self.pool.start(BrainJob(self.brain, text, self.brain_cancel, self.generation, self.brain_signals, self.body()))
 
     def body(self):
@@ -1295,6 +1304,8 @@ class Desktop(QObject):
         voice._THINKING.clear()
         if generation != self.generation or self.brain_cancel.is_set():
             return
+        if self.panel.footnote.text() in ('Working on it…', 'Still working. Say stop to cancel.'):
+            self.panel.footnote.setText(self.progress_note)
         self.set_state(task="approval" if answer.route == "blocked" else "error" if answer.route == "error" else "idle")
         titles = {"demo": "Brain workflow · synthetic demo", "blocked": "One step is missing.", "council": "Council review", "recall": "Your active memories"}
         self.panel.show_answer(titles.get(answer.route, "LYA"), answer.text)

@@ -4,13 +4,22 @@ Choices are encrypted in LYA's own database. Keys stay in Windows Credential
 Manager or Bitwarden. A connected place is used only after the owner approves it.
 """
 import json
+from pathlib import Path
 import re
+import threading
 from urllib import error, parse, request
 
 from security import vault
 from storage import store
 
 NOTION, BACKBLAZE = 'Notion', 'Backblaze'
+_notion_write_lock = threading.Lock()
+
+
+def notion_write_lock(db_path):
+    """Serialize a Notion read and append across LYA clients sharing a store."""
+    db = Path(db_path) if db_path else store.get_data_dir() / 'lya.db.enc'
+    return store.locked(db.with_name(db.name + '.notion'), mutex=_notion_write_lock)
 
 
 def _table(db):
@@ -92,37 +101,69 @@ class NotionPage:
 
     def add(self, line):
         """Add one line and return its Notion ID."""
-        reply = self.call('PATCH', f'blocks/{self.page}/children', {'children': [{
-            'object': 'block', 'type': 'bulleted_list_item',
-            'bulleted_list_item': {'rich_text': [{'type': 'text', 'text': {'content': line}}]}}]})
+        return self._append(line, 'bulleted_list_item')
+
+    def add_todo(self, line):
+        return self._append(line, 'to_do', checked=False)
+
+    def _append(self, line, kind, **fields):
+        fields['rich_text'] = [{'type': 'text', 'text': {'content': line}}]
+        reply = self.call('PATCH', f'blocks/{self.page}/children', {'children': [
+            {'object': 'block', 'type': kind, kind: fields}]})
         try:
             return str(reply['results'][0]['id'])
         except (KeyError, IndexError, TypeError):
             raise PlaceUnavailable('Notion did not confirm the note.') from None
+
+    def confirmed_todo(self, block_id, line):
+        if not re.fullmatch(r'[0-9a-f-]{32,36}', block_id):
+            return False
+        block = self.call('GET', 'blocks/' + block_id)
+        try:
+            return (block.get('id') == block_id and block.get('type') == 'to_do'
+                    and block.get('parent', {}).get('page_id', '').replace('-', '') == self.page
+                    and not block.get('archived') and not block.get('in_trash')
+                    and self.block_text(block) == line)
+        except (TypeError, AttributeError):
+            return False
 
     def remove(self, block):
         if not re.fullmatch(r'[0-9a-f-]{32,36}', block or ''):
             raise PlaceUnavailable('That Notion note is unknown.')
         self.call('DELETE', 'blocks/' + block)
 
-    def lines(self, check=lambda: None):
-        found, cursor = [], ''
+    @staticmethod
+    def block_text(block):
+        content = block.get(block.get('type'), {})
+        return ' '.join(''.join(part.get('plain_text', '') for part in content.get('rich_text', [])).split())
+
+    def blocks(self, check=lambda: None, *, complete=False):
+        cursor = ''
         for _ in range(self.PAGES):
             check()
             reply = self.call('GET', f'blocks/{self.page}/children?page_size=100'
                               + ('&start_cursor=' + parse.quote(cursor, safe='') if cursor else ''))
             try:
-                for block in reply['results']:
-                    content = block.get(block.get('type'), {})
-                    text = ''.join(part.get('plain_text', '') for part in content.get('rich_text', []))
-                    if text.strip():
-                        found.append(' '.join(text.split()))
-                cursor = reply.get('next_cursor') if reply.get('has_more') else ''
+                found = reply['results']
+                if not isinstance(found, list) or any(not isinstance(block, dict) for block in found):
+                    raise TypeError
+                more = reply.get('has_more')
+                cursor = reply.get('next_cursor') if more else ''
+                if more and (not isinstance(cursor, str) or not cursor):
+                    raise TypeError
             except (KeyError, TypeError, AttributeError):
                 raise PlaceUnavailable('Notion sent an unexpected reply.') from None
+            yield from found
             if not cursor:
-                break
-        return found
+                return
+        if complete:
+            raise PlaceUnavailable('The connected Notion page exceeds the read limit.')
+
+    def lines(self, check=lambda: None):
+        try:
+            return [text for block in self.blocks(check) if (text := self.block_text(block))]
+        except (TypeError, AttributeError):
+            raise PlaceUnavailable('Notion sent an unexpected reply.') from None
 
 
 def notion(chosen, send=None):

@@ -3,6 +3,7 @@ import datetime
 import os
 from pathlib import Path
 import re
+from itertools import zip_longest
 import subprocess
 import threading
 from types import SimpleNamespace
@@ -28,6 +29,16 @@ def requests(path):
         if line and not line.startswith('#'):
             said, _, expected = line.partition(' => ')
             yield said.split(' || '), expected
+
+
+def approve_fixture_save(planner, next_line):
+    """Supply the new confirmation before replaying a historical post-save turn."""
+    from brain.core import NO, YES
+    from brain.save_intent import CONFIRM
+
+    draft = (planner.waiting or {}).get('natural_save') if planner else None
+    return (draft and draft.kind and draft.text
+            and not any(pattern.fullmatch(next_line) for pattern in (YES, NO, CONFIRM)))
 
 
 class World(Home):
@@ -136,8 +147,10 @@ class SealedRequests(World):
                 self.setUp()
                 self.prepare()
                 before = self.state()
-                for line in said:
+                for line, next_line in zip_longest(said, said[1:], fillvalue=''):
                     answer = self.say(line)
+                    if approve_fixture_save(self.lya.core, next_line):
+                        answer = self.say('yes')
                 self.assertEqual(judge(expected, self.changes(before), answer.text), self.KNOWN.get(said[0], 'right'), answer.text)
                 self.assertFalse([change for change in self.changes(before) if expected == 'nothing' and not change.startswith('note ')])
 
@@ -222,6 +235,7 @@ class DoingTests(World):
         self.assertEqual([row['text'] for row in tasks.list_tasks(self.owner, db_path=self.db)], ['buy solder wire', 'call the electrician'])
         self.assertIn('none of your 2 tasks has a date and this one has waited longest', self.say('pick the most urgent task').text)
         self.say('add pay the fee, urgent to my tasks')
+        self.say('yes')
         self.assertIn('you called it urgent', self.say('pick the most urgent task').text)
 
     def test_day_overview(self):
@@ -263,15 +277,18 @@ class DoingTests(World):
     def test_undo_follows_the_order_of_saving_and_doing(self):
         self.say('We decided to use zorblat motors for my robot arm project')
         self.say('add buy glue to my tasks')
+        self.say('yes')
         self.assertIn('I removed the task "buy glue"', self.say('undo that').text)
         self.assertIn('Undone. I removed it from Obsidian', self.say('undo that').text)
         self.say('remember that my locker is number 27')
+        self.say('yes')
         self.assertIn('27', ' '.join(self.locked()))
         self.assertIn('I removed the note', self.say('undo that').text)
         self.assertNotIn('27', ' '.join(self.locked()))
 
     def test_undo_after_a_restart_asks_first(self):
         self.say('add buy glue to my tasks')
+        self.say('yes')
         self.lya = self.owner_brain()
         self.assertIn('The last thing I did was today at 10 AM: added the task "buy glue". Should I undo it?', self.say('undo that').text)
         self.assertEqual(self.say('no').text, 'Okay. I changed nothing.')
@@ -327,6 +344,7 @@ class DoingTests(World):
         self.assertIn('When should I remind you?', answer.text)
         self.assertIn('today at 7 PM: the lab report', self.say('at 7').text)
         self.say('add call the plumber to my tasks')
+        self.say('yes')
         self.assertIn('Which one? call the electrician; call the plumber', self.say('mark the call task as done').text)
         self.assertIn('no open task like "paint"', self.say('mark the paint task as done').text)
 
@@ -432,7 +450,9 @@ class ModelTests(World):
 class DiaryTests(World):
     def test_entries_are_encrypted_personal_and_leave_after_30_days(self):
         self.say('add buy quibblezorp to my tasks')
+        self.say('yes')
         self.say('remember that my zanzibar number is 27')
+        self.say('yes')
         self.assertNotIn(b'quibblezorp', self.db.read_bytes())
         rows = diary.entries(self.owner, db_path=self.db, now=self.now)
         self.assertEqual([row['steps'][0]['name'] for row in rows], ['note', 'task add'])
@@ -457,7 +477,8 @@ class DiaryTests(World):
 
     def test_a_full_or_broken_diary_never_stops_the_job(self):
         with patch.object(diary, 'write', side_effect=OSError):
-            self.assertIn('Added', self.say('add buy glue to my tasks').text)
+            self.say('add buy glue to my tasks')
+            self.assertIn('Added', self.say('yes').text)
         self.assertIn('I removed the task', self.say('undo that').text)
 
 

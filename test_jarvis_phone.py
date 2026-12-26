@@ -1,4 +1,5 @@
 """LYA's planner in Phone Chat: the real phone route with a fake owner, stores, hands and chat model."""
+from itertools import zip_longest
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -9,7 +10,7 @@ from cloud import mobile_local
 from cloud.mobile import digest
 from security.owner_push import binding
 from test_automatic_memory import ORIGIN
-from test_jarvis_core import REVIEW, World, judge, only_asked, requests
+from test_jarvis_core import REVIEW, World, approve_fixture_save, judge, only_asked, requests
 
 PHONE = Path(__file__).resolve().parent / 'review/2026-12-24-jarvis-phone/sealed-phone.txt'
 CONTROL = PHONE.with_name('sealed-laptop.txt')  # With the owner's permission to use the laptop from the phone.
@@ -87,9 +88,11 @@ class PhoneRequests(PhoneWorld):
         self.prepare()
         self.sign_in(verified=verified)
         before = self.state()
-        for line in said:
+        for line, next_line in zip_longest(said, said[1:], fillvalue=''):
             self.chats.clear(), self.searched.clear()
             answer = self.ask(line)
+            if approve_fixture_save(self.session.get('core'), next_line):
+                answer = self.ask('yes')
         return judge_phone(expected, self.changes(before), answer, self.chats, self.searched), answer, self.changes(before)
 
     def test_the_sealed_phone_list_keeps_its_score(self):
@@ -110,8 +113,10 @@ class PhoneRequests(PhoneWorld):
                 self.setUp()
                 self.prepare()
                 before = self.state()
-                for line in said:
+                for line, next_line in zip_longest(said, said[1:], fillvalue=''):
                     laptop = self.say(line)
+                    if approve_fixture_save(self.lya.core, next_line):
+                        laptop = self.say('yes')
                 wanted = self.changes(before)
                 _, answer, found = self.result(said, expected)
                 self.assertEqual(self.hands, [])
@@ -133,7 +138,8 @@ class PhonePlanTests(PhoneWorld):
         return self.changes(self.before)
 
     def test_answers_stay_out_of_the_chat_and_its_history(self):
-        self.assertIn('Added to your tasks: zorblat grease', self.ask('add zorblat grease to my tasks', spoken=True))
+        self.assertIn('to your tasks?', self.ask('add zorblat grease to my tasks', spoken=True))
+        self.assertIn('Added to your tasks: zorblat grease', self.ask('yes', spoken=True))
         self.assertIn('zorblat grease', self.ask('what is left today'))
         self.assertIn('It will ring on the laptop', self.ask('remind me at 5 pm about the zorblat task'))
         self.ask('tell me a joke')
@@ -209,6 +215,7 @@ class PhonePlanTests(PhoneWorld):
         self.assertIn('Undone', self.ask('undo that'))
         self.assertEqual(self.changed(), [])
         self.ask('add buy tape to my tasks')
+        self.ask('yes')
         self.sign_in('b' * 43)
         self.assertIn('Should I undo it?', self.ask('undo that'))
         self.assertIn('Undone', self.ask('yes'))

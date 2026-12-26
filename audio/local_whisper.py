@@ -1,4 +1,4 @@
-"""English command recognition using installed weights; never downloads at runtime."""
+"""Command recognition using installed weights. Never downloads at runtime."""
 import io
 import os
 import re
@@ -31,8 +31,9 @@ def load(path):
 def transcribe(wav_bytes):
     from audio.voice import RecognitionUncertain
     model = load(str(model_path()))
+    language = None if model.model.is_multilingual else 'en'
     segments, _ = model.transcribe(
-        io.BytesIO(wav_bytes), language='en', beam_size=5, temperature=0,
+        io.BytesIO(wav_bytes), language=language, beam_size=5, temperature=0,
         condition_on_previous_text=False, vad_filter=True)
     segments = list(segments)
     text = ' '.join(segment.text.strip() for segment in segments).strip()

@@ -208,6 +208,7 @@ class FilingTests(Home):
         self.assertEqual((self.obsidian(), self.locked()), ({}, []))
         self.assertIn('have not saved anything', self.say('undo that').text)
         self.say('remember that my brother failed the flumbox again')
+        self.say('yes')
         self.assertIn('flumbox', str(self.locked()))  # Asking for it always works.
 
     def test_events_that_stay_true_are_still_saved(self):
@@ -349,6 +350,7 @@ class AnswerTests(Home):
             self.assertIn(f'Saved in Obsidian, under {place}', self.say(text).text, text)
         self.say('i am studying robotics')
         self.say('remember that my locker is 27')
+        self.say('yes')
         self.sent.clear()
         for question, part in (('what did we decide about the robot arm', 'servo motors'), ('what am i studying', 'studying robotics'),
                                ('what is my locker number', '27'), ('where is the robot arm', 'lab'), ('any ideas for the robot', 'water the plants'),
@@ -603,7 +605,8 @@ class PhoneChatTests(Home):
 
     def test_reminders_about_me_and_long_notes_keep_working(self):
         self.assertIn('It will ring on the laptop', self.ask('Remind me at 6 pm to call the zorblat shop'))
-        self.assertIn('I will remember', self.ask('Remember that my locker is number seven'))
+        self.assertIn('as a private note?', self.ask('Remember that my locker is number seven'))
+        self.assertIn('I will remember', self.ask('yes'))
         (self.vault / 'Projects').mkdir()
         (self.vault / 'Projects' / 'Weather station.md').write_text('# Weather station\n\n' + 'The zorblat sensor is on pin 4 ' * 900)
         answer = self.ask('Where did we put the zorblat sensor?')

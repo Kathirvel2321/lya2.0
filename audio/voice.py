@@ -669,6 +669,10 @@ def listen(timeout=6, lang=None):
         return None
 
 
+SPEECH_PAUSE = re.compile(r'(?:(?:lya|liya|lia|leah|laya)[, ]+)?(?:stop speaking|pause speaking)'
+                          r'|(?:lya|liya|lia|leah|laya)[, ]+(?:wait|oru nimisham|ஒரு நிமிஷம்)')
+
+
 def process_utterance(text, last_wake_time=0.0, on_wake=None, quiet=False):
     """Route utterance against wake word rules and conversation window.
     Returns (handled: bool, new_wake_time: float).
@@ -677,6 +681,11 @@ def process_utterance(text, last_wake_time=0.0, on_wake=None, quiet=False):
     if not low:
         return False, last_wake_time
     command = low.strip(' \t\r\n,.!?')
+    if SPEECH_PAUSE.fullmatch(command) and (_SPEAKING.is_set() or last_wake_time
+            and time.monotonic() - last_wake_time < CONVERSATION_SECONDS):
+        if on_wake:
+            on_wake('pause speaking', True)
+        return True, time.monotonic()
     if _SPEAKING.is_set() and command not in {"stop", "cancel"}:
         return False, last_wake_time
     # R04 fix: stop/cancel must ALWAYS interrupt running tasks, even after conversation window closes
@@ -748,6 +757,9 @@ class DoubleClap:
         return False
 
 
+_BUSY_WAKE = object()
+
+
 def _wait_for_wake(model, clap_enabled, stop_event, on_ready):
     """Keep one local stream open; hear LYA's name anywhere, without a fixed phrase."""
     import json
@@ -767,18 +779,14 @@ def _wait_for_wake(model, clap_enabled, stop_event, on_ready):
             while stop_event is None or not stop_event.is_set():
                 data, overflow = stream.read(320)
                 pcm = bytes(data)
-                # Counted even while LYA speaks (when recognition is suppressed), so a
-                # silent or mis-selected microphone is still visible in the telemetry.
-                _note_audio(pcm, suppressed=_SPEAKING.is_set())
+                busy = _SPEAKING.is_set() or _THINKING.is_set()
+                _note_audio(pcm, suppressed=busy)
                 if stop_event is not None and stop_event.is_set():
                     return False
                 if overflow:
                     raise RuntimeError('Microphone input overflow')
-                if _SPEAKING.is_set():
-                    recognizer.Reset()
-                    if clap is not None:
-                        clap = DoubleClap(clap.threshold)
-                    continue
+                if busy:
+                    return _BUSY_WAKE  # Release this stream before opening the interrupt reader.
                 if clap is not None and clap.feed(pcm):
                     _note_clap()
                     return True
@@ -824,9 +832,10 @@ def _wait_for_interrupt(model, stop_event, on_wake, on_ready=None):
                 final = recognizer.AcceptWaveform(pcm)
                 result = json.loads(recognizer.Result() if final else recognizer.PartialResult())
                 text = result.get('text' if final else 'partial', '').strip().casefold()
-                if text in ('stop', 'cancel', 'stop speaking') and (final or text == previous):
+                pause = SPEECH_PAUSE.fullmatch(text)
+                if (text in ('stop', 'cancel') or pause) and (final or text == previous):
                     if on_wake:
-                        on_wake('stop', True)
+                        on_wake('pause speaking' if pause else 'stop', True)
                     return
                 previous = text
         finally:
@@ -897,7 +906,10 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
                         on_ready()
                     if on_state:
                         on_state('standby')
-                if not _wait_for_wake(_local, clap_enabled, stop_event, ready):
+                wake = _wait_for_wake(_local, clap_enabled, stop_event, ready)
+                if wake is _BUSY_WAKE:
+                    continue
+                if not wake:
                     return
                 _, last = process_utterance('wake up lya', last, on_wake, QUIET['on'])
                 failures = 0
