@@ -1914,3 +1914,17 @@ Decisions: a file with reminders or routines has a second inner format, and a fi
 Tests in [storage safety](test_storage_safety.py), [automatic memory](test_automatic_memory.py) and [routines](test_jarvis_routines.py) use fake owners, temporary folders and a second computer with another key. 24 rules were broken on purpose and each one makes a test fail; the first round missed three, and the tests were improved for them. Files were exchanged between the previous version and this one: the new one opens both kinds, the previous one opens only files without the new things and reports the others as damaged. After each of 1,979 earlier test sentences everything saved passed the check that a backup must pass to open. The full suite has 1,773 passes and the same 59 failures in this workspace as before the change, plus one news test that sometimes fails under load while it deletes its temporary folder. It passes alone on the old and the new code.
 
 Real Windows, a real USB or cloud folder, the real Backblaze and the owner's real store are unverified. Next, the owner updates the laptop, says "daily backup", chooses a folder and writes the passphrase down away from the laptop.
+
+
+## Work ledger — 2026-12-26 laptop work and GitHub routines integration
+
+Saved the reviewed December 24–25 changes on `codex/laptop-work-2026-12-26` in `cca5839`. Merged GitHub routine and backup commit `44fc3e2` in `7fb0fec`, preserving both sets of ledger entries. Made the requested local safety copy without inspecting its contents. The two stashes and older worktrees remain available.
+
+- Restored 16 runtime and licence files from the pinned Silent Face dependency. A Windows-invalid upstream training-log path prevented a full checkout. [Liveness initialization](security/liveness.py) now uses the existing InsightFace crop and initializes MiniFASNet without the unused Caffe detector. The pinned parent pointer did not change.
+- Routed explicit routine teaching and saves of recent actions through routine approval. Kept the existing speech-pause phrase reserved and preserved confirmations, task duplicate handling and undo, About Me and retention. Rechecked the project proposal destination and required the returned Notion checkbox to be unchecked.
+- Added read-only task status phrases and explicit exam date corrections during study planning. Ordinary exam updates still follow the existing memory path. No deferred hearing or voice implementation was added.
+- Isolated desktop fixtures from provider settings and updated the browser simulator. The Windows link test uses simulated link metadata if the OS denies creating a symbolic link. [Browser validation](review/2026-10-12-mobile-natural/client-validation.json) records 51 synthetic checks.
+
+All five specified Python groups and `check-t01.cmd` passed on rerun with 566 checks total. The focused project, natural-save, study and liveness checks passed. The recovered face predictor initialized locally. All 65 synthetic browser checks passed. No physical device, live Notion write or face-verification trial was used. Earlier speech-worker cleanup warnings remain outside this change.
+
+Restarted the registered `LYA Phone Chat` task using its existing configuration. After startup, the allowlisted local page returned HTTP 200 without signing in. The task uses its configured hearing profile. Next, the owner can reopen Desktop with `launch-lya.cmd` and verify the iPhone and approved Notion flows. The integration branch remains local.
