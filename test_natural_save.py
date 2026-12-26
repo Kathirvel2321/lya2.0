@@ -19,6 +19,13 @@ class NaturalSaveTests(PhoneWorld):
     def desktop(self, text):
         return self.say(text).text
 
+    def test_ledger_request_for_a_key_replaces_pending_task(self):
+        before = self.state()
+        self.assertIn('to your tasks?', self.desktop('Add buy a charger to my tasks'))
+        self.assertIn('plaintext project ledger', self.desktop('Store this API key in the project ledger'))
+        self.assertIsNone(self.lya.core.waiting)
+        self.assertEqual(self.state(), before)
+
     def test_dated_save_keeps_duplicate_protection_and_task_undo(self):
         for index, ask in enumerate((self.desktop, self.ask)):
             with self.subTest(client=ask.__name__):

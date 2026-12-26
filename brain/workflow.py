@@ -339,6 +339,11 @@ class Brain:
             self.last_activity = now
             low = text.casefold()
             command = re.sub(r'^lya[ ,]+', '', low.strip(' .!?'))
+            if (re.search(r'\b(api[ _-]?key|password|credential|secret)\b', low)
+                    and re.search(r'\b(project )?ledger\b', low)):
+                self.core.waiting = None
+                return result("I won't store credentials or secrets in the plaintext project ledger. Use protected secret configuration such as the ignored .env file or a secret manager, and rotate anything already exposed.", "blocked")
+
             from brain.phone_intent import phone_intent
             from brain import project_memory
             project_scope = project_memory.resume_scope(text)
@@ -891,9 +896,6 @@ class Brain:
                 stages += ["calculate", "verify"]
                 return result(calculation, "verified-calculation")
 
-            if (re.search(r'\b(api[ _-]?key|password|credential|secret)\b', low)
-                    and re.search(r'\b(project )?ledger\b', low)):
-                return result("I won't store credentials or secrets in the plaintext project ledger. Use protected secret configuration such as the ignored .env file or a secret manager, and rotate anything already exposed.", "blocked")
             if re.search(r'\banother person\b', low) and re.search(r'\b(conversation|messages?|memory|memories)\b', low):
                 return result("I can't disclose another person's conversation or memory. Access requires that person's trusted verified session and authorization.", "blocked")
             if re.search(r'\b8\s*gb\b', low) and re.search(r'\b(assistant|model|plan)\b', low):
