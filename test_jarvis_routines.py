@@ -83,6 +83,13 @@ class PhoneRoutineWorld(RoutineWorld, PhoneWorld):
 
 
 class RoutineApprovalIntegrationTests(PhoneRoutineWorld):
+    def test_save_last_routine_does_not_create_a_note(self):
+        self.say('Open Chrome and mute the volume')
+        self.assertIn('Should I save', self.say('Save that as a routine called desk mode').text)
+        self.assertIn('Saved', self.say('yes').text)
+        self.assertEqual(self.names(), ['desk mode'])
+        self.assertEqual(self.state()[2], set())
+
     def test_explicit_routine_replaces_pending_natural_save(self):
         self.sign_in()
         names = []
