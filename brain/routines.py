@@ -195,7 +195,7 @@ TAKEN = frozenset(map(key, (
     'show files', 'show saved files', 'files', 'show project files', 'reduce motion', 'motion off', 'motion on', 'colors', 'status', 'system status', 'check',
     'help', 'commands', 'what can you do', 'time', 'what time is it', 'date', 'what date is it', 'day', 'open vision', 'look around', 'scan room',
     'enable phone approvals', 'set up phone notifications', 'visitor review', 'review visitors', "i'm back", 'i am back', 'guest mode', 'voice on', 'voice off',
-    'stop speaking', 'voice economy', 'voice natural', 'open recovery', 'memory recovery', 'backup notes', 'restore notes', 'daily backup', 'about me',
+    'stop speaking', 'pause speaking', 'voice economy', 'voice natural', 'open recovery', 'memory recovery', 'backup notes', 'restore notes', 'daily backup', 'about me',
     'open about me', 'show about me', 'open my profile', 'show my profile', 'stay as a crystal', 'stay as crystal', 'stay crystal', 'show crystal',
     'become a circle', 'become circle', 'circle', 'hide crystal', 'close chat', 'close chat box', 'full screen', 'fullscreen', 'make it full screen',
     'maximize chat', 'exit full screen', 'restore chat', 'small chat', 'show two files', 'show 2 files', 'show three files', 'show 3 files', 'chat', 'open chat',

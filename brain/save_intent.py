@@ -34,13 +34,15 @@ class Draft:
 
 
 def parse(text, now):
-    from brain.core import clean, partly, plan
-    from brain.routines import TEACH
+    from brain.core import clean, partly, plan, tidy
+    from brain.routines import TEACH, TEACH_AFTER
 
     said = ' '.join(text.replace('’', "'").split())
     said = re.sub(r'^private:\s*', '', said, flags=re.I)
     words = clean(re.sub(r'^(?:good|great|alright)[, ]+(?:now )?', '', said, flags=re.I))
-    if EXACT.match(words) or librarian.command(said) or TEACH.fullmatch(words):
+    routine_words = tidy(said).strip(' .!?,')
+    if (EXACT.match(words) or librarian.command(said)
+            or TEACH.fullmatch(routine_words) or TEACH_AFTER.fullmatch(routine_words)):
         return None
     words = re.sub(r'^remeber\b', 'remember', words, flags=re.I)
     if re.match(r'^remember (?:when|how|why|where|whether|what)\b', words, re.I):
