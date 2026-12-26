@@ -30,14 +30,18 @@ def _get_face_checker():
     if _face_checker is not None:
         return _face_checker
     try:
+        import torch
         from src.anti_spoof_predict import AntiSpoofPredict
         from src.generate_patches import CropImage
-        from src.utility import parse_model_name
-        globals()["parse_model_name"] = parse_model_name
+
+        class MiniFASNetPredictor(AntiSpoofPredict):
+            def __init__(self):
+                # Only the upstream box detector needs Caffe. face_liveness
+                # supplies its crop from the existing InsightFace detector.
+                self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+
         model_dir = os.path.join(REPO, "resources", "anti_spoof_models")
-        os.chdir(REPO)   # repo code uses relative './resources/...' paths
-        device_id = 0
-        checker = AntiSpoofPredict(device_id)
+        checker = MiniFASNetPredictor()
         cropper = CropImage()
         _face_checker = (checker, cropper, model_dir)
     except Exception as e:
