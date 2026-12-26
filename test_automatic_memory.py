@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import stat
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -387,12 +388,30 @@ class ObsidianFileTests(Home):
         self.assertLessEqual(max(path.stat().st_size for path in self.vault.rglob('*.md')), obsidian.MAX_NOTE_BYTES)
         outside = self.vault.parent / 'outside.md'
         outside.write_text('mine')
+        linked = self.vault / 'Projects' / 'Linked.md'
         try:
-            (self.vault / 'Projects' / 'Linked.md').symlink_to(outside)
-        except OSError:
-            self.skipTest('Links are not available.')
-        with self.assertRaises(ValueError):
-            add('Linked', 'a')
+            linked.symlink_to(outside)
+        except OSError as error:
+            if getattr(error, 'winerror', None) != 1314:
+                raise
+            # Windows can deny link creation. Exercise the same file-type gate
+            # with synthetic lstat metadata without changing Windows privileges.
+            linked.write_text('fake link')
+            lstat = Path.lstat
+
+            def report_link(path):
+                metadata = lstat(path)
+                if path == linked:
+                    return os.stat_result((stat.S_IFLNK, *list(metadata)[1:]))
+                return metadata
+
+            with patch.object(Path, 'lstat', report_link), self.assertRaises(ValueError):
+                add('Linked', 'a')
+            self.assertEqual(linked.read_text(), 'fake link')
+        else:
+            with self.assertRaises(ValueError):
+                add('Linked', 'a')
+        self.assertEqual(outside.read_text(), 'mine')
         self.assertEqual(outside.read_text(), 'mine')
         self.assertFalse(obsidian.remove_line('../outside.md', 'mine', True, lambda: None))
 

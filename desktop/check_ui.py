@@ -428,13 +428,16 @@ class InterfaceChecks(unittest.TestCase):
     def test_brain_cancel_during_worker_does_not_reopen_panel(self):
         import threading
         started, release = threading.Event(), threading.Event()
+        self.addCleanup(release.set)
+
         def delayed(messages):
             started.set()
             release.wait(2)
             return "STALE BRAIN RESULT"
+
         d = self.desktop
         d.brain.client = delayed
-        d.command("hello")
+        d.command("How does a bicycle stay upright?")
         for _ in range(100):
             if started.is_set():
                 break
