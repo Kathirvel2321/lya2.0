@@ -466,7 +466,9 @@ class ExperienceChecks(unittest.TestCase):
             say.assert_called_once()
 
     def setUp(self):
-        self.d = OrbDesktop(APP, True)
+        with patch('security.provider_credentials.read', return_value=''), \
+                patch('brain.research._setting', return_value=''):
+            self.d = OrbDesktop(APP, True)
         self.d.spoken = False
         self.d.brain.client = Mock(side_effect=AssertionError('Unexpected model call'))
 

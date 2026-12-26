@@ -3,7 +3,7 @@ from contextlib import closing
 import http.client
 import json
 import threading
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from cloud.mobile import COOKIE, PrivateHTTP
 from test_jarvis_phone import PhoneWorld, VERIFY
@@ -65,7 +65,9 @@ class NaturalSaveTests(PhoneWorld):
         from desktop.check_experience import APP, OrbDesktop, QTest
         from PySide6.QtCore import Qt
 
-        desktop = OrbDesktop(APP, True)
+        with patch('security.provider_credentials.read', return_value=''), \
+                patch('brain.research._setting', return_value=''):
+            desktop = OrbDesktop(APP, True)
         desktop.brain = self.lya
         desktop.spoken = False
         desktop.panel.set_mode('chat')

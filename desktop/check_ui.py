@@ -9,6 +9,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PySide6.QtCore import Qt, QRectF, QPoint
 from PySide6.QtGui import QPainter, QColor, QFont, QLinearGradient, QTextCursor
@@ -91,7 +92,9 @@ class InterfaceChecks(unittest.TestCase):
         self.assertEqual(cursor.charFormat().fontWeight(), QFont.Weight.Normal)
 
     def setUp(self):
-        self.desktop = Desktop(APPLICATION, reduced_motion=True)
+        with patch('security.provider_credentials.read', return_value=''), \
+                patch('brain.research._setting', return_value=''):
+            self.desktop = Desktop(APPLICATION, reduced_motion=True)
 
     def tearDown(self):
         d = self.desktop
