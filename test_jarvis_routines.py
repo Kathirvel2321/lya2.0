@@ -82,6 +82,21 @@ class PhoneRoutineWorld(RoutineWorld, PhoneWorld):
         return judge_phone(expected, self.changes(before), answer, self.chats, self.searched), answer, self.changes(before)
 
 
+class RoutineApprovalIntegrationTests(PhoneRoutineWorld):
+    def test_explicit_routine_replaces_pending_natural_save(self):
+        self.sign_in()
+        names = []
+        for place, ask in (('desktop', lambda text: self.say(text).text), ('phone', self.ask)):
+            with self.subTest(place=place):
+                self.assertIn('to your tasks?', ask('Add buy a sample charger to my tasks'))
+                answer = ask(f'Remember that whenever I say {place} mode, open Chrome and mute the volume')
+                self.assertIn(f'{place} mode', answer)
+                self.assertIn('Saved', ask('yes'))
+                self.assertEqual(self.state()[1], {})
+                names.append(f'{place} mode')
+                self.assertEqual(self.names(), names)
+
+
 class RoutineRequests(RoutineWorld):
     KNOWN = {
         # The older note search reads "when ..." as a question about saved notes. Nothing is taught, opened or saved.
