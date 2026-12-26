@@ -146,7 +146,7 @@ def handle(core, text, pending, check, stages):
         return None
 
     corrected = CORRECTION.sub('', said)
-    changed_date = EXAM_DATE.fullmatch(corrected)
+    changed_date = EXAM_DATE.fullmatch(corrected) if corrected != said else None
     if changed_date:
         day, remainder = advice.day_in(changed_date['day'], today)
         if not day or remainder.strip(' ,.!') or not today < day <= today + datetime.timedelta(days=advice.FARTHEST):
