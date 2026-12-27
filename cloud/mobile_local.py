@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-from threading import Thread
+from threading import Lock, Thread
 import time
 
 from audio import local_parakeet, local_whisper
@@ -109,11 +109,24 @@ def load_hearing():
     return True
 
 
+_hearing_lock = Lock()
+_hearing_pending = False
+
+
 def transcribe(audio, cancelled):
+    global _hearing_pending
     from audio.voice import RecognitionUncertain
 
     if cancelled.is_set():
         raise InterruptedError('Cancelled.')
+    if _hearing_pending:
+        with _hearing_lock:
+            if _hearing_pending:
+                if not load_hearing():
+                    raise RuntimeError('Local hearing unavailable.')
+                _hearing_pending = False
+        if cancelled.is_set():
+            raise InterruptedError('Cancelled.')
     try:
         if hearing is local_parakeet:
             return local_parakeet.transcribe(audio, cancelled)
@@ -212,7 +225,7 @@ class OwnerNotes:
             except Exception:  # Also when there is no `ask`.
                 raise ModelUnavailable('The planner has no model just now.') from None
 
-        # The five-minute approval also covers taking back a note. Everything else that needs its own approval is refused.
+        # Session approval also covers taking back a note. Other separate approvals remain required.
         brain = Brain(who, approve=lambda action, text, owner: action == 'memory_write' and text.startswith('undo: '),
                       client=no_model, local_client=no_model, db_path=self.db_path, clock=self.clock, website_opener=self.opener)
         brain.ask_public_model = rewrite
@@ -471,7 +484,9 @@ def main():
     voice = False
     if VOICE_MODEL.is_file() and VOICE_MODEL.with_suffix('.onnx.json').is_file():
         try:
-            if load_hearing():
+            global _hearing_pending
+            if local_whisper.available() or local_parakeet.available():
+                _hearing_pending = True
                 project_help_audio()  # Warm the voice with a reusable public prompt.
                 voice = True
         except Exception:

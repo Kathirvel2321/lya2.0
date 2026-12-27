@@ -1233,6 +1233,8 @@ class Brain:
                 private_request = True
                 return result(filed.text if filed else 'That sounds private, so I kept it out of public chat.', 'filing')
 
+            if re.fullmatch(r'(?:(?:lya|buddy)[, ]+)?(?:hi|hello|hey)(?:[, ]+(?:lya|buddy))?[.!?]*', low):
+                return result("Hi! I'm here. What do you need?")
             one_shot_private = low.startswith("private:") or low.startswith("secret:")
             if one_shot_private:
                 text = text.split(":", 1)[1].strip()

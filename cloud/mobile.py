@@ -267,14 +267,16 @@ class Connection:
                 return {'linked':True},None
             if c['mode']=='owner':
                 s=self.session(c['session_token'])
-                s['owner_until']=min(s['until'],self.clock()+300)
+                s['owner_until']=s['until'] if self.laptop_hosted else min(s['until'],self.clock()+300)
                 return self.status(c['session_token']),None
             if len(self.sessions)>=8:
                 oldest=next(iter(self.sessions));old=self.sessions.pop(oldest)
                 if old['active']:old['active'][1].set()
             session=secrets.token_urlsafe(32)
-            self.sessions[digest(session)]=dict(until=self.clock()+900,credential=c['record']['data'],stamp=c['record']['stamp'],active=None,
-                                                history=[],used=set(),owner_until=0)
+            until=self.clock()+900
+            # Only verified phone sign-in reaches here. Linked devices use separate sessions.
+            self.sessions[digest(session)]=dict(until=until,credential=c['record']['data'],stamp=c['record']['stamp'],active=None,
+                                                history=[],used=set(),owner_until=until if self.laptop_hosted else 0)
             return {'verified':True},session
 
     @staticmethod
@@ -448,6 +450,9 @@ class Connection:
                 or not re.fullmatch('[a-f0-9]{32}',request_id)):
             raise ValueError('Use a question of up to 4000 characters.')
         if type(spoken) is not bool:raise ValueError('Invalid voice request.')
+        if self.laptop_hosted and not spoken:
+            from brain.typed_requests import typed_request
+            text = typed_request(text)
         website = None
         if self.website_opener is not None:
             from brain import website_action

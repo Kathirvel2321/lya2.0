@@ -18,6 +18,22 @@ from cloud.mobile_local import check_chat_proxy, create_app
 
 
 class LocalPhoneChecks(unittest.TestCase):
+    def test_phone_hearing_loads_once_on_first_audio(self):
+        from cloud import mobile_local
+        from threading import Event
+        with patch.object(mobile_local, '_hearing_pending', True), \
+             patch.object(mobile_local, 'hearing', mobile_local.local_whisper), \
+             patch.object(mobile_local, 'load_hearing', return_value=True) as load, \
+             patch.object(mobile_local.local_whisper, 'transcribe', return_value='Hi'):
+            cancelled = Event()
+            cancelled.set()
+            with self.assertRaises(InterruptedError):
+                mobile_local.transcribe(b'', cancelled)
+            load.assert_not_called()
+            for _ in range(2):
+                self.assertEqual(mobile_local.transcribe(b'fake', Event()), 'Hi')
+            load.assert_called_once()
+
     def test_explicit_whisper_model_is_used_for_phone_hearing(self):
         from cloud import mobile_local
         with patch.object(mobile_local, 'hearing'), patch.dict(os.environ, {'LYA_WHISPER_MODEL': 'fixture-model'}), \
@@ -36,6 +52,7 @@ class LocalPhoneChecks(unittest.TestCase):
                  'user_handle': websafe_encode(b'fake-handle'), 'counter': 0,
                  'backup_eligible': False, 'origin': 'https://device.example.ts.net'}
         with patch('cloud.mobile_local.store.get_owner_passkey', return_value=owner) as get_owner, \
+             patch('cloud.mobile_local.store.get_person', return_value={'role':'owner'}), \
              patch('cloud.mobile_local.store.accept_passkey_assertion') as accept:
             app = create_app(owner['origin'], 'GROQ_API_KEY', voice=True)
             with self.assertRaises(PermissionError):
@@ -53,6 +70,7 @@ class LocalPhoneChecks(unittest.TestCase):
                     'userHandle': owner['user_handle']}}
 
             _, token = app.complete(*signed('login'))
+            self.assertTrue(app.status(token)['owner_verified'])
             accept.assert_called_once_with(owner, 1, False, None)
             self.assertTrue(app.status(token)['voice_available'])
             recording = io.BytesIO()

@@ -28,6 +28,21 @@ class PhoneChecks(unittest.TestCase):
     start_pair=fixtures.MobileChecks.start_pair
     pair=fixtures.MobileChecks.pair
 
+    def test_laptop_phone_login_verifies_only_this_session(self):
+        self.app.laptop_hosted=True
+        first=self.pair()
+        self.app.logout(first)
+        with self.assertRaises(PermissionError):self.app.status(first)
+        ticket=self.app.begin('login')['ticket']
+        with self.assertRaises(Exception):self.app.complete(ticket,self.response(ticket,flags=9))
+        ticket=self.app.begin('login')['ticket']
+        _,token=self.app.complete(ticket,self.response(ticket))
+        self.now+=301
+        self.assertTrue(self.app.status(token)['owner_verified'])
+        self.assertEqual(self.app.status(token)['owner_expires_in'],599)
+        self.now+=599
+        with self.assertRaises(PermissionError):self.app.status(token)
+
     def test_restoration_never_renews_expiry_and_owner_needs_fresh_signed_proof(self):
         token=self.pair();deadline=self.app.session(token)['until']
         self.now+=50

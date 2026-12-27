@@ -1928,3 +1928,38 @@ Saved the reviewed December 24–25 changes on `codex/laptop-work-2026-12-26` in
 All five specified Python groups and `check-t01.cmd` passed on rerun with 566 checks total. The focused project, natural-save, study and liveness checks passed. The recovered face predictor initialized locally. All 65 synthetic browser checks passed. No physical device, live Notion write or face-verification trial was used. Earlier speech-worker cleanup warnings remain outside this change.
 
 Restarted the registered `LYA Phone Chat` task using its existing configuration. After startup, the allowlisted local page returned HTTP 200 without signing in. The task uses its configured hearing profile. Next, the owner can reopen Desktop with `launch-lya.cmd` and verify the iPhone and approved Notion flows. The integration branch remains local.
+
+## Work ledger — 2026-12-27 Stage 4 typed language
+
+Implemented locally in brain/typed_requests.py, desktop/app.py and cloud/mobile.py for laptop keyboard and laptop-hosted phone text. Limited local vocabulary and English/Tanglish patterns normalize common task requests and questions before existing clarification and confirmation. Spoken phone input bypasses correction. No changes to hearing or voice configuration.
+
+47 isolated tests passed across test_typed_requests.py, test_natural_save.py, test_study_conversation.py, test_mobile_local.py, test_mobile_stop.py and test_mobile_timing.py. Covered offscreen desktop entry, phone HTTP, synthetic spoken bypass, ambiguity, cancellation and confirmed task recall. No live deployment. Next check typed previews and cancellation on the running laptop and physical iPhone after loading changes. Unfamiliar spelling and ambiguous words remain limitations.
+
+## Work ledger — 2026-12-27 Stage 4B and 4C
+
+Laptop-hosted phone passkey sign-in now verifies the owner for the same fixed 15-minute session. cloud/mobile.py, cloud/mobile.html and cloud/mobile_local.py retain logout, revocation and separate sensitive approvals. No hearing or voice settings changed. Updated test_mobile_local.py and test_mobile_voice.py. All 71 isolated tests passed across the six typed-language suites above plus test_mobile and test_mobile_voice.
+
+Registered LYA Local Model with tools/set-model-startup.ps1 for current-user Windows sign-in. tools/run-llama-local.ps1 reports native failures for scheduled retries. Both this task and the existing LYA Phone Chat task allow battery use and retry failures three times at one-minute intervals. Started both via Task Scheduler. Updated phone page returned HTTP 200 locally. Model warmup showed significant memory pressure. Still check real sign-in, physical iPhone login and repeated task reads. Tailscale remains necessary for remote phone access.
+The scheduled local model subsequently returned healthy after warmup. No Windows reboot or failure injection performed.
+
+## Work ledger — 2026-12-27 Desktop latency diagnosis
+
+Reviewed brain/workflow.py, desktop/app.py and audio/nvidia_asr.py. Two isolated synthetic greeting requests to the running loopback model took 49 and 3 seconds versus the 60-second client timeout. Severe paging during the first suggests memory pressure. Exact timeout not reproduced. Hearing endpoint accepted TCP, but generic listener failure does not identify its cause. No audio, credentials, settings changes or restarts. Next isolate resource contention and listener error before changing behavior.
+
+## Work ledger — 2026-12-27 Stage 4D
+
+brain/workflow.py answers short greetings locally. cloud/mobile_local.py defers the same hearing selection until first phone audio. desktop/app.py opts into audio/voice.py cancellable retry delays for transient input and service failures, dropping failed audio and waiting for a fresh wake. Authentication errors still stop. tools/run-llama-local.ps1 limits prompt cache and batch sizes. Reverted idle sleep, skipped warmup and disabled repacking experiment after two 65-second timeouts.
+
+95 isolated tests passed including new cases in test_natural_save.py, test_mobile_local.py and test_hearing_pilots.py. Three synthetic desktop greetings took 0.108 seconds total excluding UI and speech. Restarted desktop and both tasks. Phone HTTP 200, phone private allocation about 387 MiB before hearing vs 2589 MiB earlier. Final direct model probes 35.92 and 32.72 seconds vs earlier 49 and 3 seconds. Long replies and paging remain risks. Check real laptop wake, first phone voice latency and recovery during natural outages. No live microphone or external hearing test.
+
+## Work ledger — 2026-12-27 Stage 4D listener follow-up
+
+Windows rejected the direct listener input format with PortAudio -9997 and accepted the same format with shared WASAPI conversion in a format-only check. audio/voice.py now retries wake and command input on that specific error with conversion, retaining device and models. test_hearing_pilots.py integration class passed 16 synthetic checks. Restarted desktop and offline model task. Desktop process present, model health OK. Owner phrase matcher passed separately. Actual hearing, cause of model exit and unexpected chat routing remain unconfirmed. Next test live wake and owner routing.
+
+## Work ledger — 2026-12-27 Stage 4D saved-task lookup
+
+brain/abilities.py now uses the existing private task permission for common item color questions, including the reported typo. Quotes matching open tasks, asks about ambiguous matches and skips model generation. test_natural_save.py covers synthetic desktop and phone lookup, ambiguity, unchanged storage and unverified access. 97 isolated checks passed in the Stage 4 suite plus startup and hearing integration. Desktop and phone restarted. Limited to open tasks and common wording. General generation latency remains unresolved. Next verify on-device.
+
+## Work ledger — 2026-12-27 Stage 4 branch review
+
+Rechecked the 16 Stage 4 files listed by the Git commit, including the changes and test paths above. All 97 isolated tests passed again. Staged diff whitespace and secret-pattern checks passed. Excluded the previously dirty nested dependency. Target is the existing PR branch only. Desktop task lookup returned saved wording without a color. Pending cross-device comparison and general inference latency investigation. No private task records included.

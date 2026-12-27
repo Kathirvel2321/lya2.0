@@ -19,6 +19,45 @@ class NaturalSaveTests(PhoneWorld):
     def desktop(self, text):
         return self.say(text).text
 
+    def test_short_desktop_greetings_skip_inference(self):
+        for phrase in ('hi', 'Hello LYA!', 'hey buddy'):
+            self.assertIn("I'm here", self.desktop(phrase))
+
+    def test_task_color_recall_without_model(self):
+        self.ask('Remember to buy a blue notebook')
+        self.ask('yes')
+        before = self.state()
+        for ask in (self.desktop, self.ask):
+            self.assertIn('Blue.', ask('tell me what is the color of teh notebook i mentioned'))
+            self.assertIn('Blue.', ask('What colour was my noyebook?'))
+        self.assertEqual(self.state(), before)
+        self.ask('Remember to buy a red notebook')
+        self.ask('yes')
+        self.assertIn('Which task', self.ask('What color notebook?'))
+        self.sign_in('c' * 43, verified=False)
+        self.assertIn(VERIFY, self.ask('What color notebook?'))
+
+    def test_typed_phone_spelling_and_spoken_input_are_separate(self):
+        before = self.state()
+        self.assertIn('as a task or a note?', self.ask('saye red noyebook'))
+        self.assertIn('red notebook', self.ask('task'))
+        self.assertIn('saved nothing', self.ask('no'))
+        self.assertEqual(self.state(), before)
+        self.assertIn('buy a red notebook', self.ask('buddy rember to buy a red noyebook'))
+        self.assertEqual(self.state(), before)
+        self.assertIn('saved nothing', self.ask('no'))
+        self.assertIn('buy a red noyebook', self.ask('Remember to buy a red noyebook', spoken=True))
+        self.ask('no')
+        self.assertEqual(self.state(), before)
+        self.assertIn('buy red notebook', self.ask('red noyebook vaanganum'))
+        self.assertIn('Added to your tasks', self.ask('yes'))
+        self.assertEqual(self.changes(before), ['+task buy red notebook'])
+        self.assertIn('still open', self.ask('Is my red noyebook done?'))
+        self.assertIn('still open', self.ask('Did I complete that one?'))
+        self.assertIn('red notebook', self.ask('show my tsaks'))
+        self.assertIn('red notebook', self.ask('Wat shuld i do nxt?'))
+        self.assertEqual(self.changes(before), ['+task buy red notebook'])
+
     def test_ledger_request_for_a_key_replaces_pending_task(self):
         before = self.state()
         self.assertIn('to your tasks?', self.desktop('Add buy a charger to my tasks'))
@@ -59,6 +98,8 @@ class NaturalSaveTests(PhoneWorld):
 
         before = self.state()
         database_before = self.db.read_bytes()
+        self.assertIn('buy a red notebook', ask('buddy rember to buy a red noyebook'))
+        self.assertIn('saved nothing', ask('no'))
         self.assertEqual(ask('good now please remeber tomorrow is the practice deadline so store this task'),
                          'Add “tomorrow is the practice deadline” to your tasks?')
         self.assertEqual(self.state(), before)
@@ -102,6 +143,8 @@ class NaturalSaveTests(PhoneWorld):
 
         before = self.state()
         database_before = self.db.read_bytes()
+        self.assertIn('buy a red notebook', ask('buddy rember to buy a red noyebook'))
+        self.assertIn('saved nothing', ask('no'))
         self.assertIn('Save “my practice room is Rowan” as a private note?',
                       ask('Can you remember that my practice room is Rowan?'))
         self.assertEqual(self.state(), before)

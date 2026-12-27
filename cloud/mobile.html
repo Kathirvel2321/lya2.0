@@ -560,7 +560,8 @@ function connected(s,auto=true){$('auth').hidden=true;$('chat').hidden=false;$('
  $('share-screen').hidden=!s.laptop_screen_available;
  screenVideoAvailable=laptop&&!!s.laptop_video_available&&!!window.RTCPeerConnection&&!!window.MediaStream;
  clearTimeout(sessionTimer);sessionTimer=setTimeout(()=>{locked();status.textContent='Session expired. Sign in again.'},s.expires_in*1000);
- clearTimeout(ownerTimer);if(s.owner_verified)ownerTimer=setTimeout(()=>{$('identity').textContent='Owner verification expired. Public conversation.'},s.owner_expires_in*1000);
+ $('owner').hidden=laptop&&s.owner_verified;
+ clearTimeout(ownerTimer);if(s.owner_verified&&!$('owner').hidden)ownerTimer=setTimeout(()=>{$('identity').textContent='Owner verification expired. Public conversation.'},s.owner_expires_in*1000);
  state('ready',available?(noisyRoom?NOISY_READY:laptop?'Tap the crystal to talk, or type below.':'I’m here.'):'Type below to talk with me. Voice is unavailable.');
  if(s.linked_history)refreshChat();
  if(auto&&available&&!noisyRoom&&!typing&&!document.hidden)beginConversation()}
@@ -609,7 +610,9 @@ $('sign').onclick=()=>authenticate('login');$('owner').onclick=()=>authenticate(
 $('lock-laptop').onclick=()=>{if(confirm('Lock the Windows laptop now? Use your passkey to confirm.'))authenticate('lock-laptop')};
 $('share-screen').onclick=()=>authenticate('share-screen');
 function ownerPhrase(text){return /^(?:(?:hey\s+)?(?:lya|liya|laya)[,\s]+)?(?:owner mode|verify owner)[.!?]*$/i.test(text.trim())}
-function ownerRequest(){conversation=false;cancelTurn();$('session').open=true;state('paused','Tap Verify owner in Connection to confirm with your passkey.');$('owner').focus()}
+function ownerRequest(){conversation=false;cancelTurn();$('session').open=true;
+ if($('owner').hidden){state('paused','Owner already verified for this session.');return}
+ state('paused','Tap Verify owner in Connection to confirm with your passkey.');$('owner').focus()}
 function stopPhrase(text){return /^(?:(?:hey\s+)?(?:lya|liya|laya)[,\s]+)?(?:stop|cancel|stop listening|pause|நிறுத்து|niruthu)[.!?]*$/i.test(text.trim())}
 function pause(message=noisyRoom?NOISY_READY:'Paused. Tap the crystal when you want to talk.'){conversation=false;resumeAfterTyping=false;cancelTurn();state('paused',message)}
 async function playReply(audio,turn,signal=null,timing=null){await ensurePlayer();if(turn!==generation||signal?.aborted)return;const decoded=await playerContext.decodeAudioData(dec(audio).buffer);if(turn!==generation||signal?.aborted)return;

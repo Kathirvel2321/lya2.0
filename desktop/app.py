@@ -569,7 +569,8 @@ class GlassPanel(QWidget):
         text = self.entry.text().strip()
         self.entry.clear()
         if text:
-            self.submitted.emit(text)
+            from brain.typed_requests import typed_request
+            self.submitted.emit(typed_request(text))
 
     def show_answer(self, title, message):
         self.title_label.setText(title)
@@ -1061,6 +1062,7 @@ class Desktop(QObject):
                         or getattr(self, 'credential_cancel', None) is not None),
                     cloud_provider=self.cloud_asr,
                     cloud_only=allow_cloud and self.cloud_asr == 'nvidia',
+                    recover=True,
                     on_provider=lambda model, backup: self.voice_signals.status.emit(
                         'SPEECH: ' + model.upper() + (' · BACKUP' if backup else ' · PRIMARY')),
                     on_error=lambda kind: self.voice_signals.status.emit(

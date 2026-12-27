@@ -248,6 +248,48 @@ class NvidiaSpeechTests(unittest.TestCase):
 
 
 class HearingIntegrationTests(unittest.TestCase):
+    def test_listener_converts_only_unsupported_wasapi_rate(self):
+        from audio import voice
+        sd = MagicMock()
+        sd.PortAudioError = RuntimeError
+        sd.query_hostapis.return_value = {'name': 'Windows WASAPI'}
+        stream = object()
+        with patch.object(voice, '_input_device', return_value=4):
+            sd.RawInputStream.side_effect = [RuntimeError('rate', -9997), stream]
+            self.assertIs(voice._listener_input(sd), stream)
+            sd.WasapiSettings.assert_called_once_with(auto_convert=True)
+            sd.RawInputStream.assert_called_with(device=4, channels=1, dtype='int16',
+                samplerate=16000, extra_settings=sd.WasapiSettings.return_value)
+            sd.RawInputStream.side_effect = RuntimeError('unavailable', -9985)
+            with self.assertRaises(RuntimeError):
+                voice._listener_input(sd)
+            self.assertEqual(sd.RawInputStream.call_count, 3)
+
+    def test_recovery_requires_fresh_wake_and_respects_stop_and_auth(self):
+        from audio import voice
+        for auth, stop in ((False, False), (False, True), (True, False)):
+            stopped = threading.Event()
+            error = nvidia_asr.SpeechUnavailable('synthetic', key_issue=auth)
+            with tempfile.TemporaryDirectory() as folder, \
+                 patch.dict(os.environ, {'LYA_VOSK_MODEL': folder, 'LYA_COMMAND_ASR': 'vosk'}), \
+                 patch.object(voice, '_local', object()), \
+                 patch.object(voice, '_wait_for_wake', side_effect=[True, False]) as wake, \
+                 patch.object(voice, '_record_stream', return_value=io.BytesIO(wav())), \
+                 patch.object(voice, 'transcribe', side_effect=error) as decode, \
+                 patch.object(stopped, 'wait', return_value=stop) as wait:
+                def run():
+                    voice.wake_loop(lambda *args: None, stop_event=stopped, offline_required=False,
+                                    cloud_provider='nvidia', cloud_only=True, recover=True)
+                if auth:
+                    with self.assertRaisesRegex(RuntimeError, 'key'):
+                        run()
+                    wait.assert_not_called()
+                else:
+                    run()
+                    wait.assert_called_once_with(2)
+                self.assertEqual(wake.call_count, 1 if auth or stop else 2)
+                decode.assert_called_once()
+
     def test_vad_warms_before_wake_readiness_and_missing_vad_keeps_fallback(self):
         from audio import voice
         for unavailable in (False, True):

@@ -115,6 +115,21 @@ def _input_device(sd):
         return None
 
 
+def _listener_input(sd):
+    device = _input_device(sd)
+    options = dict(device=device, samplerate=16000, channels=1, dtype='int16')
+    try:
+        return sd.RawInputStream(**options)
+    except sd.PortAudioError as error:
+        if len(error.args) < 2 or error.args[1] != -9997:
+            raise
+        api = sd.query_devices(device, 'input')['hostapi']
+        if sd.query_hostapis(api)['name'] != 'Windows WASAPI':
+            raise
+        # Keep the same device and PCM format. Let shared-mode Windows resample.
+        return sd.RawInputStream(**options, extra_settings=sd.WasapiSettings(auto_convert=True))
+
+
 def _reset_listener_stats():
     """Clear the aggregate counters without touching the listener itself."""
     with _STATS_LOCK:
@@ -770,8 +785,7 @@ def _wait_for_wake(model, clap_enabled, stop_event, on_ready):
                           for context in ('{}', '[unk] {}', '{} [unk]', '[unk] {} [unk]')] + ['[unk]'])
     recognizer = vosk.KaldiRecognizer(model, 16000, grammar)
     clap = DoubleClap(int(os.environ.get('LYA_CLAP_THRESHOLD', '150'))) if clap_enabled else None
-    with _mic_lock, sd.RawInputStream(samplerate=16000, channels=1, dtype='int16',
-                                      device=_input_device(sd)) as stream:
+    with _mic_lock, _listener_input(sd) as stream:
         _note_state('listening', _input_device_name())
         if on_ready:
             on_ready()  # Ready means the actual microphone opened, not just the model.
@@ -813,8 +827,7 @@ def _wait_for_interrupt(model, stop_event, on_wake, on_ready=None):
     import vosk
     recognizer = vosk.KaldiRecognizer(model, 16000)
     previous = ''
-    with _mic_lock, sd.RawInputStream(samplerate=16000, channels=1, dtype='int16',
-                                      device=_input_device(sd)) as stream:
+    with _mic_lock, _listener_input(sd) as stream:
         _note_state('listening', _input_device_name())
         try:
             if on_ready:
@@ -843,7 +856,8 @@ def _wait_for_interrupt(model, stop_event, on_wake, on_ready=None):
 
 
 def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=True, on_ready=None, on_error=None,
-              on_state=None, on_retry=None, cloud_provider='groq', on_provider=None, cloud_only=False):
+              on_state=None, on_retry=None, cloud_provider='groq', on_provider=None, cloud_only=False,
+              recover=False):
     """Detect wake locally; on_retry(candidate, paused) never dispatches uncertain words.
 
     Two uncertain turns return to local wake detection. Remote command
@@ -883,6 +897,7 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
             pass  # Same local Vosk fallback as command capture.
     last = 0.0
     failures = 0
+    recoveries = 0
     uncertain_turns = 0
     early = None
     _note_state('starting')
@@ -965,6 +980,7 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
                 return  # A slow decoder must not dispatch after voice was turned off.
             if not text.strip():
                 raise RecognitionUncertain('No clear words were recognized.')
+            recoveries = 0
             failures = 0
             uncertain_turns = 0
         except RecognitionUncertain as error:
@@ -983,6 +999,30 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
         except Exception as error:
             if early is not None:
                 early.discard()
+                early = None
+            if stop_event is not None and stop_event.is_set():
+                return
+            if recover and stop_event is not None:
+                from audio.nvidia_asr import SpeechUnavailable
+                # Drop the failed utterance. Never replay audio, credentials or a command.
+                if isinstance(error, SpeechUnavailable):
+                    retryable = not error.key_issue
+                else:
+                    retryable = (isinstance(error, (OSError, TimeoutError))
+                                 and not isinstance(error, PermissionError)
+                                 or type(error).__name__ == 'PortAudioError'
+                                 or str(error) == 'Microphone input overflow')
+                if retryable:
+                    last = 0.0
+                    failures = uncertain_turns = 0
+                    if on_error:
+                        on_error(type(error).__name__)
+                    if on_state:
+                        on_state('off')
+                    if stop_event.wait((2, 5, 15, 30)[min(recoveries, 3)]):
+                        return
+                    recoveries += 1
+                    continue
             if cloud_only:
                 from audio.nvidia_asr import SpeechUnavailable
                 if isinstance(error, SpeechUnavailable) and error.key_issue:
