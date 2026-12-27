@@ -1,0 +1,79 @@
+name: LYA deployment recovery
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '2-57/5 * * * *'
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: lya-oci-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: >-
+      github.repository == 'Kathirvel2321/lya2.0' &&
+      github.ref == 'refs/heads/main' &&
+      toJSON(github.event.repository.private) == 'false' &&
+      github.run_attempt == '1' &&
+      ((github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+       (github.event_name == 'schedule' && vars.LYA_RECOVERY_ARMED_SHA != ''))
+    environment: lya-recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      WORKFLOW: repos/Kathirvel2321/lya2.0/actions/workflows/lya-oci-recovery.yml
+    steps:
+      - name: Verify deployment revision and prior run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARMED_SHA: ${{ vars.LYA_RECOVERY_ARMED_SHA }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "$WORKFLOW" --jq .state)" = active
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            test "$ARMED_SHA" = "$GITHUB_SHA"
+            gh api "$WORKFLOW/runs?event=workflow_dispatch&per_page=1" |
+              jq -e --arg sha "$GITHUB_SHA" '.workflow_runs[0] | .head_sha == $sha and .conclusion == "success"' >/dev/null
+            gh api "$WORKFLOW/runs?event=schedule&per_page=20" |
+              jq -e --argjson n "$GITHUB_RUN_NUMBER" '
+                [.workflow_runs[] | select(.run_number < $n and .conclusion != "skipped")] |
+                sort_by(.run_number) | last | . == null or .conclusion == "success"' >/dev/null
+          fi
+          for file in recover_cloud.py linux.lock; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/cloud/oci_recovery/$file?ref=$GITHUB_SHA" > "$file"
+          done
+          sha256sum -c <<'CHECKSUMS'
+          a242ffc893cd8f996bc99b0f79f457af7b42c408db0954181b991da5c42dddfc  recover_cloud.py
+          06f5ea81c848b66e173daa61b44c8abd26296b3839850b0a9e27eb2e94e1ed20  linux.lock
+          CHECKSUMS
+      - name: Install pinned Linux wheels without credentials
+        run: |
+          set -euo pipefail
+          python3.12 -m venv .recovery
+          .recovery/bin/python -m pip --isolated install --disable-pip-version-check \
+            --no-cache-dir --only-binary=:all: --require-hashes -r linux.lock
+      - name: Verify recovery or attempt one scheduled launch
+        id: recovery
+        env:
+          PUBLIC: ${{ toJSON(github.event.repository.private) == 'false' }}
+          UNTIL: ${{ vars.LYA_RECOVERY_UNTIL }}
+          ARMED_SHA: ${{ vars.LYA_RECOVERY_ARMED_SHA }}
+          TENANCY: ${{ secrets.OCI_TENANCY }}
+          RECOVERY_USER: ${{ secrets.OCI_RECOVERY_USER }}
+          FINGERPRINT: ${{ secrets.OCI_RECOVERY_FINGERPRINT }}
+          RECOVERY_KEY: ${{ secrets.OCI_RECOVERY_KEY }}
+          BOOT_ID: ${{ secrets.OCI_BOOT_ID }}
+          BACKUP_ID: ${{ secrets.OCI_BACKUP_ID }}
+          SUBNET_ID: ${{ secrets.OCI_SUBNET_ID }}
+          IMAGE_ID: ${{ secrets.OCI_IMAGE_ID }}
+        run: .recovery/bin/python -I -B recover_cloud.py
+      - name: End schedule unless Oracle explicitly rejected for capacity
+        if: always() && github.event_name == 'schedule' && (failure() || cancelled() || steps.recovery.outputs.retry != 'true')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "$WORKFLOW/disable" --silent
