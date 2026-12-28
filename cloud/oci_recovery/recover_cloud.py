@@ -139,7 +139,7 @@ def guard(env, now):
           and env["GITHUB_RUN_ATTEMPT"] == "1" and env["PUBLIC"] == "true", "Unexpected run context")
     check(env["GITHUB_EVENT_NAME"] in ("workflow_dispatch", "schedule"), "Invalid event")
     check(0 < int(env["UNTIL"]) - now <= 86400, "Recovery window closed or too long")
-    if env["GITHUB_EVENT_NAME"] == "schedule":
+    if env["GITHUB_EVENT_NAME"] == "schedule" or env.get("START") == "true":
         check(re.fullmatch("[0-9a-f]{40}", env["GITHUB_SHA"]) and env["ARMED_SHA"] == env["GITHUB_SHA"],
               "Unapproved revision")
 
@@ -154,12 +154,24 @@ def main():
             verified = True
         services = clients()
         request = preflight(env, services)
-        if env["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+        if env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env.get("START") != "true":
             notify("LYA recovery test passed. No instance was requested.")
             print("Read-only checks passed.")
             return 0
         guard(env, time.time())
-        outcome = launch(services[1], request, env["GITHUB_RUN_ID"])
+        for cycle in range(64):
+            started = time.monotonic()
+            if cycle:
+                request = preflight(env, services)
+            guard(env, time.time())
+            outcome = launch(services[1], request, env["GITHUB_RUN_ID"] + "-" + str(cycle))
+            if outcome != "capacity":
+                break
+            print("Capacity unavailable. Waiting five minutes.", flush=True)
+            if time.time() + 300 >= int(env["UNTIL"]):
+                print("Recovery window ending.")
+                return 0
+            time.sleep(max(0, 300 - (time.monotonic() - started)))
         if outcome == "capacity":
             print("Capacity unavailable.")
             with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as result:
