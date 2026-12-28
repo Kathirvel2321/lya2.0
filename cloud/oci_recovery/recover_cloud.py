@@ -60,7 +60,7 @@ def clients():
     opts = dict(config=cfg, timeout=(8, 40), retry_strategy=oci.retry.NoneRetryStrategy())
     return (oci.identity.IdentityClient(**opts), oci.core.ComputeClient(**opts),
             oci.core.BlockstorageClient(**opts), oci.core.VirtualNetworkClient(**opts),
-            oci.limits.LimitsClient(**opts), oci.osp_gateway.SubscriptionServiceClient(**opts))
+            oci.limits.LimitsClient(**opts), json.loads(os.environ["FREE_CHECK"]))
 
 
 def preflight(env, services):
@@ -71,9 +71,11 @@ def preflight(env, services):
           and regions[0].status == "READY", "Unexpected region")
     check(not rows(iam.list_compartments, root, compartment_id_in_subtree=True,
                    access_level="ANY", lifecycle_state="ACTIVE"), "Compartment inventory changed")
-    plans = billing.list_subscriptions(REGION, root)
-    check(not plans.has_next_page and [p.plan_type for p in getattr(plans.data, "items", plans.data)]
-          == ["FREE_TIER"], "Free Tier unverified")
+    # The owner session checks the plan before handoff. The worker never receives billing access.
+    check(billing["plan"] == "FREE_TIER" and billing["tenancy"] == root
+          and billing["until"] == int(env["UNTIL"])
+          and billing["checked"] <= time.time() < billing["until"] <= billing["checked"] + 86400,
+          "Free Tier verification missing, expired or mismatched")
     domains = rows(iam.list_availability_domains, root)
     check(len(domains) == 1, "Domain inventory changed")
     ad = domains[0].name

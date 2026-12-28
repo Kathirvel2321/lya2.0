@@ -48,7 +48,7 @@ jobs:
               "repos/$GITHUB_REPOSITORY/contents/cloud/oci_recovery/$file?ref=$GITHUB_SHA" > "$file"
           done
           sha256sum -c <<'CHECKSUMS'
-          a242ffc893cd8f996bc99b0f79f457af7b42c408db0954181b991da5c42dddfc  recover_cloud.py
+          8d8744142023b60bee5b34d5d1643d0ebbee1b96552bcdfa5cfc4786fed08d48  recover_cloud.py
           06f5ea81c848b66e173daa61b44c8abd26296b3839850b0a9e27eb2e94e1ed20  linux.lock
           CHECKSUMS
       - name: Install pinned Linux wheels without credentials
@@ -63,6 +63,7 @@ jobs:
           PUBLIC: ${{ toJSON(github.event.repository.private) == 'false' }}
           UNTIL: ${{ vars.LYA_RECOVERY_UNTIL }}
           ARMED_SHA: ${{ vars.LYA_RECOVERY_ARMED_SHA }}
+          FREE_CHECK: ${{ secrets.OCI_FREE_CHECK }}
           TENANCY: ${{ secrets.OCI_TENANCY }}
           RECOVERY_USER: ${{ secrets.OCI_RECOVERY_USER }}
           FINGERPRINT: ${{ secrets.OCI_RECOVERY_FINGERPRINT }}
