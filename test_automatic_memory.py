@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import stat
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -208,6 +209,7 @@ class FilingTests(Home):
         self.assertEqual((self.obsidian(), self.locked()), ({}, []))
         self.assertIn('have not saved anything', self.say('undo that').text)
         self.say('remember that my brother failed the flumbox again')
+        self.say('yes')
         self.assertIn('flumbox', str(self.locked()))  # Asking for it always works.
 
     def test_events_that_stay_true_are_still_saved(self):
@@ -349,6 +351,7 @@ class AnswerTests(Home):
             self.assertIn(f'Saved in Obsidian, under {place}', self.say(text).text, text)
         self.say('i am studying robotics')
         self.say('remember that my locker is 27')
+        self.say('yes')
         self.sent.clear()
         for question, part in (('what did we decide about the robot arm', 'servo motors'), ('what am i studying', 'studying robotics'),
                                ('what is my locker number', '27'), ('where is the robot arm', 'lab'), ('any ideas for the robot', 'water the plants'),
@@ -385,12 +388,30 @@ class ObsidianFileTests(Home):
         self.assertLessEqual(max(path.stat().st_size for path in self.vault.rglob('*.md')), obsidian.MAX_NOTE_BYTES)
         outside = self.vault.parent / 'outside.md'
         outside.write_text('mine')
+        linked = self.vault / 'Projects' / 'Linked.md'
         try:
-            (self.vault / 'Projects' / 'Linked.md').symlink_to(outside)
-        except OSError:
-            self.skipTest('Links are not available.')
-        with self.assertRaises(ValueError):
-            add('Linked', 'a')
+            linked.symlink_to(outside)
+        except OSError as error:
+            if getattr(error, 'winerror', None) != 1314:
+                raise
+            # Windows can deny link creation. Exercise the same file-type gate
+            # with synthetic lstat metadata without changing Windows privileges.
+            linked.write_text('fake link')
+            lstat = Path.lstat
+
+            def report_link(path):
+                metadata = lstat(path)
+                if path == linked:
+                    return os.stat_result((stat.S_IFLNK, *list(metadata)[1:]))
+                return metadata
+
+            with patch.object(Path, 'lstat', report_link), self.assertRaises(ValueError):
+                add('Linked', 'a')
+            self.assertEqual(linked.read_text(), 'fake link')
+        else:
+            with self.assertRaises(ValueError):
+                add('Linked', 'a')
+        self.assertEqual(outside.read_text(), 'mine')
         self.assertEqual(outside.read_text(), 'mine')
         self.assertFalse(obsidian.remove_line('../outside.md', 'mine', True, lambda: None))
 
@@ -431,10 +452,25 @@ class BackblazeTests(Home):
                     self.run_due()
                 self.assertEqual(places.choices(self.db).get('backblaze'), updated)
 
+    def test_reminders_and_routines_travel_with_the_notes(self):
+        self.connect()
+        self.say('remind me every day at 8 am to drink zorblat water')
+        self.say('when I say zorblat mode, open Chrome'), self.say('yes')
+        self.assertEqual({key: value for key, value in self.run_due().items() if key != 'bytes'},
+                         {'notes': 1, 'tasks': 0, 'reminders': 1, 'routines': 1, 'files': 1})
+        self.assertFalse(any(b'zorblat' in blob for blob in FakeBucket.files.values()))
+        done = offsite.bring_back(FakeBucket().open('0051234567890ab', 'fake-key'), PHRASE, self.usb)
+        self.assertEqual((done['reminders'], done['routines']), (1, 1))
+        copy = backup.decode(next(done['folder'].glob('*.lya-notes')).read_bytes(), PHRASE)
+        self.assertEqual((copy['reminders'][0]['text'], copy['routines'][0]['names']), ('drink zorblat water', ['zorblat mode']))
+        with patch.dict(os.environ, LYA_DATA_DIR=str(self.usb / 'empty')), contextlib.redirect_stdout(io.StringIO()) as shown:  # A new laptop.
+            connect_storage.bring_back(lambda question: '0051234567890ab' if 'keyID' in question else str(self.vault.parent), lambda question: PHRASE if 'passphrase' in question else 'fake-key', FakeBucket)
+        self.assertIn('Done: 1 note, 1 reminder and 1 routine, and 1 Obsidian notes, are in', shown.getvalue())
+
     def test_daily_encrypted_copy_and_the_way_back(self):
         self.assertIsNone(self.run_due())
         self.connect()
-        self.assertEqual({key: value for key, value in self.run_due().items() if key != 'bytes'}, {'notes': 1, 'tasks': 0, 'files': 1})
+        self.assertEqual({key: value for key, value in self.run_due().items() if key != 'bytes'}, {'notes': 1, 'tasks': 0, 'reminders': 0, 'routines': 0, 'files': 1})
         self.assertIsNone(self.run_due())  # Once a day.
         self.now += 86400
         self.say('I finished the wiring of the robot arm')
@@ -603,7 +639,8 @@ class PhoneChatTests(Home):
 
     def test_reminders_about_me_and_long_notes_keep_working(self):
         self.assertIn('It will ring on the laptop', self.ask('Remind me at 6 pm to call the zorblat shop'))
-        self.assertIn('I will remember', self.ask('Remember that my locker is number seven'))
+        self.assertIn('as a private note?', self.ask('Remember that my locker is number seven'))
+        self.assertIn('I will remember', self.ask('yes'))
         (self.vault / 'Projects').mkdir()
         (self.vault / 'Projects' / 'Weather station.md').write_text('# Weather station\n\n' + 'The zorblat sensor is on pin 4 ' * 900)
         answer = self.ask('Where did we put the zorblat sensor?')

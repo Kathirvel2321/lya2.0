@@ -212,6 +212,34 @@ def remove(numbers, *, db_path=None, check=lambda: None):
         return sum(db.execute('DELETE FROM reminders WHERE id=?', (number,)).rowcount for number in numbers)
 
 
+SAVED_REPEAT = re.compile(r"(?:(?:daily|days:[0-6](?:,[0-6])*|monthly:(?:[1-9]|[12]\d|3[01])|yearly:(?:[1-9]|1[0-2])-(?:[1-9]|[12]\d|3[01]))@(?:[01]\d|2[0-3]):[0-5]\d)?")
+
+
+def pack(db, person_id):
+    """One person's reminders for the daily backup."""
+    return [dict(text=vault.decrypt_text(text), due=due, repeat=repeat, private=bool(private), created_at=created)
+            for text, due, repeat, private, created in db.execute(
+                'SELECT text_enc,due_at,repeat,private,created_at FROM reminders WHERE person_id=? ORDER BY id', (person_id,))]
+
+
+def check_packed(rows):
+    """ValueError unless these are reminders as pack() writes them."""
+    if type(rows) is not list or len(rows) > 10 * LIMIT:
+        raise ValueError('Invalid reminder count.')
+    for row in rows:
+        if (type(row) is not dict or set(row) != {'text', 'due', 'repeat', 'private', 'created_at'} or type(row['private']) is not bool
+                or type(row['text']) is not str or not 1 <= len(row['text']) <= 10 * MAX_TEXT
+                or type(row['repeat']) is not str or not SAVED_REPEAT.fullmatch(row['repeat'])
+                or any(type(row[name]) not in (int, float) or not 0 <= row[name] < 1e11 for name in ('due', 'created_at'))):
+            raise ValueError('Invalid reminder.')
+
+
+def unpack(db, person_id, rows):
+    """Put checked reminders into an empty list. One that was missed is told when LYA opens, as always."""
+    db.executemany('INSERT INTO reminders(person_id,text_enc,due_at,repeat,private,created_at) VALUES(?,?,?,?,?,?)',
+                   [(person_id, vault.encrypt_text(row['text']), row['due'], row['repeat'], int(row['private']), row['created_at']) for row in rows])
+
+
 def finish(row, now, *, db_path=None):
     """The owner answered it. A repeating reminder waits for its next time."""
     if row['repeat']:

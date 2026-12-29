@@ -187,6 +187,15 @@ def prompt(shared):
             'Owner facts: ' + json.dumps(shared, ensure_ascii=False))
 
 
+def note_saved_reply(reply, request, client):
+    """Invite sharing only after a lasting, eligible note has been saved."""
+    name = provider(client)
+    if (request.until is None and reply.startswith('I will remember until you')
+            and name and not private_reason(request.value)):
+        return reply + f' Say "use it in chat" if {name} may see it.'
+    return reply
+
+
 def parse(text):
     """Return ('know' | 'use' | 'stop', which) for an About me request, else None."""
     text = ' '.join(text.replace('’', "'").split()).rstrip(' .!?')

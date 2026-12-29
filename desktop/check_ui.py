@@ -9,6 +9,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PySide6.QtCore import Qt, QRectF, QPoint
 from PySide6.QtGui import QPainter, QColor, QFont, QLinearGradient, QTextCursor
@@ -91,7 +92,9 @@ class InterfaceChecks(unittest.TestCase):
         self.assertEqual(cursor.charFormat().fontWeight(), QFont.Weight.Normal)
 
     def setUp(self):
-        self.desktop = Desktop(APPLICATION, reduced_motion=True)
+        with patch('security.provider_credentials.read', return_value=''), \
+                patch('brain.research._setting', return_value=''):
+            self.desktop = Desktop(APPLICATION, reduced_motion=True)
 
     def tearDown(self):
         d = self.desktop
@@ -424,22 +427,27 @@ class InterfaceChecks(unittest.TestCase):
 
     def test_brain_cancel_during_worker_does_not_reopen_panel(self):
         import threading
+        from brain.workflow import Answer
+
         started, release = threading.Event(), threading.Event()
-        def delayed(messages):
+        self.addCleanup(release.set)
+
+        def delayed(text, cancelled):
             started.set()
-            release.wait(2)
-            return "STALE BRAIN RESULT"
+            release.wait(5)
+            return Answer("STALE BRAIN RESULT", "model")
+
         d = self.desktop
-        d.brain.client = delayed
-        d.command("hello")
-        for _ in range(100):
-            if started.is_set():
-                break
-            QTest.qWait(10)
-        self.assertTrue(started.is_set())
-        d.close_panel()
-        release.set()
-        self.wait_for_brain()
+        with patch.object(d.brain, 'respond', side_effect=delayed):
+            d.command("How does a bicycle stay upright?")
+            for _ in range(500):
+                if started.is_set():
+                    break
+                QTest.qWait(10)
+            self.assertTrue(started.is_set())
+            d.close_panel()
+            release.set()
+            self.wait_for_brain()
         self.assertFalse(d.panel.isVisible())
         self.assertNotIn("STALE BRAIN RESULT", d.panel.answer.toPlainText())
 

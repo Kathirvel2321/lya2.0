@@ -42,6 +42,16 @@ def enabled() -> bool:
     return os.environ.get('LYA_PROJECT_MEMORY_AUTO') == '1'
 
 
+def resume_scope(text):
+    """Return the named project, an empty scope for saved focus, or None for another request."""
+    text = ' '.join(text.replace('’', "'").split())
+    text = re.sub(r'^(?:hey )?(?:lya|liya|laya|leah|buddy)[, ]+', '', text, flags=re.I)
+    match = RECAP.fullmatch(text)
+    if not match or match[1].casefold() != 'where did we leave off':
+        return None
+    return (match[2] or '').casefold().replace(' ', '-')
+
+
 def classify(text: str, project: str) -> ProjectTurn | None:
     text = re.sub(r'^(?:hey\s+)?(?:lya|buddy)[, ]+', '', text.strip(), flags=re.I).replace('’', "'")
     if text.casefold().rstrip('.!') in ('close project context', 'leave this project'):

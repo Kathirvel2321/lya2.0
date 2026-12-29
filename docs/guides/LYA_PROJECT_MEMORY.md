@@ -1,5 +1,23 @@
 # Automatic project memory
 
+## Resume a project from Desktop or Phone Chat
+
+Verify as the owner, then ask **Where did we leave off?** or **Where did we leave off on project Atlas?** The recap reads project notes from the configured Obsidian vault and the Notion page you approved. It also uses existing encrypted project notes and open tasks tagged for that project, such as `[project atlas] Verify alert delivery`. If you omit the project name, LYA uses the saved focus or asks you to name the project when the scope is unclear.
+
+For Obsidian, LYA reads supported Markdown notes such as `Projects/Atlas.md` or notes in `Projects/Atlas/`. Set the existing `LYA_OBSIDIAN_VAULT` to the vault location available to the laptop service. On the connected Notion page, use a heading such as **Project Atlas**, or start a block with `[project atlas]` to identify its project. LYA reads the text blocks on that page. It does not search the rest of the workspace or follow child pages. Neither source is imported into the laptop database.
+
+When no next step is already saved, LYA proposes an eligible task and names Notion as the destination. It gives priority to tasks marked high with the existing estimate format, then picks the oldest eligible task. Reply **yes** or **save it** in the same conversation to save one Notion to-do. LYA checks that Notion returned the saved item. Check it off in Notion when finished to stop recommending that step. The original laptop task keeps its own status.
+
+You can say **cancel** or change the subject to discard a proposal. Ask for a fresh recap if the task, project focus, approved page, or saved next step changes. When Notion is disconnected or unavailable, LYA shows the sources it could read and does not save a laptop copy. The explicit workflow works with automatic capture off.
+
+## Save a task or private note in chat
+
+After verifying as the owner in Desktop or Phone Chat, try **Add review the demo to my tasks** or **Remember that the practice room is Rowan**. LYA previews the text and destination. Reply **yes** or **save it** in that conversation to confirm. Reply **cancel** to discard the proposal. A new topic, an expired verification, or three minutes of waiting also clears the proposal.
+
+For **Save this: check the demo lighting**, choose **task** or **note** first, then confirm the preview. If you omit the content, LYA asks what to save. These standalone English requests work with the local model off. The task list and private notes use the existing encrypted owner store shared by both chat surfaces. For a project next step in Notion, use the project recap above.
+
+## Enable automatic desktop capture
+
 Start the native desktop with automatic project memory enabled. Use your existing launch command in the same PowerShell window.
 
 ```powershell

@@ -111,6 +111,8 @@ else:
             state = self.process.state()
             if state == QProcess.ProcessState.NotRunning:
                 self._launch()
+            elif self.cancelled:
+                return  # The previous worker is already stopping. _finished starts this reply.
             elif state == QProcess.ProcessState.Starting and not self.busy and not self.cancelled:
                 return  # The started signal sends this answer once the prewarm worker starts.
             elif not self.busy and not self.cancelled:

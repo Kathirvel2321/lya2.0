@@ -34,12 +34,15 @@ WHEN = (r"(?: (?:first(?: thing)?|next|now|right now|today|tonight|this (?:morni
         r"before (?:breakfast|lunch|dinner|school|college|class|work|bed|noon|i (?:leave|sleep|go to bed|go to sleep|go out)|(?:the|my) (?:\w+ )?(?:meeting|class|call))))")
 MUST = r"(?:(?:should|must|shall|do) (?:i|we)(?: (?:need|have) to)?|(?:i|we) (?:should|must|shall|have to|need to))"
 TASK_FIRST = [re.compile(pattern, re.I) for pattern in (
+    rf"(?:which|what) (?:one )?of my (?:saved |open |pending )?tasks {MUST} {DO}{WHEN}*",
+    rf"(?:tell me |show me )?(?:the )?next (?:one|task) (?:that )?i (?:should|need to) {DO}{WHEN}*",
     rf"(?:which|what)(?: (?:one|{JOB}|job))?(?: of (?:my|the|these) {OPEN}{JOB})? {MUST} {DO}{WHEN}*(?: and why)?",
     rf"(?:(?:what|which)(?:'s| is)?|{abilities.SHOW}|find(?: me)?) (?:the |my )?(?:first|next|best) (?:{JOB}|one)(?: (?:to {DO}|i should {DO}|for me)|{WHEN})*(?: and why)?",
     rf"(?:which|what) (?:{JOB}|job|work|one|thing)?(?: ?(?:has|is|comes with))?(?: the)? (?:earliest|nearest|closest|next|soonest) (?:due date|deadline)", r"what(?:'s| is) due (?:next|first)",
     rf"(?:which|what)(?: (?:one|{JOB}|job)) to {DO}{WHEN}*",
     rf"(?:suggest|recommend|choose|pick|decide)(?: me)? (?:a|an|my next|the next|the first|one|which) {JOB}(?: (?:to {DO}|i should {DO}|for me)|{WHEN})*")]
 FIRST = [re.compile(pattern, re.I) for pattern in (
+    r"what(?:'s| is) (?:the |my )?next (?:logical )?(?:step|task|thing) (?:i haven't (?:taken|done)|that(?:'s| is) still pending(?: and needs action)?)",
     rf"what(?: (?:work|thing|things))? {MUST} (?:do{WHEN}|(?!do\b){DO}{WHEN}?){WHEN}*(?: and why)?",
     rf"what to (?:do{WHEN}|(?!do\b){DO}{WHEN}?){WHEN}*(?: and why)?",
     rf"what(?:'s| is)? (?:the )?(?:first|next|best) thing(?: (?:to do|for me to do|i (?:should|must|have to|need to) do)|{WHEN})+(?: and why)?",
@@ -71,6 +74,9 @@ MY_DAY = r"(?:my day|today|the day|this morning|my morning)"
 MY_LIST = rf"(?:(?:my|today's) (?:{OPEN}{JOB}|schedule|plans?|agenda|reminders)(?: (?:for )?(?:today|the day))?)"
 GET = r"(?:just )?(?:(?:give|read|tell|show|start|get|run|play|send|do|pull up|bring up|let me have|i (?:want|need)|what(?:'s| is))(?: me)? )?(?:(?:my|the|a|an|your|today's) )?"
 BRIEF = [re.compile(pattern, re.I) for pattern in (
+    rf"{GET}(?:quick |short |one[- ]minute )?(?:look at|overview of|recap of) my (?:tasks|to[- ]?dos|schedule|agenda)",
+    r"(?:(?:show me|tell me|see) )?what(?:'s| is) (?:next today|the plan for (?:this morning|the morning hours))",
+    r"what(?:'s| is) (?:the |my )?(?:morning|daily) highlights?(?: for me)?",
     rf"{GET}(?:quick |short )?(?:(?:morning|daily|day|evening|today's) ){{1,2}}{SUM}(?: (?:for|of) (?:me|today|the day))?(?: now)?", rf"{GET}(?:quick |short )?{SUM} (?:of|for|on|about) (?:{MY_DAY}|{MY_LIST})", rf"(?:{abilities.SHOW} )?today's {SUM}",
     rf"(?:sum up|summari[sz]e) (?:everything|all|what)(?: (?:that )?i (?:need|have) to do| i have| (?:my|the) {JOB})(?: (?:for )?today)",
     rf"brief me(?: (?:on|about|for) {MY_DAY})?(?: (?:now|today|this morning))?", rf"(?:sum up|summari[sz]e|run through|walk me through|take me through|start) {MY_DAY}",
@@ -96,13 +102,17 @@ PLAN = [re.compile(pattern + r"(?P<rest>.*)", re.I) for pattern in (
     rf"{MAKE}(?:for|to (?:{STUDY}|finish|complete)(?: for)?|on|about)(?: (?:preparing|studying|revising|finishing|completing)(?: for)?)? {SUBJECT}", rf"(?:re-?)?plan(?: out)?(?: for)? {SUBJECT}", rf"{STUDY} for {OWN}",
     rf"(?:help me (?:to )?)?(?:organi[sz]e|schedule|plan(?: out)?|arrange|sort out) (?:my |the |our )?{STUDY_TIME} (?:for|on) {SUBJECT}",
     rf"(?:help me (?:to )?)?(?:break(?: down| up)?|split(?: up)?|divide) {OWN}(?: down| up)? (?:in|into|to) (?:(?:smaller|small|simple|daily|weekly|clear) )?(?:steps|tasks|parts|pieces)",
-    rf"plan how to (?:{STUDY}|finish|complete)(?: for)? {OWN}",
+    rf"map out (?:a |my |the )?(?:study )?plan for {SUBJECT}",
+    rf"plan how (?:to|i (?:should|can)) (?:{STUDY}|finish|complete)(?: for)? {OWN}",
     rf"help me (?:to )?(?:plan|prepare|study|revise|get ready)(?: for)? {OWN}", rf"how (?:should|do|can|could|shall) i (?:plan|{STUDY})(?: for)? {OWN}")]
 # "A study plan for biology" is meant for LYA only when an exam in biology is saved. Otherwise the chat model answers.
 PLAN_MAYBE = re.compile(rf"(?=.*\b(?:study|revision|exam|time ?table))(?:{MAKE}for|{STUDY} for) (?:my |the )?(?P<about>(?!(?:learning|how|this|that|it|an?|the|next|last|today|tonight|tomorrow|me|us|week|every|each)\b)[a-z]+(?: [a-z]+)?)", re.I)
 PLAN_IT = re.compile(rf"(?:{MAKE}(?:for|on|about) {IT}|(?:re-?)?plan (?:for )?{IT}|{STUDY} for {IT}|make(?: me)? (?:a|the) (?:study )?plan)", re.I)
 OF_IT = r"(?: (?:plan|preparations?|revision|studies))?"
 PROGRESS = [re.compile(pattern, re.I) for pattern in (
+    r"(?:how much progress (?:have i|have we) made (?:on|with|in)|how far have i (?:got|gotten) with|"
+    r"what stage am i at with) (?:my |the )?(?P<about>[\w-]+(?: [\w-]+){0,7})",
+    rf"what percentage of {OWN}{OF_IT} have i (?:actually |already )?(?:finished|completed|done)",
     rf"how far (?:am i|are we|along am i|have i (?:got|come|gotten))(?: (?:with|on|in|along with))? {OWN}{OF_IT}", rf"how(?:'s| is| are) {OWN}{OF_IT} (?:going|coming along|coming)",
     rf"(?:am i|are we) (?:still )?(?:on track|on time|ready|late|behind)(?: (?:for|with|on))? {OWN}{OF_IT}",
     rf"(?:how much|what percent(?:age)?|how many (?:{JOB}|parts))(?: of)? {OWN}{OF_IT} (?:is|are|have i|did i) (?:still )?(?:done|left|finished?|complete[d]?|open|do)(?: (?:so far|now|yet))?",
@@ -619,6 +629,8 @@ def run_plan(turn, step):
     head = f"Your {about} is {'' if exam else 'due '}{when_due}.{note} My plan: {said}"
     ask = f"Should I add {'this' if count == 1 else f'these {count}'} to your tasks?" if new else f"Should I write {'this date' if count == 1 else f'these {count} dates'} into your tasks?"
     question, _ = turn.brain.core.ask([save], step.words, f'{head} {ask}')
+    turn.brain.core.waiting['question'] = question
+    turn.brain.core.waiting['proposal'] = step
     return Outcome(question, 'asked')
 
 

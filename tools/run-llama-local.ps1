@@ -22,9 +22,11 @@ if (-not $server) { throw 'llama-server.exe was not found in the installed packa
 $args = @('-m', $model, '--host', '127.0.0.1', '--port', $Port,
     '--threads', $Threads, '--ctx-size', $Context, '--parallel', '1',
     '--alias', 'lya-local', '--device', 'none', '--no-op-offload',
-    '--no-kv-offload')
+    '--no-kv-offload',
+    '--cache-ram', '64', '--batch-size', '256', '--ubatch-size', '128')
 Write-Host "Starting LYA local model at http://127.0.0.1:$Port/v1"
 Write-Host "Model: $model"
 & $server.FullName @args
+if ($LASTEXITCODE -ne 0) { throw "LYA model server exited with code $LASTEXITCODE." }
 
 

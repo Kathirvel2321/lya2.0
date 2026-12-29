@@ -16,6 +16,13 @@ from test_body_memory_hearing import Fixture, PhoneTests
 GROQ = 'https://api.groq.com/openai/v1/chat/completions'
 
 
+def save_note(brain, text):
+    preview = brain.respond(text).text
+    if 'as a private note?' not in preview:
+        raise AssertionError(preview)
+    return brain.respond('yes')
+
+
 class WordTests(unittest.TestCase):
     def test_private_topics_and_other_people_cannot_be_shared(self):
         for text in ('I am allergic to nuts', 'my sister studies law', 'I have a loan', 'my number is 98400 00000',
@@ -96,9 +103,9 @@ class SharingTests(ChatFixture):
 
     def test_only_the_approved_sentence_reaches_groq(self):
         brain = self.chat_brain()
-        self.assertIn('Say "use it in chat" if Groq may see it.', brain.respond('Remember that my sister studies flumboxes').text
-                      + brain.respond('Remember that I am studying quibbleology').text)
-        brain.respond('Remember that I like zorblats')
+        self.assertIn('Say "use it in chat" if Groq may see it.', save_note(brain, 'Remember that my sister studies flumboxes').text
+                      + save_note(brain, 'Remember that I am studying quibbleology').text)
+        save_note(brain, 'Remember that I like zorblats')
         brain.respond('Suggest a weekend plan')
         self.assertNotRegex(self.sent_text(), 'quibbleology|zorblats|flumboxes')
         self.assertEqual(brain.respond('Use my quibbleology note in chat').text,
@@ -114,12 +121,12 @@ class SharingTests(ChatFixture):
 
     def test_refused_approval_and_private_facts_share_nothing(self):
         brain = self.chat_brain()
-        brain.respond('Remember that I am studying robotics')
+        save_note(brain, 'Remember that I am studying robotics')
         brain.approve = lambda action, *rest: action != 'memory_share'
         self.assertEqual(brain.respond('use it in chat').route, 'blocked')
         self.assertEqual(self.facts(), [])
         brain = self.chat_brain()
-        brain.respond('Remember that my mother likes robotics')
+        save_note(brain, 'Remember that my mother likes robotics')
         self.assertIn('keep that on this laptop, because it is family', brain.respond('use it in chat').text)
         self.assertNotIn('memory_share', [action for action, _ in self.asked])
         row = notes.everyday(self.owner, db_path=self.db, now=self.now)[-1]
@@ -129,7 +136,7 @@ class SharingTests(ChatFixture):
     def test_edit_provider_change_expiry_and_forget_end_sharing(self):
         brain = self.chat_brain()
         for text in ('my goal is to build robots', 'my demo is on Friday'):
-            brain.respond('Remember that ' + text)
+            save_note(brain, 'Remember that ' + text)
             brain.respond('use it in chat')
         self.assertEqual(self.facts(), ['my goal is to build robots', 'my demo is on Friday'])
         self.assertEqual(self.facts('OpenAI'), [])
@@ -144,7 +151,7 @@ class SharingTests(ChatFixture):
 
     def test_withdrawal_also_clears_old_answers(self):
         brain = self.chat_brain()
-        brain.respond('Remember that I am studying quibbleology')
+        save_note(brain, 'Remember that I am studying quibbleology')
         brain.respond('use it in chat')
         brain.respond('Suggest a plan')
         self.assertTrue(brain.history)
@@ -157,7 +164,7 @@ class SharingTests(ChatFixture):
 
     def test_other_routes_and_people_never_get_facts(self):
         brain = self.chat_brain()
-        brain.respond('Remember that I am studying quibbleology')
+        save_note(brain, 'Remember that I am studying quibbleology')
         brain.respond('use it in chat')
         self.payloads.clear()
         local = Mock(return_value='Mock.')
@@ -205,8 +212,8 @@ class SharingTests(ChatFixture):
         self.assertIn('not told me', brain.respond('What do you know about me?').text)
         with store.store_connection(self.db) as db:
             db.execute('DROP TABLE chat_facts')
-        brain.respond('Remember that I like tea')
-        brain.respond('Remember that my friend Ravi likes cricket')
+        save_note(brain, 'Remember that I like tea')
+        save_note(brain, 'Remember that my friend Ravi likes cricket')
         brain.respond('use my tea note in chat')
         self.assertEqual(brain.respond('What do you know about me?').text,
                          'You told me: my friend Ravi likes cricket; I like tea. I use 1 of these in chat with Groq.')
@@ -218,8 +225,8 @@ class PhoneVerifiedTests(PhoneTests):
     def test_question_about_me_is_answered_on_the_laptop(self):
         brain = self.brain(owner_binding=binding(self.passkey))
         brain.approve = lambda *request: False
-        brain.respond('Remember that my sister studies law')
-        brain.respond('Remember that I am studying robotics')
+        save_note(brain, 'Remember that my sister studies law')
+        save_note(brain, 'Remember that I am studying robotics')
         self.assertEqual(brain.respond('What am I studying?').text, 'You told me: I am studying robotics.')
         self.assertEqual(self.sent, [])
         self.assertEqual(brain.respond('What am I doing wrong?').route, 'model')
@@ -241,7 +248,8 @@ class PhoneVerifiedTests(PhoneTests):
     def test_phone_requests_about_me_stay_local_and_cannot_share(self):
         self.assertIn('Verify owner', self.ask('What do you know about me?'))
         next(iter(self.app.sessions.values()))['owner_until'] = self.now + 300
-        self.ask('Remember that I like tea')
+        self.assertIn('as a private note?', self.ask('Remember that I like tea'))
+        self.assertIn('I will remember', self.ask('yes'))
         self.assertIn('I like tea', self.ask('What do you know about me?'))
         self.assertIn('on the laptop', self.ask('Use it in chat'))
         self.assertEqual((self.sent, about_me.facts(self.owner, 'Groq', db_path=self.db, now=self.now)), ([], []))

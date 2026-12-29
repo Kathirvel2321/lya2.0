@@ -15,7 +15,7 @@ This works in the desktop after you verify with your phone, and in [Phone Chat](
 | "I have an idea, the robot could water plants", "I need to buy solder" | Idea, plan, list | Notion once connected. Until then Obsidian, `Ideas` |
 | "My wifi password is ..." | Secret | Nowhere. LYA points to Bitwarden and does not send it to chat |
 | "I am tired", "what is gravity?", "I saw a dog in the park" | Ordinary talk | Not saved. [How she tells](../2026-12-24-casual-notes/README.md) |
-| Encrypted daily copy of notes, tasks and Obsidian notes | Copy | Backblaze once connected |
+| Encrypted daily copy of notes, tasks, reminders, routines and Obsidian notes | Copy | Backblaze once connected |
 
 One thousand locked notes and one thousand Obsidian lines took 2.5 MB on the laptop, including the automatic copies.
 

@@ -115,6 +115,21 @@ def _input_device(sd):
         return None
 
 
+def _listener_input(sd):
+    device = _input_device(sd)
+    options = dict(device=device, samplerate=16000, channels=1, dtype='int16')
+    try:
+        return sd.RawInputStream(**options)
+    except sd.PortAudioError as error:
+        if len(error.args) < 2 or error.args[1] != -9997:
+            raise
+        api = sd.query_devices(device, 'input')['hostapi']
+        if sd.query_hostapis(api)['name'] != 'Windows WASAPI':
+            raise
+        # Keep the same device and PCM format. Let shared-mode Windows resample.
+        return sd.RawInputStream(**options, extra_settings=sd.WasapiSettings(auto_convert=True))
+
+
 def _reset_listener_stats():
     """Clear the aggregate counters without touching the listener itself."""
     with _STATS_LOCK:
@@ -669,6 +684,10 @@ def listen(timeout=6, lang=None):
         return None
 
 
+SPEECH_PAUSE = re.compile(r'(?:(?:lya|liya|lia|leah|laya)[, ]+)?(?:stop speaking|pause speaking)'
+                          r'|(?:lya|liya|lia|leah|laya)[, ]+(?:wait|oru nimisham|ஒரு நிமிஷம்)')
+
+
 def process_utterance(text, last_wake_time=0.0, on_wake=None, quiet=False):
     """Route utterance against wake word rules and conversation window.
     Returns (handled: bool, new_wake_time: float).
@@ -677,6 +696,11 @@ def process_utterance(text, last_wake_time=0.0, on_wake=None, quiet=False):
     if not low:
         return False, last_wake_time
     command = low.strip(' \t\r\n,.!?')
+    if SPEECH_PAUSE.fullmatch(command) and (_SPEAKING.is_set() or last_wake_time
+            and time.monotonic() - last_wake_time < CONVERSATION_SECONDS):
+        if on_wake:
+            on_wake('pause speaking', True)
+        return True, time.monotonic()
     if _SPEAKING.is_set() and command not in {"stop", "cancel"}:
         return False, last_wake_time
     # R04 fix: stop/cancel must ALWAYS interrupt running tasks, even after conversation window closes
@@ -748,6 +772,9 @@ class DoubleClap:
         return False
 
 
+_BUSY_WAKE = object()
+
+
 def _wait_for_wake(model, clap_enabled, stop_event, on_ready):
     """Keep one local stream open; hear LYA's name anywhere, without a fixed phrase."""
     import json
@@ -758,8 +785,7 @@ def _wait_for_wake(model, clap_enabled, stop_event, on_ready):
                           for context in ('{}', '[unk] {}', '{} [unk]', '[unk] {} [unk]')] + ['[unk]'])
     recognizer = vosk.KaldiRecognizer(model, 16000, grammar)
     clap = DoubleClap(int(os.environ.get('LYA_CLAP_THRESHOLD', '150'))) if clap_enabled else None
-    with _mic_lock, sd.RawInputStream(samplerate=16000, channels=1, dtype='int16',
-                                      device=_input_device(sd)) as stream:
+    with _mic_lock, _listener_input(sd) as stream:
         _note_state('listening', _input_device_name())
         if on_ready:
             on_ready()  # Ready means the actual microphone opened, not just the model.
@@ -767,18 +793,14 @@ def _wait_for_wake(model, clap_enabled, stop_event, on_ready):
             while stop_event is None or not stop_event.is_set():
                 data, overflow = stream.read(320)
                 pcm = bytes(data)
-                # Counted even while LYA speaks (when recognition is suppressed), so a
-                # silent or mis-selected microphone is still visible in the telemetry.
-                _note_audio(pcm, suppressed=_SPEAKING.is_set())
+                busy = _SPEAKING.is_set() or _THINKING.is_set()
+                _note_audio(pcm, suppressed=busy)
                 if stop_event is not None and stop_event.is_set():
                     return False
                 if overflow:
                     raise RuntimeError('Microphone input overflow')
-                if _SPEAKING.is_set():
-                    recognizer.Reset()
-                    if clap is not None:
-                        clap = DoubleClap(clap.threshold)
-                    continue
+                if busy:
+                    return _BUSY_WAKE  # Release this stream before opening the interrupt reader.
                 if clap is not None and clap.feed(pcm):
                     _note_clap()
                     return True
@@ -805,8 +827,7 @@ def _wait_for_interrupt(model, stop_event, on_wake, on_ready=None):
     import vosk
     recognizer = vosk.KaldiRecognizer(model, 16000)
     previous = ''
-    with _mic_lock, sd.RawInputStream(samplerate=16000, channels=1, dtype='int16',
-                                      device=_input_device(sd)) as stream:
+    with _mic_lock, _listener_input(sd) as stream:
         _note_state('listening', _input_device_name())
         try:
             if on_ready:
@@ -824,9 +845,10 @@ def _wait_for_interrupt(model, stop_event, on_wake, on_ready=None):
                 final = recognizer.AcceptWaveform(pcm)
                 result = json.loads(recognizer.Result() if final else recognizer.PartialResult())
                 text = result.get('text' if final else 'partial', '').strip().casefold()
-                if text in ('stop', 'cancel', 'stop speaking') and (final or text == previous):
+                pause = SPEECH_PAUSE.fullmatch(text)
+                if (text in ('stop', 'cancel') or pause) and (final or text == previous):
                     if on_wake:
-                        on_wake('stop', True)
+                        on_wake('pause speaking' if pause else 'stop', True)
                     return
                 previous = text
         finally:
@@ -834,7 +856,8 @@ def _wait_for_interrupt(model, stop_event, on_wake, on_ready=None):
 
 
 def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=True, on_ready=None, on_error=None,
-              on_state=None, on_retry=None, cloud_provider='groq', on_provider=None, cloud_only=False):
+              on_state=None, on_retry=None, cloud_provider='groq', on_provider=None, cloud_only=False,
+              recover=False):
     """Detect wake locally; on_retry(candidate, paused) never dispatches uncertain words.
 
     Two uncertain turns return to local wake detection. Remote command
@@ -874,6 +897,7 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
             pass  # Same local Vosk fallback as command capture.
     last = 0.0
     failures = 0
+    recoveries = 0
     uncertain_turns = 0
     early = None
     _note_state('starting')
@@ -897,7 +921,10 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
                         on_ready()
                     if on_state:
                         on_state('standby')
-                if not _wait_for_wake(_local, clap_enabled, stop_event, ready):
+                wake = _wait_for_wake(_local, clap_enabled, stop_event, ready)
+                if wake is _BUSY_WAKE:
+                    continue
+                if not wake:
                     return
                 _, last = process_utterance('wake up lya', last, on_wake, QUIET['on'])
                 failures = 0
@@ -953,6 +980,7 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
                 return  # A slow decoder must not dispatch after voice was turned off.
             if not text.strip():
                 raise RecognitionUncertain('No clear words were recognized.')
+            recoveries = 0
             failures = 0
             uncertain_turns = 0
         except RecognitionUncertain as error:
@@ -971,6 +999,30 @@ def wake_loop(on_wake, clap_enabled=False, stop_event=None, offline_required=Tru
         except Exception as error:
             if early is not None:
                 early.discard()
+                early = None
+            if stop_event is not None and stop_event.is_set():
+                return
+            if recover and stop_event is not None:
+                from audio.nvidia_asr import SpeechUnavailable
+                # Drop the failed utterance. Never replay audio, credentials or a command.
+                if isinstance(error, SpeechUnavailable):
+                    retryable = not error.key_issue
+                else:
+                    retryable = (isinstance(error, (OSError, TimeoutError))
+                                 and not isinstance(error, PermissionError)
+                                 or type(error).__name__ == 'PortAudioError'
+                                 or str(error) == 'Microphone input overflow')
+                if retryable:
+                    last = 0.0
+                    failures = uncertain_turns = 0
+                    if on_error:
+                        on_error(type(error).__name__)
+                    if on_state:
+                        on_state('off')
+                    if stop_event.wait((2, 5, 15, 30)[min(recoveries, 3)]):
+                        return
+                    recoveries += 1
+                    continue
             if cloud_only:
                 from audio.nvidia_asr import SpeechUnavailable
                 if isinstance(error, SpeechUnavailable) and error.key_issue:

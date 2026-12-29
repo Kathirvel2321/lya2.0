@@ -13,3 +13,7 @@ Windows Credential Manager stores the enrolled keys outside the project for this
 The desktop setup covers NVIDIA hearing, Groq, and OpenAI. Another supported feature can use its existing provider adapter and credential lookup. A new provider needs its own adapter and an explicit setup action. Separate phone, cloud server, and Telegram processes keep their existing credential setup. Check which settings those processes still need before retiring the old `.env`.
 
 The [optional Bitwarden session](LYA_BITWARDEN_SECRETS.md) supports saving the NVIDIA key to the vault after fresh phone approval.
+
+### Local Tamil and Tanglish hearing
+
+The supplied English-only hearing models remain the default. An installed multilingual CTranslate2 Whisper model can be selected with `LYA_WHISPER_MODEL` set to its model directory. Laptop-hosted Phone Chat uses that configured model when its files are present. For offline desktop commands, also select the Whisper command recognizer. Mobile and desktop detect the language with the multilingual model. The current NVIDIA hearing settings use English. Phone Chat can render Tamil script with the installed local Tamil voice alongside its existing English voice.

@@ -43,6 +43,19 @@ class VoicePipelineTests(unittest.TestCase):
         voice._STATS['device'] = None
         voice._STATS['window'] = None
 
+    def test_local_whisper_detects_language_only_for_multilingual_models(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from audio import local_whisper
+        segment = SimpleNamespace(text='நாளை exam', avg_logprob=-.1, compression_ratio=1, no_speech_prob=.01)
+        decoder = Mock()
+        decoder.transcribe.return_value = ([segment], None)
+        for multilingual, language in ((False, 'en'), (True, None)):
+            with self.subTest(language=language), patch.object(local_whisper, 'load', return_value=decoder):
+                decoder.model.is_multilingual = multilingual
+                self.assertEqual(local_whisper.transcribe(b'fake audio'), segment.text)
+                self.assertEqual(decoder.transcribe.call_args.kwargs['language'], language)
+
     def test_set_rate_bounds_and_fallback(self):
         # Valid rate
         self.assertTrue(voice.set_rate(200))
@@ -775,7 +788,7 @@ class VoicePipelineTests(unittest.TestCase):
         voice._STATS['window'] = None
         self.assertIsNone(voice.mic_test_report())
 
-    def test_wake_telemetry_counts_during_speech_suppression(self):
+    def test_wake_releases_the_microphone_for_an_interruption_during_playback(self):
         import threading
         from unittest.mock import Mock, patch
         voice._SPEAKING.set()
@@ -783,23 +796,18 @@ class VoicePipelineTests(unittest.TestCase):
         stream = Mock()
         stream.__enter__ = Mock(return_value=stream)
         stream.__exit__ = Mock(return_value=False)
-        reads = []
-        def read(_):
-            reads.append(True)
-            if len(reads) == 3:
-                stopped.set()
-            return (np.ones(320, np.int16) * 4000).tobytes(), False
-        stream.read.side_effect = read
+        stream.read.return_value = (np.ones(320, np.int16) * 4000).tobytes(), False
         with patch('sounddevice.RawInputStream', return_value=stream), \
              patch.object(voice, '_input_device_name', return_value='Synthetic microphone'), \
              patch('vosk.KaldiRecognizer') as recognizer:
-            self.assertFalse(voice._wait_for_wake(object(), True, stopped, None))
+            self.assertIs(voice._wait_for_wake(object(), True, stopped, None), voice._BUSY_WAKE)
         recognizer.return_value.AcceptWaveform.assert_not_called()
+        stream.__exit__.assert_called_once()
         health = voice.listener_health()
         self.assertEqual(health['device'], 'Synthetic microphone')
-        self.assertEqual(health['samples'], 960)
-        self.assertEqual(health['speaking_blocks'], 3)
-        self.assertEqual(health['loud_blocks'], 3)  # loudness still counted while suppressed
+        self.assertEqual(health['samples'], 320)
+        self.assertEqual(health['speaking_blocks'], 1)
+        self.assertEqual(health['loud_blocks'], 1)
         self.assertEqual(health['claps'], 0)        # clap detection stays suppressed
         self.assertFalse(health['listening'])
 

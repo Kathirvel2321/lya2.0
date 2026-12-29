@@ -106,6 +106,16 @@ class TimingChecks(unittest.TestCase):
             release.set()
             connection.close()
 
+    def test_stream_starts_with_shorter_phrase_and_preserves_rest(self):
+        from cloud.mobile_tts import MAX_SPAN, speech_spans
+        text = ('For this afternoon, review the chapter notes before going through the practice exercises '
+                'you marked with questions, then write down the parts you want to go over tomorrow.')
+        chunks = [part for part, _ in speech_spans(text, first_limit=84)]
+        self.assertLessEqual(len(chunks[0]),84)
+        self.assertGreater(len(chunks[1]),84)
+        self.assertTrue(all(len(chunk) <= MAX_SPAN for chunk in chunks))
+        self.assertEqual(' '.join(chunks),text)
+
     def test_laptop_voice_stream_rechecks_cancellation_before_each_clip(self):
         token=self.pair()
         self.app.laptop_hosted=True
@@ -134,6 +144,42 @@ class TimingChecks(unittest.TestCase):
         with patch('cloud.mobile.time.perf_counter',side_effect=[10,10.025]):
             with self.app.measure('inference'):pass
         self.assertAlmostEqual(self.app.timings.values['inference'],25)
+
+    def test_stop_can_cancel_while_stream_write_is_waiting(self):
+        token = self.pair()
+        self.app.laptop_hosted = True
+        self.app.stream_speaker = lambda text, cancel: iter(['late clip'])
+        writing, released, stopped = threading.Event(), threading.Event(), threading.Event()
+        request_id = 'f' * 32
+        packets = []
+        failures = []
+
+        def emit(packet):
+            packets.append(packet)
+            writing.set()
+            released.wait(3)
+
+        def reply():
+            try:
+                self.app.chat(token, request_id, 'Synthetic question', True, emit=emit)
+            except Exception as error:
+                failures.append(error)
+
+        worker = threading.Thread(target=reply)
+        stop = threading.Thread(target=lambda: (self.app.stop(token, request_id), stopped.set()))
+        worker.start()
+        try:
+            self.assertTrue(writing.wait(2))
+            stop.start()
+            self.assertTrue(stopped.wait(1))
+        finally:
+            released.set()
+            worker.join(3)
+            if stop.ident:
+                stop.join(3)
+        self.assertEqual(len(packets), 1)
+        self.assertEqual(len(failures), 1)
+        self.assertIsInstance(failures[0], InterruptedError)
 
 
 if __name__=='__main__':unittest.main()

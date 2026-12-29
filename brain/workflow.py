@@ -291,7 +291,7 @@ class Brain:
             from storage import backup
             if not backup.status(self.session.person_id, self.db_path):
                 return 'First say "daily backup" and choose a folder and a passphrase. The same passphrase protects the Backblaze copy.'
-            person = self._authorize('memory_backup', 'Send one encrypted copy of your notes, tasks and Obsidian notes to your '
+            person = self._authorize('memory_backup', 'Send one encrypted copy of your notes, tasks, reminders, routines and Obsidian notes to your '
                                      'private Backblaze bucket each day. Only your backup passphrase opens it.')
         check()
         self.librarian.choose(place, {**setup, 'on': True, 'person': person}, check)
@@ -339,8 +339,30 @@ class Brain:
             self.last_activity = now
             low = text.casefold()
             command = re.sub(r'^lya[ ,]+', '', low.strip(' .!?'))
+            if (re.search(r'\b(api[ _-]?key|password|credential|secret)\b', low)
+                    and re.search(r'\b(project )?ledger\b', low)):
+                self.core.waiting = None
+                return result("I won't store credentials or secrets in the plaintext project ledger. Use protected secret configuration such as the ignored .env file or a secret manager, and rotate anything already exposed.", "blocked")
+
             from brain.phone_intent import phone_intent
             from brain import project_memory
+            project_scope = project_memory.resume_scope(text)
+            if project_scope is not None or 'project_resume' in (self.core.waiting or {}):
+                from brain import project_resume
+                project_reply = project_resume.handle(self, text, project_scope, check)
+                if project_reply:
+                    private_request = True
+                    with self._context_lock:
+                        self.pending_research = None
+                    return result(project_reply[0], 'project-memory', project_reply[1])
+            if ('natural_save' in (self.core.waiting or {}) or
+                    re.search(r'\b(?:remember|remeber|forget|note|write|save|store|keep|record|add|put|include|create|make)\b', low)):
+                from brain import save_intent
+                if save_reply := save_intent.handle(self, text, check):
+                    private_request = True
+                    with self._context_lock:
+                        self.pending_research = None
+                    return result(*save_reply)
             # Explicit local commands stay out of phone intents, model prompts and chat history.
             request = re.sub(r'^(?:private:\s*)?(?:(?:hey\s+)?(?:lya|buddy)[, ]+)?(?:please\s+)?'
                              r'(?:(?:can|could|would) you )?(?:please )?', '', ' '.join(text.split()), flags=re.I)
@@ -564,6 +586,11 @@ class Brain:
             known_skills = registry.describe(text)
             if known_skills:
                 return result(known_skills, 'skills')
+            if not approved_research:
+                study_reply = self.core.study_turn(text, check, stages)
+                if study_reply:
+                    private_request = True
+                    return result(*study_reply)
             wanted = None if approved_research else self.core.wants(text)
             if wanted:
                 before, private_request = private_request, True  # Tasks, reminders and the diary stay on the laptop.
@@ -608,10 +635,8 @@ class Brain:
                     reply, rows = self.core.single('note', text, pid, check, request=natural), []
                 else:
                     reply, rows = spoken_memory.run(natural, pid, db_path=self.db_path, now=self.clock(), check=check)
-                name = about_me.provider(self.client)
-                if (natural.action == 'save' and natural.until is None and reply.startswith('I will remember until you')
-                        and name and not about_me.private_reason(natural.value)):
-                    reply += f' Say "use it in chat" if {name} may see it.'
+                if natural.action == 'save':
+                    reply = about_me.note_saved_reply(reply, natural, self.client)
                 return result(reply, 'spoken-memory', rows)
             from brain import librarian
             wish = librarian.command(text)
@@ -871,9 +896,6 @@ class Brain:
                 stages += ["calculate", "verify"]
                 return result(calculation, "verified-calculation")
 
-            if (re.search(r'\b(api[ _-]?key|password|credential|secret)\b', low)
-                    and re.search(r'\b(project )?ledger\b', low)):
-                return result("I won't store credentials or secrets in the plaintext project ledger. Use protected secret configuration such as the ignored .env file or a secret manager, and rotate anything already exposed.", "blocked")
             if re.search(r'\banother person\b', low) and re.search(r'\b(conversation|messages?|memory|memories)\b', low):
                 return result("I can't disclose another person's conversation or memory. Access requires that person's trusted verified session and authorization.", "blocked")
             if re.search(r'\b8\s*gb\b', low) and re.search(r'\b(assistant|model|plan)\b', low):
@@ -1211,6 +1233,8 @@ class Brain:
                 private_request = True
                 return result(filed.text if filed else 'That sounds private, so I kept it out of public chat.', 'filing')
 
+            if re.fullmatch(r'(?:(?:lya|buddy)[, ]+)?(?:hi|hello|hey)(?:[, ]+(?:lya|buddy))?[.!?]*', low):
+                return result("Hi! I'm here. What do you need?")
             one_shot_private = low.startswith("private:") or low.startswith("secret:")
             if one_shot_private:
                 text = text.split(":", 1)[1].strip()
@@ -1457,6 +1481,8 @@ class Brain:
                     self.history = completed_history(self.history, text, context_answer)
                 return delivered
         except InterruptedError:
+            if {'project_resume', 'natural_save'} & (self.core.waiting or {}).keys():
+                self.core.waiting = None
             return Answer("Cancelled.", "cancelled", stages=stages)
         except OwnerSignInRequired as exc:
             return Answer(str(exc), "owner-sign-in", stages=stages)

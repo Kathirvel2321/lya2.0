@@ -92,12 +92,16 @@ class SpokenMemoryTests(Fixture):
 
     def test_everyday_save_recall_and_forget(self):
         brain = self.brain()
-        saved = brain.respond("Hey Lya, please remember that my sister's birthday is on the 14th of March.")
+        self.assertIn('as a private note?', brain.respond(
+            "Hey Lya, please remember that my sister's birthday is on the 14th of March.").text)
+        saved = brain.respond('yes')
         self.assertEqual(saved.text, "I will remember until you ask me to forget it: my sister's birthday is on the 14th of March.")
         self.assertIn('14th of March', brain.respond("When is my sister's birthday?").text)
         self.assertIn('14th of March', brain.respond("What do you remember about my sister's birthday?").text)
-        self.assertIn('already', brain.respond("Remember that my sister's birthday is on the 14th of March").text)
-        other = brain.respond("Remember that my sister's birthday is on the 2nd of May").text
+        brain.respond("Remember that my sister's birthday is on the 14th of March")
+        self.assertIn('already', brain.respond('yes').text)
+        brain.respond("Remember that my sister's birthday is on the 2nd of May")
+        other = brain.respond('yes').text
         self.assertIn('Nothing was changed', other)
         self.assertIn('Forgot 1', brain.respond("forget my sister's birthday").text)
         self.assertIn("don't have", brain.respond("What do you remember about my sister's birthday?").text)
@@ -154,12 +158,21 @@ class PhoneTests(Fixture):
         self.ask('Tell me a joke')
         self.assertIn('My ears are the phone microphone', self.sent[0][0]['content'])
 
+    def test_phone_project_opening_answers_locally_and_keeps_followup_context(self):
+        opener = 'Hey Leah, I am working on a project, will you help me?'
+        self.assertEqual(self.ask(opener), mobile_local.PROJECT_HELP)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.ask('Explain how to choose the project milestones.'), 'Mock reply.')
+        self.assertIn(opener, [message['content'] for message in self.sent[-1]])
+
     def test_phone_notes_need_fresh_owner_and_never_reach_the_provider(self):
         session = self.app.sessions[digest(self.token)]
         self.assertIn('Verify owner', self.ask('Remember that my locker is number seven'))
         self.assertEqual(store.recall(self.owner, db_path=self.db), [])
         session['owner_until'] = self.now + 300
-        self.assertIn('I will remember', self.ask('Remember that my locker is number seven'))
+        self.assertIn('as a private note?', self.ask('Remember that my locker is number seven'))
+        self.assertEqual(store.recall(self.owner, db_path=self.db), [])
+        self.assertIn('I will remember', self.ask('yes'))
         self.assertIn('number seven', self.ask('What do you remember about my locker?'))
         self.assertIn('number seven', self.brain().respond('What do you remember about my locker?').text)
         self.assertNotIn('until', self.ask('Forget my locker note after Friday'))  # Needs laptop approval.

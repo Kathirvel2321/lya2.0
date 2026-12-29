@@ -362,6 +362,13 @@ def find_add(words, now, before):
     return None
 
 
+def task_title(text, day):
+    if day in ('', 'today'):
+        return text
+    suffix = 'tomorrow' if day == 'tomorrow' else 'on ' + day.capitalize()
+    return f'{text} {suffix}'
+
+
 def run_add(turn, step):
     text = step.args['text']
     if re.fullmatch(IT, text, re.I):
@@ -370,12 +377,14 @@ def run_add(turn, step):
             return Outcome('What should I add to your tasks?', 'asked')
     if filing.SECRET.search(text) or spoken_memory.CREDENTIAL.search(text):
         return Outcome('I will not keep a password, PIN, key or card number in a task. Use Bitwarden for that.', 'failed')
-    if any(row['text'].casefold() == text.casefold() for row in tasks.list_tasks(turn.person, **turn.store)):
+    title = task_title(text, step.args['day'])
+    if any(row['text'].casefold() in (text.casefold(), title.casefold())
+           for row in tasks.list_tasks(turn.person, **turn.store)):
         turn.notice(text)
         return Outcome(f'{quoted(text)} is already in your tasks.')
-    if step.args['day'] not in ('', 'today'):
-        text = f"{text} {step.args['day'] if step.args['day'] == 'tomorrow' else 'on ' + step.args['day'].capitalize()}"
-    number = tasks.add(turn.person, text, now=turn.now, **turn.store)
+    text = title
+    guard = {'check': turn.check} if step.args.get('confirmed') else {}
+    number = tasks.add(turn.person, text, now=turn.now, **turn.store, **guard)
     undo = {'task': number, 'added': True, 'text': text}
     turn.notice(text, number)
     if not prove_task(turn, undo)[0]:
@@ -383,7 +392,89 @@ def run_add(turn, step):
     return Outcome(f'Added to your tasks: {text}.', did=f'added the task {quoted(text)}', undo=undo)
 
 
+STATUS_END = r"(?:already |still |marked as )?(?:done|complete[d]?|finished|closed|open|pending)(?: yet)?"
+STATUS_QUESTIONS = [re.compile(pattern, re.I) for pattern in (
+    rf"(?:check|see|tell me|confirm|find out) (?:if|whether) (?P<text>.+?) (?:is|was|has been) {STATUS_END}",
+    rf"(?:is|was) (?P<text>.+?) {STATUS_END}",
+    rf"has (?P<text>.+?) been {STATUS_END}",
+    r"(?:(?:check|see|tell me|confirm) (?:if|whether) i|did i|have i) (?:already )?(?:finish(?:ed)?|complete[d]?|check(?:ed)? off) (?P<text>.+?)(?: yet)?",
+    r"(?:(?:check|see|tell me|confirm) (?:if|whether) i|did i|have i) (?:already )?(?:mark(?:ed)?|tick(?:ed)?) (?P<text>.+?) (?:as )?(?:done|complete|off)(?: yet)?",
+    r"(?:check|show me|what's|what is) (?:the )?(?:task )?status (?:of|for|on) (?P<text>.+)")]
+
+
+def find_task_color(words, now, before):
+    match = re.fullmatch(
+        r"(?:tell me )?(?:what|which)(?: is| was|'s)? (?:the )?colou?r (?:of |is |was )?"
+        r"(?:(?:the|teh|my) )?([a-z]+)(?: (?:that )?i (?:mentioned|added|saved))?", words, re.I)
+    if match:
+        from brain.typed_requests import correct_word
+        item = re.sub('[a-z]+', correct_word, match[1].lower())
+        if (re.search(r'\bi (?:mentioned|added|saved)$|\bmy\b', words, re.I)
+                or item in ('notebook', 'pencil', 'charger', 'laptop', 'keyboard', 'textbook')):
+            return {'text': item}
+
+
+def run_task_color(turn, step):
+    item = step.args['text']
+    rows = tasks.list_tasks(turn.person, **turn.store)
+    found = [row for row in rows if re.search(rf'\b{re.escape(item)}\b', row['text'], re.I)]
+    if len(found) != 1:
+        turn.notice('')
+        if not found:
+            return Outcome(f'I couldn’t find {item} in your open tasks. Which task did you mean?', 'asked')
+        return Outcome('Which task do you mean? ' + joined([row['text'] for row in found], 3), 'asked')
+    task = found[0]
+    turn.notice(task['text'], task['id'])
+    color = re.search(rf'\b(red|blue|green|black|white|yellow|pink|purple|orange|brown|gr[ae]y|teal|navy) {re.escape(item)}\b',
+                      task['text'], re.I)
+    source = f"Your task says {quoted(task['text'])}."
+    if color and not re.search(r'\b(?:not|no|or|and|instead|except)\b|[-/]', task['text'], re.I):
+        return Outcome(f'{color[1].capitalize()}. {source}')
+    return Outcome(source)
+
+
+def find_status(words, now, before):
+    if re.search(r'\b(?:open|closed)(?: yet)?$', words, re.I) and not re.search(r'\btask\b', words, re.I):
+        return None
+    if re.search(r'\bstatus\b', words, re.I) and not re.search(r'\btask\b', words, re.I):
+        return None  # General project status belongs to saved notes.
+    match = next((m for pattern in STATUS_QUESTIONS if (m := pattern.fullmatch(words))), None)
+    if match and not THEN_ORDER.search(match['text']):
+        return {'text': match['text']}
+
+
+def named_tasks(rows, text):
+    wanted = stems(text)
+    exact = [row for row in rows if wanted and stems(row['text']) == wanted]
+    return exact or [row for row in rows if wanted and wanted <= stems(row['text'])]
+
+
+def run_status(turn, step):
+    text = step.args['text']
+    rows = tasks.list_tasks(turn.person, include_done=True, **turn.store)
+    number = re.fullmatch(r'(?:the )?(?:task )?(?:number |#)?(\d{1,6})', text, re.I)
+    if number:
+        found = [row for row in rows if row['id'] == int(number[1])]
+    elif re.fullmatch(IT, text, re.I):
+        found = [row for row in rows if row['id'] == turn.seen.task and 0 <= turn.now - turn.seen.at < reminders.FOLLOW_UP]
+    else:
+        found = named_tasks(rows, text)
+    if len(found) != 1:
+        turn.notice('')  # A later "mark it done" must not close an earlier task.
+    if not found:
+        return Outcome('I could not match that to a saved task. Which task do you mean?', 'asked')
+    if len(found) > 1:
+        choices = joined([f"#{row['id']} {row['text']}" for row in found], 3)
+        return Outcome(f'Which task do you mean? {choices}.', 'asked')
+    task = found[0]
+    turn.notice(task['text'], task['id'])
+    state = 'marked done' if task['done'] else 'still open'
+    return Outcome(f"{quoted(task['text'])} is {state}.")
+
+
 def find_done(words, now, before):
+    if re.match(r'check (?:if|whether)\b', words, re.I):
+        return None
     match = next((found for pattern in DONE if (found := pattern.fullmatch(words))), None)
     if not match or THEN_ORDER.search(match['text']) or re.fullmatch(rf'(?:my |the |our )?(?:{OPEN}{JOB})', match['text'], re.I):
         return None
@@ -419,9 +510,7 @@ def meant(turn, text, told=''):
         return [row for row in rows if -1 <= at < len(listed) and row['id'] == listed[at]]
     if match := re.fullmatch(r'(?:the )?(?:task )?(?:number |#)?(\d{1,6})', text, re.I):
         return [row for row in rows if row['id'] == int(match[1])]
-    wanted = stems(text)
-    exact = [row for row in rows if wanted and stems(row['text']) == wanted]
-    found = exact or [row for row in rows if wanted and wanted <= stems(row['text'])]
+    found = named_tasks(rows, text)
     if not found and re.search(r' and |, ', text):
         parts = [meant(turn, part) for part in re.split(r',? and |, ', text) if part.strip()]
         return [row for part in parts for row in part] if all(parts) else []
@@ -729,6 +818,8 @@ ABILITIES = {item.name: item for item in (
     Ability('agenda', ('what is left today', 'what do I have tomorrow'), ('tasks', 'reminders'), False, find_agenda, run_agenda),
     Ability('urgent', ('pick the most urgent task', 'is there anything urgent today'), ('tasks', 'reminders'), False, find_urgent, run_urgent),
     Ability('tasks', ('show my tasks', 'how many tasks do I have'), ('tasks',), False, find_tasks, run_tasks),
+    Ability('task color', (), ('tasks',), False, find_task_color, run_task_color),
+    Ability('task status', (), ('tasks',), False, find_status, run_status),
     Ability('task done', ('mark the WORDS task as done', 'mark it as done'), ('tasks',), True, find_done, run_done, undo_task, prove_task),
     Ability('task add', ('add WORDS to my tasks',), ('tasks',), True, find_add, run_add, undo_task, prove_task),
     Ability('note', ('remember that WORDS',), ('memory_write',), True, find_note, run_note, undo_note, prove_note),

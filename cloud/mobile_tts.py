@@ -15,26 +15,29 @@ MAX_SPAN = 180 if sys.platform == 'win32' else 80
 SENTENCES = re.compile(r'(?<!\b[a-z]\.[a-z]\.)(?<!\b(?:mr|ms|dr|no|st)\.)(?<=[.!?…])\s+|\n+', re.I)
 
 
-def speech_spans(text):
+def speech_spans(text, *, first_limit=None):
     """Keep natural sentence boundaries and bound each inference on the host."""
+    limit = min(first_limit, MAX_SPAN) if first_limit else MAX_SPAN
     for sentence in SENTENCES.split(text):
         remaining = ' '.join(sentence.split())
         if not re.search(r'\w', remaining):
             continue
-        while len(remaining) > MAX_SPAN:
-            window = remaining[:MAX_SPAN + 1]
+        while len(remaining) > limit:
+            window = remaining[:limit + 1]
             cuts = list(re.finditer(r'[,;:—](?=\s)', window))
             phrase_cut = cuts[-1].end() if cuts else 0
-            cut = phrase_cut if phrase_cut >= MAX_SPAN // 3 else window.rfind(' ')
+            cut = phrase_cut if phrase_cut >= limit // 3 else window.rfind(' ')
             if cut <= 0:
-                cut = MAX_SPAN
+                cut = limit
             yield remaining[:cut].rstrip(), 45
             remaining = remaining[cut:].lstrip()
+            limit = MAX_SPAN
         if remaining:
             yield remaining, 115
+            limit = MAX_SPAN
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def load_voice(model):
     import onnxruntime as ort
     from piper import PiperVoice
@@ -48,19 +51,19 @@ def load_voice(model):
     return PiperVoice(session,config)
 
 
-def pcm_chunks(text, *, model=MODEL, cancelled=None):
+def pcm_chunks(text, *, model=MODEL, tamil_model=None, cancelled=None, first_limit=None):
     if type(text) is not str or not 1<=len(text.strip())<=4000:raise ValueError('Reply too long for voice.')
     import numpy as np
     from piper.config import SynthesisConfig
-    voice=load_voice(model)
     trim=ctypes.CDLL('libc.so.6').malloc_trim if sys.platform.startswith('linux') else None
     size=0
     config = SynthesisConfig(length_scale=.98, noise_scale=.55, noise_w_scale=.7)
     pause = 0
-    for span, pause_after in speech_spans(text):
+    for span, pause_after in speech_spans(text, first_limit=first_limit):
         # Return freed neural buffers between spans on this Linux-only worker.
         if cancelled is not None and cancelled.is_set():raise InterruptedError('Cancelled.')
         if trim is not None:trim(0)
+        voice = load_voice(tamil_model if tamil_model and re.search(r'[\u0b80-\u0bff]', span) else model)
         for chunk in voice.synthesize(span,config):
             if cancelled is not None and cancelled.is_set():raise InterruptedError('Cancelled.')
             samples=np.asarray(chunk.audio_float_array,dtype=np.float32)
@@ -84,8 +87,8 @@ def as_wav(pcm):
     return out.getvalue()
 
 
-def synthesize(text, *, model=MODEL, cancelled=None):
-    return as_wav(b''.join(pcm_chunks(text,model=model,cancelled=cancelled)))
+def synthesize(text, *, model=MODEL, tamil_model=None, cancelled=None):
+    return as_wav(b''.join(pcm_chunks(text, model=model, tamil_model=tamil_model, cancelled=cancelled)))
 
 
 def main():
