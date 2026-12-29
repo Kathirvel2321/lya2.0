@@ -1,6 +1,6 @@
 # The Jarvis Core: LYA's biggest task
 
-Studied and planned on 24 December 2026. **Stage 1 is built** and passes its isolated tests; it is untested on the real laptop. See [what it does and how it scored](../../review/2026-12-24-jarvis-core/README.md). It also works [in Phone Chat](../../review/2026-12-24-jarvis-phone/README.md). There, apps and volume need the words "on my laptop" or a yes. **Stage 2 is built** and passes its isolated tests: see [what it does and how it scored](../../review/2026-12-24-jarvis-advice/README.md). Stages 3 to 6 are not built. Each needs the owner's go-ahead.
+Studied and planned on 24 December 2026. **Stage 1 is built** and passes its isolated tests; it is untested on the real laptop. See [what it does and how it scored](../../review/2026-12-24-jarvis-core/README.md). It also works [in Phone Chat](../../review/2026-12-24-jarvis-phone/README.md). There, apps and volume need the words "on my laptop" or a yes. **Stage 2 is built** and passes its isolated tests: see [what it does and how it scored](../../review/2026-12-24-jarvis-advice/README.md). **Stage 5 is built** and passes its isolated tests: see [what it does and how it scored](../../review/2026-12-26-jarvis-routines/README.md). Stages 3, 4 and 6 are not built. Each needs the owner's go-ahead.
 
 ## The task in one sentence
 

@@ -67,7 +67,7 @@ class RecoveryDialog(QDialog):
         title.setStyleSheet("font-size:24px; font-weight:600;")
         layout.addWidget(title)
         self.lock = self.label("", layout)
-        self.label("Backups hold notes and tasks only. Files, API keys, faces and voice templates are excluded.", layout)
+        self.label("Backups hold notes. The daily backup also holds tasks, reminders and routines. Files, API keys, faces and voice templates are excluded.", layout)
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs)
         selected = QWidget()
@@ -89,7 +89,7 @@ class RecoveryDialog(QDialog):
         self.tabs.addTab(selected, "Create backup")
         restore = QWidget()
         rl = QVBoxLayout(restore)
-        self.label("Restore adds notes to an empty verified owner profile. It never creates an admin or replaces existing notes.", rl)
+        self.label("Restore adds what is in the backup to an empty verified owner profile. It never creates an admin or replaces what is there.", rl)
         self.archive = QLineEdit()
         self.archive.setReadOnly(True)
         self.archive.setPlaceholderText("Choose a .lya-notes archive")
@@ -105,7 +105,7 @@ class RecoveryDialog(QDialog):
         self.tabs.addTab(restore, "Restore")
         daily = QWidget()
         dl = QVBoxLayout(daily)
-        self.label("Once a day, LYA can save all your notes and tasks to a USB drive or cloud folder. "
+        self.label("Once a day, LYA can save all your notes, tasks, reminders and routines to a USB drive or cloud folder. "
                    "The file is encrypted. If this laptop is lost, your passphrase opens it on another computer.", dl)
         self.daily_status = self.label("", dl)
         self.daily_folder = QLineEdit()
@@ -224,7 +224,7 @@ class RecoveryDialog(QDialog):
                              and self.key.text() == self.confirm_key.text() and self.custody.isChecked())
         self.inspect.setEnabled(ready and bool(self.archive.text()) and len(self.restore_key.text()) >= backup.MIN_PASSPHRASE)
         self.restore.setEnabled(ready and bool(self.preview) and self.preview["empty"]
-                                and self.preview["available"] + self.preview.get("tasks", 0) > 0 and self.restore_consent.isChecked())
+                                and sum(self.preview.get(name, 0) for name in ("available", "tasks", "reminders", "routines")) > 0 and self.restore_consent.isChecked())
         self.daily_on.setEnabled(ready and bool(self.daily_folder.text()) and self.phrase_kept.isChecked()
                                  and len(self.phrase.text()) >= backup.MIN_PASSPHRASE
                                  and self.phrase.text() == self.confirm_phrase.text())
@@ -310,7 +310,7 @@ class RecoveryDialog(QDialog):
         if not self.restore.isEnabled():
             return
         path, key, digest = self.archive.text(), self.restore_key.text().encode("utf-8"), self.preview["digest"]
-        if QMessageBox.question(self, "Confirm restore", "Restore the checked notes into your empty owner profile?\nExisting notes will never be replaced.") != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, "Confirm restore", "Restore the checked backup into your empty owner profile?\nNothing that is already there will be replaced.") != QMessageBox.StandardButton.Yes:
             return
         self.begin("restore", lambda options: recovery.restore_file(path, key, digest, **options))
 
@@ -343,20 +343,22 @@ class RecoveryDialog(QDialog):
             self.status.setText(f"{self.notes.count()} available notes. Select only the notes you want to back up.")
         elif self.operation == "preview":
             self.preview = result
-            tasks = f"{result['tasks']} tasks; " if result.get("tasks") else ""
-            self.preview_text.setText(f"Authenticated archive: {result['available']} unexpired notes; {tasks}{result['expired']} expired notes will be skipped.\n" +
-                                      ("Destination profile is empty." if result["empty"] else "Restore blocked: this owner profile already has notes."))
+            more = backup.counted(result, ("tasks", "reminders", "routines"))
+            self.preview_text.setText(f"Authenticated archive: {result['available']} unexpired notes; {more + '; ' if more else ''}"
+                                      f"{result['expired']} expired notes will be skipped.\n" +
+                                      ("Destination profile is empty." if result["empty"] else
+                                       f"Restore blocked: this owner profile already has {' and '.join(result['blocked'])}."))
             self.status.setText("Archive checked. Review the summary before restoring.")
         elif self.operation in ("daily-on", "daily-off"):
             self.scrub()
             self.show_daily()
-            self.status.setText(f"Daily backup is on. The first file has {result['notes']} notes and {result['tasks']} tasks."
+            self.status.setText(f"Daily backup is on. The first file has {backup.counted(result)}."
                                 if self.operation == "daily-on" else
                                 "Daily backup is off. Files already saved stay in that folder.")
         else:
             self.scrub()
             self.status.setText(f"Encrypted backup saved: {result['saved']} notes. Keep the separate recovery key safe." if self.operation == "export" else
-                                f"Restored {result['restored']} notes" + (f" and {result['tasks']} tasks" if result.get("tasks") else "")
+                                f"Restored {backup.counted({**result, 'notes': result['restored']})}"
                                 + f"; skipped {result['expired_skipped']} expired notes.")
         self.update_controls()
         if self.close_pending:

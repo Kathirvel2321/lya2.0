@@ -13,7 +13,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from brain import obsidian
 from security import provider_credentials
-from storage import offsite, places, safety, store
+from storage import backup, offsite, places, safety, store
 
 
 def keep_key(name, value):
@@ -111,7 +111,7 @@ def bring_back(ask, secret, bucket_type=offsite.Bucket):
     except (ValueError, OSError, TimeoutError) as problem:
         print(f'{problem} Nothing was changed.')
         return
-    print(f"Done: {done['notes']} notes, {done['tasks']} tasks and {done['files']} Obsidian notes are in {done['folder']}.\n"
+    print(f"Done: {backup.counted(done)}, and {done['files']} Obsidian notes, are in {done['folder']}.\n"
           'Open the .lya-notes file with "restore notes" in LYA. The LYA Knowledge folder opens in Obsidian.')
 
 

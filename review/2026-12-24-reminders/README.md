@@ -27,7 +27,7 @@ At the time, a card opens and LYA says the reminder. Choose **Done**, **In 10 mi
 - **Setting, reading and changing reminders needs the owner.** When one rings, anyone at the laptop can see it and press Done. Use "privately" to hide the words. On a locked laptop LYA only says that there is a reminder.
 - **The words never go to a chat model.** They are encrypted in `lya.db.enc`. NVIDIA hearing still receives your voice, as for any spoken command.
 - Passwords, PINs, keys and card numbers are refused. The check uses patterns, so it can miss an unusual one.
-- Reminders are in the automatic copies of the store, but not in the daily backup. A finished reminder can stay in a dated copy for up to seven days.
+- Reminders are in the automatic copies of the store and, since 2026-12-26, in the [daily backup](../2026-12-23-storage-safety/README.md). A finished reminder can stay in a dated copy for up to seven days.
 - LYA cannot repeat every few hours or every other day, and cannot react to events such as "when I get home". She says so and asks for a time.
 - Times are read in English only.
 
